@@ -105,11 +105,11 @@ pub fn parse_colour(text: &str) -> Result<String, String> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Palette {
+pub struct Colours {
     pub colours: Vec<(&'static str, String)>,
 }
 
-impl Palette {
+impl Colours {
     pub fn default_for(dark: bool) -> Self {
         Self {
             colours: TOKENS
@@ -121,12 +121,26 @@ impl Palette {
                 .collect(),
         }
     }
+
+    pub fn get(&self, token: &str) -> Option<&str> {
+        self.colours
+            .iter()
+            .find(|(name, _)| *name == token)
+            .map(|(_, colour)| colour.as_str())
+    }
+
+    pub fn set(&mut self, token: &str, colour: &str) {
+        if let Some((_, kept)) = self.colours.iter_mut().find(|(name, _)| *name == token) {
+            *kept = colour.to_string();
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Theme {
-    pub light: Palette,
-    pub dark: Palette,
+    pub palette: String,
+    pub light: Colours,
+    pub dark: Colours,
     pub font_family: String,
     pub font_size: i64,
     pub radius: i64,
@@ -136,8 +150,9 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            light: Palette::default_for(false),
-            dark: Palette::default_for(true),
+            palette: "graphite".to_string(),
+            light: Colours::default_for(false),
+            dark: Colours::default_for(true),
             font_family: String::new(),
             font_size: 0,
             radius: 4,
@@ -206,7 +221,7 @@ mod tests {
 
     #[test]
     fn dark_defaults_match_the_graphite_palette() {
-        let dark = Palette::default_for(true);
+        let dark = Colours::default_for(true);
         let colour = |name: &str| {
             dark.colours
                 .iter()

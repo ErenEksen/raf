@@ -94,8 +94,35 @@ fn misuse_prints_the_usage_and_exits_2() {
         &["service", "restart"],
         &["log", "-n"],
         &["config", "frobnicate"],
+        &["palette", "paint"],
     ] {
         let output = raf(home.path(), arguments);
         assert_eq!(output.status.code(), Some(2), "{arguments:?}");
     }
+}
+
+#[test]
+fn a_palette_from_the_template_is_listed_checked_and_chosen() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = home.path().join("config/raf/palettes");
+    std::fs::create_dir_all(&folder).unwrap();
+    let template = raf(home.path(), &["palette", "template", "nord"]);
+    assert!(template.status.success());
+    std::fs::write(folder.join("mine.toml"), &template.stdout).unwrap();
+    let checked = raf(home.path(), &["palette", "check"]);
+    assert_eq!(
+        stdout(&checked),
+        format!("{}: ok\n", folder.join("mine.toml").display())
+    );
+    let set = raf(home.path(), &["config", "set", "theme.palette", "mine"]);
+    assert!(set.status.success());
+    let listed = stdout(&raf(home.path(), &["palette", "list"]));
+    assert!(listed.starts_with("  graphite  "), "{listed}");
+    assert!(listed.contains("\n* mine "), "{listed}");
+    std::fs::write(folder.join("mine.toml"), "[dark]\naccent = \"red\"\n").unwrap();
+    let broken = raf(home.path(), &["config", "check"]);
+    assert_eq!(broken.status.code(), Some(1));
+    assert!(stdout(&broken).contains("mine.toml: line 2: error: dark.accent"));
+    let missing = raf(home.path(), &["palette", "template", "absent"]);
+    assert_eq!(missing.status.code(), Some(1));
 }

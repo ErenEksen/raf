@@ -1,0 +1,867 @@
+# Raf's interface strings.
+# Copy this file to po/LANGUAGE.po to start a translation; see docs/TRANSLATING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: raf\n"
+"Report-Msgid-Bugs-To: https://github.com/erencanucarr/raf/issues\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/folder/folders.rs
+msgid "This folder no longer exists."
+msgstr ""
+
+#: src/places/mod.rs src/config/settings.rs
+msgid "Home"
+msgstr ""
+
+#: src/places/mod.rs src/config/settings.rs
+msgid "Trash"
+msgstr ""
+
+#: src/ui/conflict.rs
+#, python-brace-format
+msgid "Folder, modified {date}"
+msgstr ""
+
+#: src/ui/conflict.rs
+#, python-brace-format
+msgid "{size}, modified {date}"
+msgstr ""
+
+#: src/ui/conflict.rs
+#, python-brace-format
+msgid "A folder named “{name}” is already in “{folder}”"
+msgstr ""
+
+#: src/ui/conflict.rs
+#, python-brace-format
+msgid "A file named “{name}” is already in “{folder}”"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Replace"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Skip"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Keep both"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Merge"
+msgstr ""
+
+#: src/ui/conflict.rs src/ui/window.rs
+msgid "Stop"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "File already exists"
+msgstr ""
+
+#: src/ui/conflict.rs
+#, python-brace-format
+msgid "Coming from “{folder}”"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Coming in"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Already there"
+msgstr ""
+
+#: src/ui/conflict.rs
+msgid "Do this for every conflict"
+msgstr ""
+
+#: src/ui/dnd.rs
+msgid "Dropped text.txt"
+msgstr ""
+
+#: src/ui/dnd.rs
+msgid "Move here"
+msgstr ""
+
+#: src/ui/dnd.rs
+msgid "Copy here"
+msgstr ""
+
+#: src/ui/dnd.rs
+msgid "Link here"
+msgstr ""
+
+#: src/ui/dnd.rs
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "View"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "How folders are laid out and sorted."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Layout"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Icons"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Sorting"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Sidebar"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "What the sidebar shows, and how wide it is."
+msgstr ""
+
+#: src/ui/preferences.rs src/ui/sidebar.rs
+msgid "Places"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Sections"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Appearance"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Theme, type and shape."
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Theme"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Language"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Text"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Shape"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Colours"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Pick a palette, then change any colour on top of it. Changes show at once."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Shortcuts"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Separate several shortcuts with commas, like F5, <Control>r."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Windows and tabs"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Moving around"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Advanced"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Window size, caching and drawing."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "New windows"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Cache"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Drawing"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Config"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Edit config.toml as text. Saving checks it, then restarts Raf to apply it."
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Default view"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "List icons"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Grid icons"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Sort by"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Order"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Show the sidebar"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Font"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Corner radius"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Cached folders"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Cached entries"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Renderer"
+msgstr ""
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "Tab {number}"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Desktop font"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Raf Preferences"
+msgstr ""
+
+#: src/ui/preferences.rs src/ui/window.rs src/config/settings.rs
+msgid "Preferences"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Save"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Tabs"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "More"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Dark"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Dark colours"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Light"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Light colours"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Palette"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Your own palettes"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "A .toml file in the palettes folder shows up here as soon as it is saved. raf palette template prints one to start from."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Open folder"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Revert"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Throw away your edits and load the file again"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "No problems found."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Fix the errors before saving"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Reset order"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "The sidebar uses its usual order again"
+msgstr ""
+
+#: src/ui/preferences.rs src/ui/sidebar.rs src/config/settings.rs
+msgid "Pinned"
+msgstr ""
+
+#: src/ui/preferences.rs src/ui/sidebar.rs src/ui/tab.rs
+msgid "Remove from sidebar"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Right-click a folder and choose Pin to sidebar."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Use the default"
+msgstr ""
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "{key} now uses its default"
+msgstr ""
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "Saved {key}"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "This config is written by Home Manager, so it is shown read-only. Change programs.raf.settings instead."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "config.toml has errors, so Raf keeps the last good settings. Run raf config check to see them."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Has errors"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Your own"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Built in"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Apply the configuration"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Apply this configuration?"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Raf saves config.toml and restarts, then opens your folders again."
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "No"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Yes"
+msgstr ""
+
+#: src/ui/reorder.rs
+msgid "Drag to reorder"
+msgstr ""
+
+#: src/ui/sidebar.rs
+#, python-brace-format
+msgid "{name} is not mounted"
+msgstr ""
+
+#: src/ui/sidebar.rs
+msgid "Connect to a server"
+msgstr ""
+
+#: src/ui/sidebar.rs src/config/settings.rs
+msgid "Network"
+msgstr ""
+
+#: src/ui/sidebar.rs src/config/settings.rs
+msgid "Devices"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Open"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Open in new tab"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Pin to sidebar"
+msgstr ""
+
+#: src/ui/tab.rs src/ui/window.rs
+#, python-brace-format
+msgid "{first} (and {count} more)"
+msgstr ""
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "Loading… {count} item"
+msgid_plural "Loading… {count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "{selected} of {count} item selected"
+msgid_plural "{selected} of {count} items selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "{count} item"
+msgid_plural "{count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "Could not open {name}: {reason}"
+msgstr ""
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Name"
+msgstr ""
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Size"
+msgstr ""
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Type"
+msgstr ""
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Modified"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Copying {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Moving {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Linking {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Moving to the trash {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Restoring {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Putting back {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Saving {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "{done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "{rate}/s"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "(+{count} more)"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "{seconds} s left"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "{minutes} min left"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "{hours} h {minutes} min left"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Back"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Forward"
+msgstr ""
+
+#: src/ui/window.rs
+msgid "Parent folder"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Reload"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "List view"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Grid view"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "New tab"
+msgstr ""
+
+#: src/ui/window.rs
+msgid "Nothing to undo"
+msgstr ""
+
+#: src/ui/window.rs
+msgid "Stopped"
+msgstr ""
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Close tab"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "no answer after {seconds} s"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Could not mount {name}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Could not connect to {address}"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Light or dark colours; \"auto\" follows the desktop."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Auto"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Language of the windows; \"auto\" follows the system. The command line and the log stay in English."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "View that new tabs start in."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "List"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Grid"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Show hidden"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Show hidden files."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Folders first"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "List folders before files."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Icon size in the list view, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Icon size in the grid view, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Column that entries are sorted by."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Sort direction."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Ascending"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Descending"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Folder listings kept in memory."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Entries kept in memory across those folders."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Width"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Width of a new window, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Height"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Height of a new window, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Show the sidebar with places, network locations and devices."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Width of the sidebar, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Desktop"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Downloads"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Templates"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Public"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Documents"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Music"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Pictures"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Videos"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Bookmarks"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Renderer GTK draws with: \"cairo\" on the CPU, \"gl\" or \"vulkan\" on the GPU; \"auto\" lets GTK choose. Read when the service starts; GSK_RENDERER in the environment wins."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Cairo"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "GL"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Vulkan"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "New window"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Close window"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Next tab"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Previous tab"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Up"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Undo"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Edit location"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Toggle hidden"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Toggle sidebar"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Font family; empty keeps the desktop font."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Font size"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Font size in points; 0 keeps the desktop size."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Corner radius of buttons, fields and selections, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Row spacing"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Space above and below each list row, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Ground"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Panel"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Raised"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Hover"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Select"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Select raised"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Rule"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Edge"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Bright"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Dim"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Accent"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Mounted"
+msgstr ""

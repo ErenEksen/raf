@@ -8,8 +8,9 @@
 | `places` | the sidebar's model and mount attempts | `Places`, `mounting` |
 | `ui` | windows, tabs, views, the sidebar widget, icons, type-ahead, styles | `window`, `location`, `styles` |
 | `service` | the GApplication, the launcher, FileManager1, the runtime, config reload, the renderer choice | `app`, `launcher`, `renderer`, `runtime` |
-| `config` | the settings, key and theme registries, checking, editing, the template | `check`, `edit`, `template` |
+| `config` | the settings, key and theme registries, palettes, checking, editing, the template | `check`, `edit`, `palettes`, `settings`, `store`, `template` |
 | `diagnostics` | the log, timing marks, live-object counts | `log`, `timing`, `census` |
+| `locale` | the translation catalogs, the `.po` reader, the language choice | `tr`, `tr_n`, `fill`, `heading`, `set_language` |
 | `cli` | the `raf` subcommands | `parse` |
 
 **Why.** A reader looking for how folders load should find it in one place, and a change to the listing machinery should not be able to reach into window code or the other way round. Private modules let the compiler refuse such reaches: `ui` cannot call `folder::listing` or `folder::workers`, it goes through `folders` and the list model.

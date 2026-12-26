@@ -11,9 +11,11 @@ use gtk::glib;
 
 use crate::config::Config;
 use crate::config::check::Diagnostic;
+use crate::config::palettes::Palettes;
 
 const CONFIG_FILE: &str = "config.toml";
 const STYLE_FILE: &str = "style.css";
+const PALETTE_FOLDER: &str = "palettes";
 const QUIET_TIME_BEFORE_RELOAD: Duration = Duration::from_millis(150);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,26 +23,41 @@ pub struct Snapshot {
     pub config: Config,
     pub diagnostics: Vec<Diagnostic>,
     pub user_styles: String,
+    pub palettes: Palettes,
+}
+
+impl Snapshot {
+    pub fn palette_is_broken(&self) -> bool {
+        self.palettes
+            .find(&self.config.theme.palette)
+            .is_some_and(|palette| palette.has_errors())
+    }
 }
 
 pub fn snapshot(directory: &Path) -> Snapshot {
     let text = std::fs::read_to_string(directory.join(CONFIG_FILE)).unwrap_or_default();
-    let (config, diagnostics) = Config::read(&text);
+    let palettes = Palettes::load(&directory.join(PALETTE_FOLDER));
+    let (config, diagnostics) = Config::read_with(&text, &palettes);
     Snapshot {
         config,
         diagnostics,
         user_styles: std::fs::read_to_string(directory.join(STYLE_FILE)).unwrap_or_default(),
+        palettes,
     }
 }
 
 fn watch_files(directory: PathBuf, changes: Sender<Snapshot>) -> Vec<gio::FileMonitor> {
     let reload_is_scheduled = Rc::new(Cell::new(false));
-    [CONFIG_FILE, STYLE_FILE]
+    [CONFIG_FILE, STYLE_FILE, PALETTE_FOLDER]
         .into_iter()
         .filter_map(|name| {
-            let monitor = gio::File::for_path(directory.join(name))
-                .monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
-                .ok()?;
+            let watched = gio::File::for_path(directory.join(name));
+            let monitor = if name == PALETTE_FOLDER {
+                watched.monitor_directory(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
+            } else {
+                watched.monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
+            }
+            .ok()?;
             let directory = directory.clone();
             let changes = changes.clone();
             let reload_is_scheduled = Rc::clone(&reload_is_scheduled);
@@ -169,5 +186,57 @@ mod tests {
             |found| found.user_styles == "window { margin: 0; }",
         );
         assert!(styled.is_some());
+    }
+
+    #[test]
+    fn adding_editing_and_removing_a_palette_is_picked_up() {
+        let directory = tempfile::tempdir().unwrap();
+        let folder = directory.path().join(PALETTE_FOLDER);
+        let mine = folder.join("mine.toml");
+        fs::write(
+            directory.path().join(CONFIG_FILE),
+            "[theme]\npalette = \"mine\"\n",
+        )
+        .unwrap();
+        let (sender, changes) = async_channel::unbounded();
+        watch(directory.path().to_path_buf(), sender);
+        let dark_ground =
+            |found: &Snapshot| found.config.theme.dark.get("ground").map(str::to_string);
+
+        let added = next_snapshot(
+            &changes,
+            || {
+                fs::create_dir_all(&folder).unwrap();
+                fs::write(&mine, "[dark]\nground = \"#010203\"\n").unwrap();
+            },
+            |found| dark_ground(found).as_deref() == Some("#010203"),
+        );
+        assert!(added.is_some());
+
+        let edited = next_snapshot(
+            &changes,
+            || fs::write(&mine, "[dark]\nground = \"#040506\"\n").unwrap(),
+            |found| dark_ground(found).as_deref() == Some("#040506"),
+        );
+        assert!(edited.is_some());
+
+        let broken = next_snapshot(
+            &changes,
+            || fs::write(&mine, "[dark]\nground = \"dark\"\n").unwrap(),
+            Snapshot::palette_is_broken,
+        );
+        assert!(broken.is_some());
+
+        let removed = next_snapshot(
+            &changes,
+            || {
+                let _ = fs::remove_file(&mine);
+            },
+            |found| found.palettes.find("mine").is_none() && !found.diagnostics.is_empty(),
+        );
+        assert_eq!(
+            removed.and_then(|found| dark_ground(&found)).as_deref(),
+            Some("#0a0a0c")
+        );
     }
 }

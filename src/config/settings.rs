@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use crate::config::PLACE_ENTRIES;
 use crate::config::keys;
 use crate::config::theme;
+use crate::locale;
 use crate::service::renderer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +65,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         Kind::Choice(APPEARANCES),
         Preset::Text("auto"),
         "Light or dark colours; \"auto\" follows the desktop.",
+    ),
+    (
+        "language",
+        Kind::Choice(locale::CHOICES),
+        Preset::Text("auto"),
+        "Language of the windows; \"auto\" follows the system. The command line and the log stay in English.",
     ),
     (
         "view.default",
@@ -230,6 +237,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
 ];
 
 const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[
+    (
+        "theme.palette",
+        Kind::Text,
+        Preset::Text("graphite"),
+        "Colour palette: a built-in one or the name of a file in ~/.config/raf/palettes. Colours set in [theme], [theme.light] and [theme.dark] override it.",
+    ),
     (
         "theme.font_family",
         Kind::Text,
@@ -642,6 +655,8 @@ mod tests {
             "service.renderer",
             "keys.new_tab",
             "theme.radius",
+            "theme.palette",
+            "language",
             "theme.accent",
             "theme.light.accent",
             "theme.dark.ground",

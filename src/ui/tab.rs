@@ -13,6 +13,7 @@ use crate::diagnostics::timing;
 use crate::folder::entry_list::EntryListModel;
 use crate::folder::folders::{Folder, FolderEvent, LoadState, ObserverId};
 use crate::folder::sorting::SortSpec;
+use crate::locale::{fill, tr, tr_n};
 use crate::operations::Report;
 use crate::service::runtime::Runtime;
 use crate::ui::dnd::{self, Destination, Site};
@@ -234,7 +235,7 @@ impl Tab {
 
         let weak = Rc::downgrade(self);
         add(
-            "Open",
+            tr("Open"),
             Box::new(move || {
                 if let Some(tab) = weak.upgrade() {
                     tab.activate(position);
@@ -247,7 +248,7 @@ impl Tab {
             let uri = folder.uri().to_string();
             let source = widget.downgrade();
             add(
-                "Open in new tab",
+                tr("Open in new tab"),
                 Box::new(move || {
                     if let Some(widget) = source.upgrade() {
                         let _ = widget.activate_action("win.open-in-tab", Some(&uri.to_variant()));
@@ -261,9 +262,9 @@ impl Tab {
                 .all(|folder| pins::is_pinned(&self.runtime, folder));
             let weak = Rc::downgrade(self);
             let title = if all_pinned {
-                "Remove from sidebar"
+                tr("Remove from sidebar")
             } else {
-                "Pin to sidebar"
+                tr("Pin to sidebar")
             };
             add(
                 title,
@@ -314,7 +315,10 @@ impl Tab {
         if let Some(first) = report.failures.first() {
             let more = report.failures.len() - 1;
             let notice = if more > 0 {
-                format!("{first} (and {more} more)")
+                fill(
+                    tr("{first} (and {count} more)"),
+                    &[("first", first), ("count", &more)],
+                )
             } else {
                 first.clone()
             };
@@ -446,13 +450,23 @@ impl Tab {
         }
         let shown = self.model.n_items();
         let selected = self.selection.selection().size();
-        let items = if shown == 1 { "item" } else { "items" };
-        match self.folder().map(|folder| folder.state()) {
-            Some(LoadState::Failed(_)) => String::new(),
-            Some(LoadState::Loading) => format!("Loading… {shown} {items}"),
-            _ if selected > 0 => format!("{selected} of {shown} {items} selected"),
-            _ => format!("{shown} {items}"),
-        }
+        let values: [(&str, &dyn std::fmt::Display); 2] =
+            [("count", &shown), ("selected", &selected)];
+        let text = match self.folder().map(|folder| folder.state()) {
+            Some(LoadState::Failed(_)) => return String::new(),
+            Some(LoadState::Loading) => tr_n(
+                "Loading… {count} item",
+                "Loading… {count} items",
+                shown.into(),
+            ),
+            _ if selected > 0 => tr_n(
+                "{selected} of {count} item selected",
+                "{selected} of {count} items selected",
+                shown.into(),
+            ),
+            _ => tr_n("{count} item", "{count} items", shown.into()),
+        };
+        fill(text, &values)
     }
 
     fn unsubscribe(&self) {
@@ -734,6 +748,10 @@ impl Tab {
         }
     }
 
+    pub fn retranslate(&self) {
+        views::retranslate(&self.column_view);
+    }
+
     fn show_notice(&self, notice: String) {
         self.notice.replace(Some(notice));
         self.notify_changed();
@@ -760,7 +778,10 @@ impl Tab {
                 self,
                 move |outcome| {
                     if let Err(error) = outcome {
-                        tab.show_notice(format!("Could not open {name}: {}", error.message()));
+                        tab.show_notice(fill(
+                            tr("Could not open {name}: {reason}"),
+                            &[("name", &name), ("reason", &error.message())],
+                        ));
                     }
                 }
             ),

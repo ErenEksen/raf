@@ -27,6 +27,7 @@ The code is organized by domain; see [decisions/0010](decisions/0010-domains.md)
 - `tests/cli.rs` runs the built `raf` with its own config and state folders and checks what a user sees: output and exit status.
 - `config::tests` fail when `docs/CONFIG.md` or the guide miss a setting, key or theme token.
 - `perf.rs` holds the workloads `checks.perf` counts. If a change makes one cheaper or, on purpose, dearer, update the baseline in the same commit: `nix build .#perf-counts && cp result perf/baseline`. `nix build .#checks.x86_64-linux.soak -L` runs the memory soak alone.
+- `locale::tests` fail when `po/raf.pot` misses a string the windows show; `RAF_UPDATE_POT=1 cargo test locale` rewrites it. See [TRANSLATING.md](TRANSLATING.md).
 - GUI behaviour is checked in a private headless sway with its own D-Bus session, never on your desktop: set `XDG_RUNTIME_DIR`, `HOME` and the XDG folders to a temporary directory, unset `WAYLAND_DISPLAY` and `DBUS_SESSION_BUS_ADDRESS`, then start `dbus-run-session` and `WLR_BACKENDS=headless sway` inside it, and drive Raf with `wtype` and `grim`.
 
 ## Seeing what the service does

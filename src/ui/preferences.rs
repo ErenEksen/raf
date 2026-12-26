@@ -4,12 +4,15 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::gdk;
+use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::check;
+use crate::config::palettes::{self, Palette, Palettes};
 use crate::config::settings::{self, Kind, Setting, Value};
 use crate::config::store;
+use crate::locale::{self, fill, heading, noop, tr};
 use crate::places::{pinned_file, pinned_text};
 use crate::ui::reorder::{self, Moved};
 
@@ -49,29 +52,32 @@ const fn compact(title: &'static str, keys: &'static [&'static str]) -> Group {
 const PAGES: &[PageSpec] = &[
     PageSpec {
         id: "view",
-        title: "View",
+        title: noop("View"),
         icon: "view-list-symbolic",
-        summary: "How folders are laid out and sorted.",
+        summary: noop("How folders are laid out and sorted."),
         holds: |key| key.starts_with("view.") || key.starts_with("sort."),
         groups: &[
             group(
-                "Layout",
+                noop("Layout"),
                 &["view.default", "view.show_hidden", "view.folders_first"],
             ),
-            group("Icons", &["view.list_icon_size", "view.grid_icon_size"]),
-            group("Sorting", &["sort.by", "sort.order"]),
+            group(
+                noop("Icons"),
+                &["view.list_icon_size", "view.grid_icon_size"],
+            ),
+            group(noop("Sorting"), &["sort.by", "sort.order"]),
         ],
     },
     PageSpec {
         id: "sidebar",
-        title: "Sidebar",
+        title: noop("Sidebar"),
         icon: "sidebar-show-symbolic",
-        summary: "What the sidebar shows, and how wide it is.",
+        summary: noop("What the sidebar shows, and how wide it is."),
         holds: |key| key.starts_with("sidebar."),
         groups: &[
-            group("Sidebar", &["sidebar.show", "sidebar.width"]),
+            group(noop("Sidebar"), &["sidebar.show", "sidebar.width"]),
             compact(
-                "Places",
+                noop("Places"),
                 &[
                     "sidebar.home",
                     "sidebar.desktop",
@@ -86,18 +92,19 @@ const PAGES: &[PageSpec] = &[
                     "sidebar.trash",
                 ],
             ),
-            compact("Sections", &["sidebar.network", "sidebar.devices"]),
+            compact(noop("Sections"), &["sidebar.network", "sidebar.devices"]),
         ],
     },
     PageSpec {
         id: "appearance",
-        title: "Appearance",
+        title: noop("Appearance"),
         icon: "preferences-desktop-appearance-symbolic",
-        summary: "Theme, type and shape.",
+        summary: noop("Theme, type and shape."),
         holds: |key| {
             matches!(
                 key,
                 "appearance"
+                    | "language"
                     | "theme.font_family"
                     | "theme.font_size"
                     | "theme.radius"
@@ -105,28 +112,33 @@ const PAGES: &[PageSpec] = &[
             )
         },
         groups: &[
-            group("Theme", &["appearance"]),
-            group("Text", &["theme.font_family", "theme.font_size"]),
-            group("Shape", &["theme.radius", "theme.row_spacing"]),
+            group(noop("Theme"), &["appearance"]),
+            group(noop("Language"), &["language"]),
+            group(noop("Text"), &["theme.font_family", "theme.font_size"]),
+            group(noop("Shape"), &["theme.radius", "theme.row_spacing"]),
         ],
     },
     PageSpec {
         id: "colours",
-        title: "Colours",
+        title: noop("Colours"),
         icon: "color-select-symbolic",
-        summary: "The palette for each theme. Changes show at once.",
-        holds: |key| key.starts_with("theme.dark.") || key.starts_with("theme.light."),
+        summary: noop("Pick a palette, then change any colour on top of it. Changes show at once."),
+        holds: |key| {
+            key == "theme.palette"
+                || key.starts_with("theme.dark.")
+                || key.starts_with("theme.light.")
+        },
         groups: &[],
     },
     PageSpec {
         id: "keys",
-        title: "Shortcuts",
+        title: noop("Shortcuts"),
         icon: "preferences-desktop-keyboard-shortcuts-symbolic",
-        summary: "Separate several shortcuts with commas, like F5, <Control>r.",
+        summary: noop("Separate several shortcuts with commas, like F5, <Control>r."),
         holds: |key| key.starts_with("keys."),
         groups: &[
             compact(
-                "Windows and tabs",
+                noop("Windows and tabs"),
                 &[
                     "keys.new_window",
                     "keys.close_window",
@@ -137,7 +149,7 @@ const PAGES: &[PageSpec] = &[
                 ],
             ),
             compact(
-                "Moving around",
+                noop("Moving around"),
                 &[
                     "keys.back",
                     "keys.forward",
@@ -148,7 +160,7 @@ const PAGES: &[PageSpec] = &[
                 ],
             ),
             compact(
-                "View",
+                noop("View"),
                 &[
                     "keys.list_view",
                     "keys.grid_view",
@@ -161,23 +173,23 @@ const PAGES: &[PageSpec] = &[
     },
     PageSpec {
         id: "advanced",
-        title: "Advanced",
+        title: noop("Advanced"),
         icon: "preferences-other-symbolic",
-        summary: "Window size, caching and drawing.",
+        summary: noop("Window size, caching and drawing."),
         holds: |key| {
             key.starts_with("window.") || key.starts_with("cache.") || key.starts_with("service.")
         },
         groups: &[
-            group("New windows", &["window.width", "window.height"]),
-            group("Cache", &["cache.max_folders", "cache.max_entries"]),
-            group("Drawing", &["service.renderer"]),
+            group(noop("New windows"), &["window.width", "window.height"]),
+            group(noop("Cache"), &["cache.max_folders", "cache.max_entries"]),
+            group(noop("Drawing"), &["service.renderer"]),
         ],
     },
     PageSpec {
         id: "config",
-        title: "Config",
+        title: noop("Config"),
         icon: "text-x-generic-symbolic",
-        summary: "Edit config.toml as text. Saving checks it, then restarts Raf to apply it.",
+        summary: noop("Edit config.toml as text. Saving checks it, then restarts Raf to apply it."),
         holds: |_| false,
         groups: &[],
     },
@@ -186,18 +198,18 @@ const PAGES: &[PageSpec] = &[
 const EDITOR_DELAY: Duration = Duration::from_millis(300);
 
 const TITLES: &[(&str, &str)] = &[
-    ("appearance", "Theme"),
-    ("view.default", "Default view"),
-    ("view.list_icon_size", "List icons"),
-    ("view.grid_icon_size", "Grid icons"),
-    ("sort.by", "Sort by"),
-    ("sort.order", "Order"),
-    ("sidebar.show", "Show the sidebar"),
-    ("theme.font_family", "Font"),
-    ("theme.radius", "Corner radius"),
-    ("cache.max_folders", "Cached folders"),
-    ("cache.max_entries", "Cached entries"),
-    ("service.renderer", "Renderer"),
+    ("appearance", noop("Theme")),
+    ("view.default", noop("Default view")),
+    ("view.list_icon_size", noop("List icons")),
+    ("view.grid_icon_size", noop("Grid icons")),
+    ("sort.by", noop("Sort by")),
+    ("sort.order", noop("Order")),
+    ("sidebar.show", noop("Show the sidebar")),
+    ("theme.font_family", noop("Font")),
+    ("theme.radius", noop("Corner radius")),
+    ("cache.max_folders", noop("Cached folders")),
+    ("cache.max_entries", noop("Cached entries")),
+    ("service.renderer", noop("Renderer")),
 ];
 
 const ICONS: &[(&str, &str)] = &[
@@ -232,17 +244,38 @@ fn capitalised(words: &str) -> String {
     }
 }
 
-pub fn title_of(setting: &Setting) -> String {
-    if let Some((_, title)) = TITLES.iter().find(|(key, _)| *key == setting.key) {
-        return title.to_string();
+fn english_title(setting: &Setting) -> Option<String> {
+    if setting.key.starts_with("keys.tab_") {
+        return None;
     }
-    capitalised(&setting.name().replace('_', " "))
+    if let Some((_, title)) = TITLES.iter().find(|(key, _)| *key == setting.key) {
+        return Some(title.to_string());
+    }
+    Some(capitalised(&setting.name().replace('_', " ")))
+}
+
+pub fn title_of(setting: &Setting) -> String {
+    match english_title(setting) {
+        Some(title) => tr(&title).to_string(),
+        None => fill(
+            tr("Tab {number}"),
+            &[("number", &setting.name().trim_start_matches("tab_"))],
+        ),
+    }
+}
+
+fn english_choice(choice: &str) -> Option<String> {
+    match choice {
+        "gl" => Some("GL".to_string()),
+        code if locale::name_of(code).is_some() => None,
+        other => Some(capitalised(other)),
+    }
 }
 
 pub fn choice_label(choice: &str) -> String {
-    match choice {
-        "gl" => "GL".to_string(),
-        other => capitalised(other),
+    match english_choice(choice) {
+        Some(label) => tr(&label).to_string(),
+        None => locale::name_of(choice).unwrap_or(choice).to_string(),
     }
 }
 
@@ -307,6 +340,10 @@ pub struct Preferences {
     editor: Editor,
     path: PathBuf,
     rows: RefCell<Vec<Rc<Row>>>,
+    palettes: RefCell<Rc<Palettes>>,
+    palette_tiles: gtk::FlowBox,
+    tiles: RefCell<Vec<(String, gtk::Button)>>,
+    navigation: gtk::ListBox,
     banner: gtk::Label,
     message: gtk::Label,
     status: gtk::Box,
@@ -342,7 +379,7 @@ fn control_for(setting: &Setting) -> Control {
             if setting.kind == Kind::Keys {
                 entry.add_css_class("raf-pref-keys");
             } else {
-                entry.set_placeholder_text(Some("Desktop font"));
+                entry.set_placeholder_text(Some(tr("Desktop font")));
             }
             Control::Entry(entry)
         }
@@ -430,9 +467,9 @@ fn card() -> gtk::Box {
 }
 
 impl Preferences {
-    pub fn new(path: PathBuf) -> Rc<Self> {
+    pub fn new(path: PathBuf, palettes: Rc<Palettes>) -> Rc<Self> {
         let window = gtk::Window::new();
-        window.set_title(Some("Raf Preferences"));
+        window.set_title(Some(tr("Raf Preferences")));
         window.add_css_class("raf-window");
         window.add_css_class("raf-preferences");
         window.set_default_size(880, 640);
@@ -465,7 +502,7 @@ impl Preferences {
         navigation.set_selection_mode(gtk::SelectionMode::Single);
         let heading = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         heading.add_css_class("raf-sidebar-heading");
-        heading.append(&gtk::Label::new(Some("PREFERENCES")));
+        heading.append(&gtk::Label::new(Some(&locale::heading("Preferences"))));
         let where_label = label(&path.display().to_string(), "raf-pref-path");
         where_label.set_ellipsize(gtk::pango::EllipsizeMode::Start);
         where_label.set_tooltip_text(Some(&path.display().to_string()));
@@ -500,7 +537,7 @@ impl Preferences {
         view.add_css_class("raf-pref-editor");
         let problems = label("", "raf-pref-problems");
         problems.set_wrap(true);
-        let save = gtk::Button::with_label("Save");
+        let save = gtk::Button::with_label(tr("Save"));
         save.add_css_class("raf-pref-primary");
         save.set_tooltip_text(Some("Ctrl+S"));
         let editor = Editor {
@@ -512,11 +549,24 @@ impl Preferences {
             pending: Cell::new(None),
         };
 
+        let palette_tiles = gtk::FlowBox::new();
+        palette_tiles.add_css_class("raf-pref-palettes");
+        palette_tiles.set_selection_mode(gtk::SelectionMode::None);
+        palette_tiles.set_homogeneous(true);
+        palette_tiles.set_min_children_per_line(2);
+        palette_tiles.set_max_children_per_line(6);
+        palette_tiles.set_column_spacing(8);
+        palette_tiles.set_row_spacing(8);
+
         let this = Rc::new(Self {
             window,
             editor,
             path,
             rows: RefCell::default(),
+            palettes: RefCell::new(palettes),
+            palette_tiles,
+            tiles: RefCell::default(),
+            navigation: navigation.clone(),
             banner,
             message,
             status,
@@ -531,6 +581,19 @@ impl Preferences {
         this
     }
 
+    fn show_page(&self, id: &str) {
+        let mut child = self.navigation.first_child();
+        while let Some(widget) = child {
+            if widget.widget_name() == id {
+                if let Some(row) = widget.downcast_ref::<gtk::ListBoxRow>() {
+                    self.navigation.select_row(Some(row));
+                }
+                return;
+            }
+            child = widget.next_sibling();
+        }
+    }
+
     pub fn widget(&self) -> &gtk::Window {
         &self.window
     }
@@ -543,8 +606,10 @@ impl Preferences {
             header.add_css_class("raf-pref-header");
             let words = gtk::Box::new(gtk::Orientation::Vertical, 4);
             words.set_hexpand(true);
-            words.append(&label(page.title, "raf-pref-page-title"));
-            words.append(&label(page.summary, "raf-pref-page-summary"));
+            words.append(&label(tr(page.title), "raf-pref-page-title"));
+            let summary = label(tr(page.summary), "raf-pref-page-summary");
+            summary.set_wrap(true);
+            words.append(&summary);
             header.append(&words);
             body.append(&header);
 
@@ -566,7 +631,7 @@ impl Preferences {
 
             let entry = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             entry.append(&gtk::Image::from_icon_name(page.icon));
-            entry.append(&gtk::Label::new(Some(page.title)));
+            entry.append(&gtk::Label::new(Some(tr(page.title))));
             let row = gtk::ListBoxRow::new();
             row.set_child(Some(&entry));
             row.set_widget_name(page.id);
@@ -613,12 +678,17 @@ impl Preferences {
             .filter(|setting| !placed.contains(&setting.key.as_str()))
             .collect();
         if !rest.is_empty() {
-            let title = if page.id == "keys" { "Tabs" } else { "More" };
+            let title = if page.id == "keys" {
+                noop("Tabs")
+            } else {
+                noop("More")
+            };
             self.append_group(body, title, &rest, true);
         }
     }
 
     fn build_colours(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {
+        self.build_palettes(body);
         let variants = gtk::Stack::new();
         variants.set_transition_type(gtk::StackTransitionType::Crossfade);
         variants.set_transition_duration(140);
@@ -626,16 +696,19 @@ impl Preferences {
         switcher.add_css_class("raf-segmented");
         switcher.set_valign(gtk::Align::Center);
         let mut first: Option<gtk::ToggleButton> = None;
-        for (variant, title) in [("dark", "Dark"), ("light", "Light")] {
+        for (variant, title, group) in [
+            ("dark", noop("Dark"), noop("Dark colours")),
+            ("light", noop("Light"), noop("Light colours")),
+        ] {
             let members: Vec<&'static Setting> = settings::all()
                 .iter()
                 .filter(|setting| setting.section() == format!("theme.{variant}"))
                 .collect();
             let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            self.append_group(&holder, &format!("{title} palette"), &members, true);
+            self.append_group(&holder, group, &members, true);
             variants.add_named(&holder, Some(variant));
 
-            let button = gtk::ToggleButton::with_label(title);
+            let button = gtk::ToggleButton::with_label(tr(title));
             if let Some(leader) = &first {
                 button.set_group(Some(leader));
             } else {
@@ -654,11 +727,123 @@ impl Preferences {
         body.append(&variants);
     }
 
+    fn build_palettes(self: &Rc<Self>, body: &gtk::Box) {
+        body.append(&label(&heading("Palette"), "raf-pref-group"));
+        let surface = card();
+        surface.add_css_class("raf-pref-palette-card");
+        surface.append(&self.palette_tiles);
+
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        line.add_css_class("raf-pref-row");
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        text.set_hexpand(true);
+        text.set_valign(gtk::Align::Center);
+        text.append(&label(tr("Your own palettes"), "raf-pref-title"));
+        let summary = label(
+            tr(
+                "A .toml file in the palettes folder shows up here as soon as it is saved. raf palette template prints one to start from.",
+            ),
+            "raf-pref-summary",
+        );
+        summary.set_wrap(true);
+        text.append(&summary);
+        line.append(&text);
+        let open = gtk::Button::with_label(tr("Open folder"));
+        open.add_css_class("raf-pref-button");
+        open.set_valign(gtk::Align::Center);
+        let weak = Rc::downgrade(self);
+        open.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.open_palette_folder();
+            }
+        });
+        line.append(&open);
+        surface.append(&line);
+        body.append(&surface);
+        self.fill_palettes();
+    }
+
+    fn fill_palettes(self: &Rc<Self>) {
+        self.palette_tiles.remove_all();
+        let mut tiles = Vec::new();
+        for palette in self.palettes.borrow().iter() {
+            let tile = palette_tile(palette);
+            let weak = Rc::downgrade(self);
+            let name = palette.name.clone();
+            tile.connect_clicked(move |_| {
+                if let Some(preferences) = weak.upgrade() {
+                    preferences.choose_palette(&name);
+                }
+            });
+            self.palette_tiles.append(&tile);
+            if let Some(child) = tile.parent() {
+                child.set_can_focus(false);
+            }
+            tiles.push((palette.name.clone(), tile));
+        }
+        self.tiles.replace(tiles);
+    }
+
+    pub fn set_palettes(self: &Rc<Self>, palettes: Rc<Palettes>) {
+        if **self.palettes.borrow() == *palettes {
+            return;
+        }
+        self.palettes.replace(palettes);
+        self.fill_palettes();
+    }
+
+    fn palette_folder(&self) -> PathBuf {
+        self.path
+            .parent()
+            .map_or_else(palettes::directory, |folder| folder.join("palettes"))
+    }
+
+    fn open_palette_folder(&self) {
+        let folder = self.palette_folder();
+        if let Err(error) = std::fs::create_dir_all(&folder) {
+            self.say(Err(format!("cannot create {}: {error}", folder.display())));
+            return;
+        }
+        if let Some(application) = self.window.application() {
+            application.open(&[gio::File::for_path(&folder)], "");
+        }
+    }
+
+    fn choose_palette(&self, name: &str) {
+        if self.updating.get() {
+            return;
+        }
+        let text = store::read(&self.path).unwrap_or_default();
+        if chosen_palette(&check::check(&text).values) == name {
+            return;
+        }
+        let outcome = store::set(&self.path, "theme.palette", name).map(|written| written.note);
+        self.finish("theme.palette", outcome);
+    }
+
+    fn shown_value(&self, setting: &Setting, values: &check::Values) -> Option<Value> {
+        if let Some(value) = values.get(&setting.key) {
+            return Some(value.clone());
+        }
+        let variant = setting.section().strip_prefix("theme.");
+        if let Some(variant @ ("dark" | "light")) = variant {
+            let shared = values.get(&format!("theme.{}", setting.name()));
+            if shared.is_some() {
+                return shared.cloned();
+            }
+            let palettes = self.palettes.borrow();
+            let base = palettes.chosen(&chosen_palette(values));
+            let colour = base.colour(variant == "dark", setting.name());
+            return Some(Value::Text(colour.to_string()));
+        }
+        setting.default.clone()
+    }
+
     fn build_editor(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {
         let editor = &self.editor;
-        let revert = gtk::Button::with_label("Revert");
+        let revert = gtk::Button::with_label(tr("Revert"));
         revert.add_css_class("raf-pref-button");
-        revert.set_tooltip_text(Some("Throw away your edits and load the file again"));
+        revert.set_tooltip_text(Some(tr("Throw away your edits and load the file again")));
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         actions.set_valign(gtk::Align::Center);
         actions.append(&revert);
@@ -759,7 +944,7 @@ impl Preferences {
             .collect();
         let problems = &self.editor.problems;
         if lines.is_empty() {
-            problems.set_text("No problems found.");
+            problems.set_text(tr("No problems found."));
         } else {
             problems.set_text(&lines.join("\n"));
         }
@@ -774,7 +959,7 @@ impl Preferences {
 
     fn save_editor(self: &Rc<Self>) {
         if !self.show_problems() {
-            self.say(Err("Fix the errors before saving".to_string()));
+            self.say(Err(tr("Fix the errors before saving").to_string()));
             return;
         }
         let weak = Rc::downgrade(self);
@@ -819,7 +1004,7 @@ impl Preferences {
         members: &[&'static Setting],
         compact: bool,
     ) {
-        body.append(&label(&title.to_uppercase(), "raf-pref-group"));
+        body.append(&label(&heading(title), "raf-pref-group"));
         let surface = card();
         for setting in members {
             surface.append(&self.build_row(setting, compact));
@@ -846,15 +1031,15 @@ impl Preferences {
     }
 
     fn append_sidebar_lists(self: &Rc<Self>, body: &gtk::Box, members: &[&'static Setting]) {
-        let heading = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let title = label("PLACES", "raf-pref-group");
+        let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let title = label(&heading("Places"), "raf-pref-group");
         title.set_hexpand(true);
-        heading.append(&title);
-        let reset = gtk::Button::with_label("Reset order");
+        top.append(&title);
+        let reset = gtk::Button::with_label(tr("Reset order"));
         reset.add_css_class("raf-pref-link");
         reset.set_valign(gtk::Align::End);
-        heading.append(&reset);
-        body.append(&heading);
+        top.append(&reset);
+        body.append(&top);
         let places = card();
         let weak = Rc::downgrade(self);
         let on_move: Moved = Rc::new(move |from, to, after| {
@@ -879,12 +1064,13 @@ impl Preferences {
                 let outcome = store::unset(&preferences.path, "sidebar.order");
                 preferences.finish(
                     "sidebar.order",
-                    outcome.map(|()| Some("The sidebar uses its usual order again".to_string())),
+                    outcome
+                        .map(|()| Some(tr("The sidebar uses its usual order again").to_string())),
                 );
             }
         });
 
-        body.append(&label("PINNED", "raf-pref-group"));
+        body.append(&label(&heading("Pinned"), "raf-pref-group"));
         let pinned = card();
         body.append(&pinned);
         self.sidebar.replace(Some(SidebarLists {
@@ -923,7 +1109,7 @@ impl Preferences {
         words.append(&place);
         line.append(&words);
         let remove = gtk::Button::from_icon_name("window-close-symbolic");
-        remove.set_tooltip_text(Some("Remove from the sidebar"));
+        remove.set_tooltip_text(Some(tr("Remove from sidebar")));
         remove.set_valign(gtk::Align::Center);
         remove.add_css_class("raf-pref-reset");
         line.append(&remove);
@@ -977,7 +1163,7 @@ impl Preferences {
             let empty = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             empty.add_css_class("raf-pref-row");
             let hint = label(
-                "Right-click a folder and choose Pin to sidebar.",
+                tr("Right-click a folder and choose Pin to sidebar."),
                 "raf-pref-summary",
             );
             hint.set_wrap(true);
@@ -1015,14 +1201,14 @@ impl Preferences {
         text.set_valign(gtk::Align::Center);
         text.append(&label(&title_of(setting), "raf-pref-title"));
         if !compact {
-            let summary = label(&setting.summary, "raf-pref-summary");
+            let summary = label(tr(&setting.summary), "raf-pref-summary");
             summary.set_wrap(true);
             text.append(&summary);
         }
         line.append(&text);
 
         let reset = gtk::Button::from_icon_name("edit-undo-symbolic");
-        reset.set_tooltip_text(Some("Use the default"));
+        reset.set_tooltip_text(Some(tr("Use the default")));
         reset.set_valign(gtk::Align::Center);
         reset.add_css_class("raf-pref-reset");
         line.append(&reset);
@@ -1047,7 +1233,8 @@ impl Preferences {
                 let outcome = store::unset(&preferences.path, &key);
                 preferences.finish(
                     &key,
-                    outcome.map(|()| Some(format!("{key} now uses its default"))),
+                    outcome
+                        .map(|()| Some(fill(tr("{key} now uses its default"), &[("key", &key)]))),
                 );
             }
         });
@@ -1116,10 +1303,9 @@ impl Preferences {
         }
         let input = row.control.input();
         let text = store::read(&self.path).unwrap_or_default();
-        let current = check::check(&text)
-            .values
-            .get(&row.setting.key)
-            .or(row.setting.default.as_ref())
+        let current = self
+            .shown_value(row.setting, &check::check(&text).values)
+            .as_ref()
             .map(input_of);
         if current.as_deref() == Some(input.as_str()) {
             return;
@@ -1129,7 +1315,9 @@ impl Preferences {
     }
 
     fn finish(&self, key: &str, outcome: Result<Option<String>, String>) {
-        self.say(outcome.map(|note| note.unwrap_or_else(|| format!("Saved {key}"))));
+        self.say(
+            outcome.map(|note| note.unwrap_or_else(|| fill(tr("Saved {key}"), &[("key", &key)]))),
+        );
         self.refresh();
     }
 
@@ -1139,13 +1327,13 @@ impl Preferences {
         let checked = check::check(&text);
         let broken = check::has_errors(&checked.diagnostics);
         if managed {
-            self.banner.set_text(
+            self.banner.set_text(tr(
                 "This config is written by Home Manager, so it is shown read-only. Change programs.raf.settings instead.",
-            );
+            ));
         } else if broken {
-            self.banner.set_text(
+            self.banner.set_text(tr(
                 "config.toml has errors, so Raf keeps the last good settings. Run raf config check to see them.",
-            );
+            ));
         }
         self.banner.set_visible(managed || broken);
         self.pages.set_sensitive(!managed);
@@ -1156,7 +1344,7 @@ impl Preferences {
         for row in self.rows.borrow().iter() {
             let set_in_file = checked.values.get(&row.setting.key);
             row.control
-                .show(set_in_file.or(row.setting.default.as_ref()));
+                .show(self.shown_value(row.setting, &checked.values).as_ref());
             row.reset
                 .set_opacity(if set_in_file.is_some() { 1.0 } else { 0.0 });
             row.reset.set_can_target(set_in_file.is_some());
@@ -1168,65 +1356,180 @@ impl Preferences {
             }
         }
         self.show_sidebar_lists(&checked.values);
+        let chosen = self
+            .palettes
+            .borrow()
+            .chosen(&chosen_palette(&checked.values))
+            .name
+            .clone();
+        for (name, tile) in self.tiles.borrow().iter() {
+            if *name == chosen {
+                tile.add_css_class("current");
+            } else {
+                tile.remove_css_class("current");
+            }
+        }
         self.updating.set(false);
     }
 }
 
-pub type Shared = Rc<RefCell<Option<Rc<Preferences>>>>;
-
-#[derive(Debug, PartialEq, Eq)]
-struct ConfirmText {
-    title: &'static str,
-    detail: &'static str,
-    yes: &'static str,
-    no: &'static str,
-}
-
-const ENGLISH: ConfirmText = ConfirmText {
-    title: "Apply this configuration?",
-    detail: "Raf saves config.toml and restarts, then opens your folders again.",
-    yes: "Yes",
-    no: "No",
-};
-
-const TURKISH: ConfirmText = ConfirmText {
-    title: "Bu yapılandırma uygulansın mı?",
-    detail: "Raf config.toml dosyasını kaydeder, yeniden başlar ve klasörlerinizi tekrar açar.",
-    yes: "Evet",
-    no: "Hayır",
-};
-
-impl ConfirmText {
-    fn for_languages<S: AsRef<str>>(languages: &[S]) -> &'static Self {
-        match languages.first().map(AsRef::as_ref) {
-            Some(language) if language == "tr" || language.starts_with("tr_") => &TURKISH,
-            _ => &ENGLISH,
-        }
+fn chosen_palette(values: &check::Values) -> String {
+    match values.get("theme.palette") {
+        Some(Value::Text(name)) => name.clone(),
+        _ => palettes::DEFAULT.to_string(),
     }
 }
+
+const PREVIEW_TOKENS: [&str; 7] = [
+    "ground",
+    "panel",
+    "rule",
+    "select_raised",
+    "text",
+    "dim",
+    "accent",
+];
+
+fn preview_colours(palette: &Palette, dark: bool) -> Vec<gdk::RGBA> {
+    PREVIEW_TOKENS
+        .iter()
+        .map(|token| gdk::RGBA::parse(palette.colour(dark, token)).unwrap_or(gdk::RGBA::BLACK))
+        .collect()
+}
+
+fn rounded(cr: &gtk::cairo::Context, x: f64, y: f64, width: f64, height: f64, radius: f64) {
+    let radius = radius.min(width / 2.0).min(height / 2.0);
+    let quarter = std::f64::consts::FRAC_PI_2;
+    cr.new_sub_path();
+    cr.arc(x + width - radius, y + radius, radius, -quarter, 0.0);
+    cr.arc(
+        x + width - radius,
+        y + height - radius,
+        radius,
+        0.0,
+        quarter,
+    );
+    cr.arc(
+        x + radius,
+        y + height - radius,
+        radius,
+        quarter,
+        2.0 * quarter,
+    );
+    cr.arc(x + radius, y + radius, radius, 2.0 * quarter, 3.0 * quarter);
+    cr.close_path();
+}
+
+fn paint(cr: &gtk::cairo::Context, colour: &gdk::RGBA) {
+    cr.set_source_rgba(
+        f64::from(colour.red()),
+        f64::from(colour.green()),
+        f64::from(colour.blue()),
+        f64::from(colour.alpha()),
+    );
+    let _ = cr.fill();
+}
+
+fn draw_half(cr: &gtk::cairo::Context, x: f64, width: f64, height: f64, colours: &[gdk::RGBA]) {
+    let [ground, panel, rule, select, text, dim, accent] = colours else {
+        return;
+    };
+    cr.rectangle(x, 0.0, width, height);
+    paint(cr, ground);
+    let bar = (height * 0.24).round();
+    cr.rectangle(x, 0.0, width, bar);
+    paint(cr, panel);
+    cr.rectangle(x, bar, width, 1.0);
+    paint(cr, rule);
+    rounded(cr, x + width - 14.0, bar / 2.0 - 3.0, 6.0, 6.0, 3.0);
+    paint(cr, accent);
+    let row = (height - bar - 1.0) / 3.0;
+    for index in 0..3 {
+        let top = bar + 1.0 + row * f64::from(index);
+        if index == 1 {
+            cr.rectangle(x, top + 1.0, width, row - 2.0);
+            paint(cr, select);
+            cr.rectangle(x, top + 1.0, 2.0, row - 2.0);
+            paint(cr, accent);
+        }
+        let middle = top + row / 2.0 - 1.5;
+        rounded(cr, x + 10.0, middle, width * 0.42, 3.0, 1.5);
+        paint(cr, text);
+        rounded(cr, x + width * 0.62, middle, width * 0.24, 3.0, 1.5);
+        paint(cr, dim);
+    }
+}
+
+fn palette_tile(palette: &Palette) -> gtk::Button {
+    let dark = preview_colours(palette, true);
+    let light = preview_colours(palette, false);
+    let preview = gtk::DrawingArea::new();
+    preview.set_content_width(148);
+    preview.set_content_height(58);
+    preview.set_hexpand(true);
+    preview.add_css_class("raf-pref-palette-preview");
+    preview.set_draw_func(move |_, cr, width, height| {
+        let (width, height) = (f64::from(width), f64::from(height));
+        rounded(cr, 0.0, 0.0, width, height, 7.0);
+        cr.clip();
+        let half = (width / 2.0).round();
+        draw_half(cr, 0.0, half, height, &dark);
+        draw_half(cr, half, width - half, height, &light);
+    });
+    let words = gtk::Box::new(gtk::Orientation::Vertical, 1);
+    words.append(&label(&palette.title(), "raf-pref-title"));
+    let origin = if palette.has_errors() {
+        tr("Has errors")
+    } else if palette.is_custom() {
+        tr("Your own")
+    } else {
+        tr("Built in")
+    };
+    let origin = label(origin, "raf-pref-summary");
+    if palette.has_errors() {
+        origin.add_css_class("raf-pref-error");
+    }
+    words.append(&origin);
+    let column = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    column.append(&preview);
+    column.append(&words);
+    let tile = gtk::Button::new();
+    tile.set_child(Some(&column));
+    tile.add_css_class("raf-pref-palette");
+    let tooltip = match &palette.origin {
+        palettes::Origin::Custom(path) => path.display().to_string(),
+        palettes::Origin::BuiltIn => format!("theme.palette = \"{}\"", palette.name),
+    };
+    tile.set_tooltip_text(Some(&tooltip));
+    tile
+}
+
+pub type Shared = Rc<RefCell<Option<Rc<Preferences>>>>;
 
 fn confirm(parent: &gtk::Window, answer: impl Fn(bool) + 'static) {
     let dialog = gtk::Window::new();
     dialog.set_modal(true);
     dialog.set_transient_for(Some(parent));
     dialog.set_resizable(false);
-    dialog.set_title(Some("Apply the configuration"));
+    dialog.set_title(Some(tr("Apply the configuration")));
     dialog.add_css_class("raf-window");
     dialog.add_css_class("raf-preferences");
     dialog.add_css_class("raf-confirm");
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
     content.add_css_class("raf-confirm-body");
-    let words = ConfirmText::for_languages(&glib::language_names());
-    content.append(&label(words.title, "raf-confirm-title"));
-    let detail = label(words.detail, "raf-confirm-detail");
+    content.append(&label(tr("Apply this configuration?"), "raf-confirm-title"));
+    let detail = label(
+        tr("Raf saves config.toml and restarts, then opens your folders again."),
+        "raf-confirm-detail",
+    );
     detail.set_wrap(true);
     detail.set_max_width_chars(52);
     content.append(&detail);
 
-    let no = gtk::Button::with_label(words.no);
+    let no = gtk::Button::with_label(tr("No"));
     no.add_css_class("raf-pref-button");
-    let yes = gtk::Button::with_label(words.yes);
+    let yes = gtk::Button::with_label(tr("Yes"));
     yes.add_css_class("raf-pref-primary");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
@@ -1275,10 +1578,15 @@ fn confirm(parent: &gtk::Window, answer: impl Fn(bool) + 'static) {
     yes.grab_focus();
 }
 
-pub fn present(shared: &Shared, path: PathBuf, application: &gtk::Application) {
+pub fn present(
+    shared: &Shared,
+    path: PathBuf,
+    palettes: Rc<Palettes>,
+    application: &gtk::Application,
+) {
     let existing = shared.borrow().clone();
     let preferences = existing.unwrap_or_else(|| {
-        let created = Preferences::new(path);
+        let created = Preferences::new(path, Rc::clone(&palettes));
         let holder: Weak<RefCell<Option<Rc<Preferences>>>> = Rc::downgrade(shared);
         created.widget().connect_close_request(move |_| {
             if let Some(holder) = holder.upgrade() {
@@ -1289,6 +1597,7 @@ pub fn present(shared: &Shared, path: PathBuf, application: &gtk::Application) {
         shared.replace(Some(Rc::clone(&created)));
         created
     });
+    preferences.set_palettes(palettes);
     preferences.widget().set_application(Some(application));
     let parent = application
         .active_window()
@@ -1297,6 +1606,57 @@ pub fn present(shared: &Shared, path: PathBuf, application: &gtk::Application) {
         preferences.widget().set_transient_for(parent.as_ref());
     }
     preferences.widget().present();
+}
+
+pub fn rebuild(shared: &Shared, application: &gtk::Application) {
+    let Some(open) = shared.borrow().clone() else {
+        return;
+    };
+    let page = open.pages.visible_child_name();
+    let draft = open.editor.dirty.get().then(|| open.editor_text());
+    let path = open.path.clone();
+    let palettes = Rc::clone(&open.palettes.borrow());
+    let parent = open.window.transient_for();
+    open.window.close();
+    drop(open);
+    present(shared, path, palettes, application);
+    let Some(fresh) = shared.borrow().clone() else {
+        return;
+    };
+    if parent.is_some() {
+        fresh.window.set_transient_for(parent.as_ref());
+    }
+    if let Some(page) = page {
+        fresh.show_page(&page);
+    }
+    if let Some(draft) = draft {
+        fresh.editor.view.buffer().set_text(&draft);
+    }
+}
+
+#[cfg(test)]
+pub fn registry_texts() -> Vec<String> {
+    let mut texts = Vec::new();
+    for setting in settings::all() {
+        if setting.default.is_none() || setting.key == "theme.palette" {
+            continue;
+        }
+        let Some(page) = PAGES.iter().find(|page| (page.holds)(&setting.key)) else {
+            continue;
+        };
+        texts.extend(english_title(setting));
+        let shows_summary = page
+            .groups
+            .iter()
+            .any(|group| !group.compact && group.keys.contains(&setting.key.as_str()));
+        if shows_summary {
+            texts.push(setting.summary.clone());
+        }
+        if let Kind::Choice(choices) = setting.kind {
+            texts.extend(choices.iter().filter_map(|choice| english_choice(choice)));
+        }
+    }
+    texts
 }
 
 #[cfg(test)]
@@ -1328,18 +1688,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn the_question_follows_the_language() {
-        assert_eq!(
-            ConfirmText::for_languages(&["tr_TR.UTF-8", "tr", "C"]),
-            &TURKISH
-        );
-        assert_eq!(ConfirmText::for_languages(&["tr"]), &TURKISH);
-        assert_eq!(ConfirmText::for_languages(&["en_US.UTF-8", "C"]), &ENGLISH);
-        assert_eq!(ConfirmText::for_languages(&["trk"]), &ENGLISH);
-        assert_eq!(ConfirmText::for_languages::<&str>(&[]), &ENGLISH);
     }
 
     #[test]

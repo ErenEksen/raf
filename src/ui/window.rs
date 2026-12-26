@@ -9,6 +9,7 @@ use gtk::prelude::*;
 
 use crate::config::{Config, ViewMode};
 use crate::diagnostics::timing;
+use crate::locale::{fill, noop, tr};
 use crate::operations::{Job, Kind, Report};
 use crate::places::Target;
 use crate::places::mounting::{Attempt, MOUNT_TIMEOUT};
@@ -22,6 +23,7 @@ use crate::ui::tab::Tab;
 struct Page {
     tab: Rc<Tab>,
     title: gtk::Label,
+    close: gtk::Button,
 }
 
 pub struct Window {
@@ -36,6 +38,7 @@ pub struct Window {
     progress: Progress,
     watcher: RefCell<Option<Rc<dyn Fn()>>>,
     pages: RefCell<Vec<Page>>,
+    tooltips: Vec<(gtk::Button, &'static str)>,
     shown_location: RefCell<Option<gio::File>>,
     id: u64,
     _live: crate::diagnostics::census::WindowCount,
@@ -50,13 +53,13 @@ struct Progress {
 
 fn verb(kind: Kind) -> &'static str {
     match kind {
-        Kind::Copy => "Copying",
-        Kind::Move => "Moving",
-        Kind::Link => "Linking",
-        Kind::Trash => "Moving to the trash",
-        Kind::Restore => "Restoring",
-        Kind::Return => "Putting back",
-        Kind::Create => "Saving",
+        Kind::Copy => tr("Copying {done} of {total}"),
+        Kind::Move => tr("Moving {done} of {total}"),
+        Kind::Link => tr("Linking {done} of {total}"),
+        Kind::Trash => tr("Moving to the trash {done} of {total}"),
+        Kind::Restore => tr("Restoring {done} of {total}"),
+        Kind::Return => tr("Putting back {done} of {total}"),
+        Kind::Create => tr("Saving {done} of {total}"),
     }
 }
 
@@ -66,37 +69,56 @@ pub fn progress_text(
     rate: u64,
     more: usize,
 ) -> String {
-    let mut text = format!(
-        "{} {} of {}",
+    let mut text = fill(
         verb(kind),
-        (progress.files_done + 1).min(progress.files_total.max(1)),
-        progress.files_total.max(1)
+        &[
+            (
+                "done",
+                &(progress.files_done + 1).min(progress.files_total.max(1)),
+            ),
+            ("total", &progress.files_total.max(1)),
+        ],
     );
     if progress.bytes_total > 0 {
-        text.push_str(&format!(
-            " · {} of {}",
-            glib::format_size(progress.bytes_done),
-            glib::format_size(progress.bytes_total)
+        text.push_str(" · ");
+        text.push_str(&fill(
+            tr("{done} of {total}"),
+            &[
+                ("done", &glib::format_size(progress.bytes_done)),
+                ("total", &glib::format_size(progress.bytes_total)),
+            ],
         ));
     }
     if rate > 0 {
-        text.push_str(&format!(" · {}/s", glib::format_size(rate)));
+        text.push_str(" · ");
+        text.push_str(&fill(tr("{rate}/s"), &[("rate", &glib::format_size(rate))]));
         let left = progress.bytes_total.saturating_sub(progress.bytes_done) / rate;
         if left > 0 {
-            text.push_str(&format!(" · {}", time_left(left)));
+            text.push_str(" · ");
+            text.push_str(&time_left(left));
         }
     }
     if more > 0 {
-        text.push_str(&format!(" (+{more} more)"));
+        text.push(' ');
+        text.push_str(&fill(tr("(+{count} more)"), &[("count", &more)]));
     }
     text
 }
 
 fn time_left(seconds: u64) -> String {
     match seconds {
-        0..60 => format!("{seconds} s left"),
-        60..3600 => format!("{} min left", seconds.div_ceil(60)),
-        _ => format!("{} h {} min left", seconds / 3600, (seconds % 3600) / 60),
+        0..60 => fill(tr("{seconds} s left"), &[("seconds", &seconds)]),
+        60..3600 => fill(
+            tr("{minutes} min left"),
+            &[("minutes", &seconds.div_ceil(60))],
+        ),
+        _ => fill(
+            tr("{hours} h {minutes} min left"),
+            &[
+                ("hours", &(seconds / 3600)),
+                ("minutes", &((seconds % 3600) / 60)),
+            ],
+        ),
     }
 }
 
@@ -110,7 +132,7 @@ impl Progress {
         bar.set_valign(gtk::Align::Center);
         let stop = gtk::Button::from_icon_name("process-stop-symbolic");
         stop.set_has_frame(false);
-        stop.set_tooltip_text(Some("Stop"));
+        stop.set_tooltip_text(Some(tr("Stop")));
         stop.add_css_class("raf-progress-stop");
         let root = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         root.append(&text);
@@ -151,9 +173,25 @@ impl Progress {
 
 static NEXT_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-fn tool_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
+const TOOLS: &[(&str, &str, &str)] = &[
+    ("go-previous-symbolic", noop("Back"), "win.go-back"),
+    ("go-next-symbolic", noop("Forward"), "win.go-forward"),
+    ("go-up-symbolic", noop("Parent folder"), "win.go-up"),
+    ("view-refresh-symbolic", noop("Reload"), "win.reload"),
+    ("view-list-symbolic", noop("List view"), "win.view-list"),
+    ("view-grid-symbolic", noop("Grid view"), "win.view-grid"),
+    ("list-add-symbolic", noop("New tab"), "win.new-tab"),
+    (
+        "emblem-system-symbolic",
+        noop("Preferences"),
+        "app.preferences",
+    ),
+];
+const LOCATION_AFTER: usize = 4;
+
+fn tool_button(icon: &str, tooltip: &'static str, action: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
-    button.set_tooltip_text(Some(tooltip));
+    button.set_tooltip_text(Some(tr(tooltip)));
     button.set_action_name(Some(action));
     button.set_has_frame(false);
     button.set_focus_on_click(false);
@@ -176,35 +214,15 @@ impl Window {
 
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         toolbar.add_css_class("raf-toolbar");
-        toolbar.append(&tool_button("go-previous-symbolic", "Back", "win.go-back"));
-        toolbar.append(&tool_button(
-            "go-next-symbolic",
-            "Forward",
-            "win.go-forward",
-        ));
-        toolbar.append(&tool_button("go-up-symbolic", "Parent folder", "win.go-up"));
-        toolbar.append(&tool_button(
-            "view-refresh-symbolic",
-            "Reload",
-            "win.reload",
-        ));
-        toolbar.append(&location);
-        toolbar.append(&tool_button(
-            "view-list-symbolic",
-            "List view",
-            "win.view-list",
-        ));
-        toolbar.append(&tool_button(
-            "view-grid-symbolic",
-            "Grid view",
-            "win.view-grid",
-        ));
-        toolbar.append(&tool_button("list-add-symbolic", "New tab", "win.new-tab"));
-        toolbar.append(&tool_button(
-            "emblem-system-symbolic",
-            "Preferences",
-            "app.preferences",
-        ));
+        let mut tooltips = Vec::new();
+        for (index, (icon, tooltip, action)) in TOOLS.iter().enumerate() {
+            if index == LOCATION_AFTER {
+                toolbar.append(&location);
+            }
+            let button = tool_button(icon, tooltip, action);
+            toolbar.append(&button);
+            tooltips.push((button, *tooltip));
+        }
 
         let notebook = gtk::Notebook::new();
         notebook.add_css_class("raf-tabs");
@@ -302,6 +320,7 @@ impl Window {
                 progress,
                 watcher: RefCell::default(),
                 pages: RefCell::default(),
+                tooltips,
                 shown_location: RefCell::default(),
             }
         });
@@ -505,7 +524,7 @@ impl Window {
                     }
                 });
         if !started {
-            self.status.set_text("Nothing to undo");
+            self.status.set_text(tr("Nothing to undo"));
         }
     }
 
@@ -521,13 +540,16 @@ impl Window {
         if let Some(first) = report.failures.first() {
             let more = report.failures.len() - 1;
             let text = if more > 0 {
-                format!("{first} (and {more} more)")
+                fill(
+                    tr("{first} (and {count} more)"),
+                    &[("first", first), ("count", &more)],
+                )
             } else {
                 first.clone()
             };
             self.status.set_text(&text);
         } else if report.cancelled {
-            self.status.set_text("Stopped");
+            self.status.set_text(tr("Stopped"));
         }
     }
 
@@ -559,7 +581,7 @@ impl Window {
         )
     }
 
-    fn tab_label(self: &Rc<Self>, tab: &Rc<Tab>) -> (gtk::Box, gtk::Label) {
+    fn tab_label(self: &Rc<Self>, tab: &Rc<Tab>) -> (gtk::Box, gtk::Label, gtk::Button) {
         let title = gtk::Label::new(Some(&tab.title()));
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
         title.set_width_chars(12);
@@ -567,7 +589,7 @@ impl Window {
         let close = gtk::Button::from_icon_name("window-close-symbolic");
         close.set_has_frame(false);
         close.set_focus_on_click(false);
-        close.set_tooltip_text(Some("Close tab"));
+        close.set_tooltip_text(Some(tr("Close tab")));
         let weak_tab = Rc::downgrade(tab);
         close.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
@@ -582,7 +604,7 @@ impl Window {
         label.append(&title);
         label.append(&close);
         label.add_controller(self.tab_drops(tab));
-        (label, title)
+        (label, title, close)
     }
 
     pub fn add_tab(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) -> Rc<Tab> {
@@ -610,10 +632,11 @@ impl Window {
             self,
             move || window.refresh()
         ));
-        let (label, title) = self.tab_label(&tab);
+        let (label, title, close) = self.tab_label(&tab);
         self.pages.borrow_mut().push(Page {
             tab: Rc::clone(&tab),
             title,
+            close,
         });
         let page = self
             .notebook
@@ -700,6 +723,21 @@ impl Window {
         for tab in tabs {
             tab.apply_config(previous, current);
         }
+        if previous.language != current.language {
+            self.retranslate();
+        }
+    }
+
+    fn retranslate(&self) {
+        for (button, tooltip) in &self.tooltips {
+            button.set_tooltip_text(Some(tr(tooltip)));
+        }
+        for page in self.pages.borrow().iter() {
+            page.close.set_tooltip_text(Some(tr("Close tab")));
+            page.tab.retranslate();
+        }
+        self.sidebar.retranslate();
+        self.refresh();
     }
 
     pub fn present(&self, startup_id: Option<&str>) {
@@ -726,18 +764,29 @@ impl Window {
         }
     }
 
-    fn report(&self, what: &str, error: &glib::Error, timed_out: bool) {
-        let reason = if timed_out {
-            format!("no answer after {} s", MOUNT_TIMEOUT.as_secs())
+    fn report(&self, what: &str, target: &str, error: &glib::Error, timed_out: bool) {
+        let waited = noop("no answer after {seconds} s");
+        let seconds = MOUNT_TIMEOUT.as_secs();
+        let (logged, shown) = if timed_out {
+            (
+                fill(waited, &[("seconds", &seconds)]),
+                fill(tr(waited), &[("seconds", &seconds)]),
+            )
         } else if error.matches(gio::IOErrorEnum::FailedHandled)
             || error.matches(gio::IOErrorEnum::Cancelled)
         {
             return;
         } else {
-            error.message().to_string()
+            (error.message().to_string(), error.message().to_string())
         };
-        crate::diagnostics::log::warn("mount", what, &[("window", &self.id), ("reason", &reason)]);
-        self.status.set_text(&format!("{what}: {reason}"));
+        let values: [(&str, &dyn std::fmt::Display); 2] = [("name", &target), ("address", &target)];
+        crate::diagnostics::log::warn(
+            "mount",
+            &fill(what, &values),
+            &[("window", &self.id), ("reason", &logged)],
+        );
+        self.status
+            .set_text(&format!("{}: {shown}", fill(tr(what), &values)));
     }
 
     fn open_place(self: &Rc<Self>, target: Target, new_tab: bool) {
@@ -768,7 +817,8 @@ impl Window {
                         }
                     }
                     Err(error) => window.report(
-                        &format!("Could not mount {}", mounted.name()),
+                        noop("Could not mount {name}"),
+                        &mounted.name(),
                         &error,
                         timed_out,
                     ),
@@ -798,7 +848,8 @@ impl Window {
                 match result {
                     Err(error) if !error.matches(gio::IOErrorEnum::AlreadyMounted) => window
                         .report(
-                            &format!("Could not connect to {address}"),
+                            noop("Could not connect to {address}"),
+                            &address,
                             &error,
                             timed_out,
                         ),

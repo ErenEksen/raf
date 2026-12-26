@@ -6,6 +6,7 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::locale::{fill, tr};
 use crate::operations::{Answer, Choice, Conflict};
 
 fn label(text: &str, class: &str) -> gtk::Label {
@@ -31,9 +32,18 @@ fn moment(seconds: i64) -> String {
 
 fn facts(is_directory: bool, size: u64, modified: i64) -> String {
     if is_directory {
-        format!("Folder, modified {}", moment(modified))
+        fill(
+            tr("Folder, modified {date}"),
+            &[("date", &moment(modified))],
+        )
     } else {
-        format!("{}, modified {}", glib::format_size(size), moment(modified))
+        fill(
+            tr("{size}, modified {date}"),
+            &[
+                ("size", &glib::format_size(size)),
+                ("date", &moment(modified)),
+            ],
+        )
     }
 }
 
@@ -43,24 +53,24 @@ pub fn title(conflict: &Conflict) -> String {
         .parent()
         .map(|parent| name_of(&parent))
         .unwrap_or_default();
-    let what = if conflict.target_is_directory {
-        "A folder"
+    let template = if conflict.target_is_directory {
+        tr("A folder named “{name}” is already in “{folder}”")
     } else {
-        "A file"
+        tr("A file named “{name}” is already in “{folder}”")
     };
-    format!(
-        "{what} named “{}” is already in “{folder}”",
-        name_of(&conflict.target)
+    fill(
+        template,
+        &[("name", &name_of(&conflict.target)), ("folder", &folder)],
     )
 }
 
 pub fn choice_label(choice: Choice) -> &'static str {
     match choice {
-        Choice::Replace => "Replace",
-        Choice::Skip => "Skip",
-        Choice::KeepBoth => "Keep both",
-        Choice::Merge => "Merge",
-        Choice::Cancel => "Stop",
+        Choice::Replace => tr("Replace"),
+        Choice::Skip => tr("Skip"),
+        Choice::KeepBoth => tr("Keep both"),
+        Choice::Merge => tr("Merge"),
+        Choice::Cancel => tr("Stop"),
     }
 }
 
@@ -69,7 +79,7 @@ pub fn ask(parent: Option<&gtk::Window>, conflict: Conflict, reply: Box<dyn FnOn
     dialog.set_modal(true);
     dialog.set_transient_for(parent);
     dialog.set_resizable(false);
-    dialog.set_title(Some("File already exists"));
+    dialog.set_title(Some(tr("File already exists")));
     dialog.add_css_class("raf-window");
     dialog.add_css_class("raf-preferences");
     dialog.add_css_class("raf-confirm");
@@ -87,11 +97,16 @@ pub fn ask(parent: Option<&gtk::Window>, conflict: Conflict, reply: Box<dyn FnOn
     let coming = conflict
         .source
         .parent()
-        .map(|parent| format!("Coming from “{}”", name_of(&parent)))
-        .unwrap_or_else(|| "Coming in".to_string());
+        .map(|parent| {
+            fill(
+                tr("Coming from “{folder}”"),
+                &[("folder", &name_of(&parent))],
+            )
+        })
+        .unwrap_or_else(|| tr("Coming in").to_string());
     let rows = [
         (
-            "Already there",
+            tr("Already there"),
             facts(
                 conflict.target_is_directory,
                 conflict.target_size,
@@ -113,7 +128,7 @@ pub fn ask(parent: Option<&gtk::Window>, conflict: Conflict, reply: Box<dyn FnOn
     }
     content.append(&grid);
 
-    let for_all = gtk::CheckButton::with_label("Do this for every conflict");
+    let for_all = gtk::CheckButton::with_label(tr("Do this for every conflict"));
     for_all.add_css_class("raf-conflict-all");
     content.append(&for_all);
 

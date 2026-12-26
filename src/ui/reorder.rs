@@ -5,6 +5,8 @@ use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::locale::tr;
+
 pub type Moved = Rc<dyn Fn(String, String, bool)>;
 
 pub fn moved(items: &[String], from: &str, to: &str, after: bool) -> Vec<String> {
@@ -47,7 +49,7 @@ fn mark(line: &gtk::Box, after: Option<bool>) {
 pub fn handle() -> gtk::Image {
     let image = gtk::Image::from_icon_name("list-drag-handle-symbolic");
     image.add_css_class("raf-pref-handle");
-    image.set_tooltip_text(Some("Drag to reorder"));
+    image.set_tooltip_text(Some(tr("Drag to reorder")));
     image
 }
 

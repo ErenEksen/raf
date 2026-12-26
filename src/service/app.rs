@@ -10,11 +10,13 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::check::has_errors;
+use crate::config::palettes::{Origin, Palettes};
 use crate::config::{self, Appearance, Config};
 use crate::diagnostics::census;
 use crate::diagnostics::log;
 use crate::diagnostics::timing;
 use crate::folder::folders::FolderCache;
+use crate::locale;
 use crate::service::file_manager1;
 use crate::service::launcher;
 use crate::service::reload::{self, Snapshot};
@@ -38,10 +40,11 @@ struct Service {
     windows: RefCell<Vec<Rc<Window>>>,
     spare: RefCell<Option<Rc<Window>>>,
     preferences: preferences::Shared,
+    palettes: RefCell<Rc<Palettes>>,
 }
 
-fn report(snapshot: &Snapshot) {
-    for diagnostic in &snapshot.diagnostics {
+fn log_diagnostics(file: &str, diagnostics: &[config::check::Diagnostic]) {
+    for diagnostic in diagnostics {
         let level = match diagnostic.severity {
             config::check::Severity::Warning => log::Level::Warn,
             config::check::Severity::Error => log::Level::Error,
@@ -50,8 +53,18 @@ fn report(snapshot: &Snapshot) {
             level,
             "config",
             &diagnostic.message,
-            &[("file", &"config.toml"), ("line", &diagnostic.line)],
+            &[("file", &file), ("line", &diagnostic.line)],
         );
+    }
+}
+
+fn report(snapshot: &Snapshot) {
+    log_diagnostics("config.toml", &snapshot.diagnostics);
+    for palette in snapshot.palettes.iter() {
+        if let Origin::Custom(path) = &palette.origin {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            log_diagnostics(&format!("palettes/{name}"), &palette.diagnostics);
+        }
     }
 }
 
@@ -78,11 +91,13 @@ impl Service {
         let directory = config::config_directory();
         let snapshot = reload::snapshot(&directory);
         report(&snapshot);
+        locale::set_language(&snapshot.config.language);
 
         let (sender, messages) = async_channel::unbounded();
         let cache = &snapshot.config.cache;
         let folders = FolderCache::new(cache.max_folders, cache.max_entries, sender);
         let home = gio::File::for_path(glib::home_dir());
+        let palettes = RefCell::new(Rc::new(snapshot.palettes));
         let runtime = Rc::new(Runtime::new(snapshot.config, folders, home));
         let pump = Rc::clone(&runtime);
         glib::spawn_future_local(async move {
@@ -99,6 +114,7 @@ impl Service {
             windows: RefCell::default(),
             spare: RefCell::default(),
             preferences: Rc::default(),
+            palettes,
         });
         if let Some(styles) = &service.styles {
             styles.set_user_styles(&snapshot.user_styles);
@@ -158,7 +174,13 @@ impl Service {
                 #[weak(rename_to = service)]
                 self,
                 move |application: &gtk::Application, _, _| {
-                    preferences::present(&service.preferences, config::config_file(), application);
+                    let palettes = Rc::clone(&service.palettes.borrow());
+                    preferences::present(
+                        &service.preferences,
+                        config::config_file(),
+                        palettes,
+                        application,
+                    );
                 }
             ))
             .build();
@@ -238,7 +260,10 @@ impl Service {
 
     fn apply_snapshot(&self, snapshot: Snapshot) {
         report(&snapshot);
+        let palettes = Rc::new(snapshot.palettes.clone());
+        self.palettes.replace(Rc::clone(&palettes));
         if let Some(open) = self.preferences.borrow().as_ref() {
+            open.set_palettes(palettes);
             open.refresh();
         }
         if let Some(styles) = &self.styles {
@@ -252,6 +277,14 @@ impl Service {
             );
             return;
         }
+        if snapshot.palette_is_broken() {
+            log::warn(
+                "config",
+                "the chosen palette has errors; keeping the previous settings",
+                &[("palette", &snapshot.config.theme.palette)],
+            );
+            return;
+        }
         let previous = self.runtime.replace_config(snapshot.config);
         let current = self.runtime.config();
         if *previous != *current {
@@ -260,6 +293,11 @@ impl Service {
     }
 
     fn apply_config(&self, previous: &Config, current: &Config) {
+        if previous.language != current.language {
+            locale::set_language(&current.language);
+            self.runtime.places.relabel();
+            preferences::rebuild(&self.preferences, &self.application);
+        }
         if previous.service != current.service {
             log::info(
                 "renderer",

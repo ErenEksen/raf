@@ -46,7 +46,7 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-fn line_at(text: &str, offset: usize) -> usize {
+pub(super) fn line_at(text: &str, offset: usize) -> usize {
     let end = offset.min(text.len());
     text.as_bytes()[..end]
         .iter()
@@ -100,10 +100,31 @@ fn tables_in(section: &str) -> Vec<&'static str> {
 
 struct Checker<'t> {
     text: &'t str,
+    palettes: Option<&'t [String]>,
     checked: Checked,
 }
 
 impl Checker<'_> {
+    fn palette(&mut self, span: Option<std::ops::Range<usize>>, value: &Value) {
+        let (Some(names), Value::Text(name)) = (self.palettes, value) else {
+            return;
+        };
+        if names.contains(name) {
+            return;
+        }
+        let hint = settings::suggest(name, names.iter().map(String::as_str))
+            .map(|close| format!("; did you mean \"{close}\"?"))
+            .unwrap_or_default();
+        self.report(
+            span,
+            Severity::Warning,
+            format!(
+                "theme.palette = \"{name}\" is not a palette; using \"{}\"{hint}",
+                super::palettes::DEFAULT
+            ),
+        );
+    }
+
     fn report(
         &mut self,
         span: Option<std::ops::Range<usize>>,
@@ -154,7 +175,10 @@ impl Checker<'_> {
         match setting.coerce(&raw_of(value)) {
             Ok((value, note)) => {
                 if let Some(note) = note {
-                    self.report(span, Severity::Warning, note);
+                    self.report(span.clone(), Severity::Warning, note);
+                }
+                if path == "theme.palette" {
+                    self.palette(span, &value);
                 }
                 self.checked.values.insert(path, value);
             }
@@ -198,8 +222,17 @@ impl Checker<'_> {
 }
 
 pub fn check(text: &str) -> Checked {
+    run(text, None)
+}
+
+pub fn check_with_palettes(text: &str, palettes: &[String]) -> Checked {
+    run(text, Some(palettes))
+}
+
+fn run(text: &str, palettes: Option<&[String]>) -> Checked {
     let mut checker = Checker {
         text,
+        palettes,
         checked: Checked::default(),
     };
     match Document::parse(text) {

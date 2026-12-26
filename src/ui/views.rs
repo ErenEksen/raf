@@ -9,6 +9,7 @@ use gtk::gio;
 use crate::folder::entry::Entry;
 use crate::folder::entry_object::EntryObject;
 use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
+use crate::locale::{noop, tr};
 use crate::service::runtime::Runtime;
 use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::icons::icon_for;
@@ -218,13 +219,21 @@ fn text_factory(
     factory
 }
 
+fn english_title(id: &str) -> &'static str {
+    match id {
+        NAME_COLUMN => noop("Name"),
+        SIZE_COLUMN => noop("Size"),
+        TYPE_COLUMN => noop("Type"),
+        _ => noop("Modified"),
+    }
+}
+
 fn column(
-    title: &str,
     id: &str,
     factory: gtk::SignalListItemFactory,
     fixed_width: Option<i32>,
 ) -> gtk::ColumnViewColumn {
-    let column = gtk::ColumnViewColumn::new(Some(title), Some(factory));
+    let column = gtk::ColumnViewColumn::new(Some(tr(english_title(id))), Some(factory));
     column.set_id(Some(id));
     column.set_resizable(true);
     column.set_sorter(Some(&gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)));
@@ -244,21 +253,18 @@ pub fn build_column_view(
     view.add_css_class("raf-list");
     view.set_enable_rubberband(true);
     let columns = [
-        column("Name", NAME_COLUMN, name_factory(runtime, hooks), None),
+        column(NAME_COLUMN, name_factory(runtime, hooks), None),
         column(
-            "Size",
             SIZE_COLUMN,
             text_factory(1.0, size_text, runtime, hooks),
             Some(100),
         ),
         column(
-            "Type",
             TYPE_COLUMN,
             text_factory(0.0, type_text, runtime, hooks),
             Some(180),
         ),
         column(
-            "Modified",
             MODIFIED_COLUMN,
             text_factory(0.0, modified_text, runtime, hooks),
             Some(150),
@@ -269,6 +275,14 @@ pub fn build_column_view(
     }
     show_sort(&view, spec);
     view
+}
+
+pub fn retranslate(view: &gtk::ColumnView) {
+    for column in view.columns().iter::<gtk::ColumnViewColumn>().flatten() {
+        if let Some(id) = column.id() {
+            column.set_title(Some(tr(english_title(&id))));
+        }
+    }
 }
 
 pub fn show_sort(view: &gtk::ColumnView, spec: SortSpec) {

@@ -411,7 +411,7 @@ impl FolderCache {
             }
             FolderMessage::Vanished { folder } => {
                 if let Some(folder) = self.folder(folder) {
-                    folder.fail("This folder no longer exists.".to_string());
+                    folder.fail(crate::locale::tr("This folder no longer exists.").to_string());
                     self.update_weight(&folder);
                 }
             }

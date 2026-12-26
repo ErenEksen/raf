@@ -5,6 +5,7 @@ use gtk::gio;
 use gtk::prelude::*;
 
 use crate::config::{SIDEBAR_ENTRIES, SidebarConfig};
+use crate::locale::{fill, heading, noop, tr};
 use crate::places::{Mounted, Place, Places, Target, place_of};
 use crate::ui::location::display_location;
 
@@ -17,6 +18,8 @@ pub struct Sidebar {
     root: gtk::ScrolledWindow,
     lists: Vec<(gtk::ListBox, gio::ListStore)>,
     sections: Vec<(&'static str, gtk::Box, gtk::ListBox)>,
+    headings: Vec<(gtk::Label, &'static str)>,
+    connect: Option<gtk::MenuButton>,
     current: Rc<RefCell<Option<gio::File>>>,
 }
 
@@ -51,7 +54,7 @@ fn row(place: &Place, current: Option<&gio::File>) -> gtk::ListBoxRow {
     row.set_child(Some(&content));
     let tooltip = match place.location() {
         Some(location) => display_location(&location),
-        None => format!("{} is not mounted", place.label),
+        None => fill(tr("{name} is not mounted"), &[("name", &place.label)]),
     };
     row.set_tooltip_text(Some(&tooltip));
     if is_current(place, current) {
@@ -88,7 +91,7 @@ fn connect_button(connect: &ConnectServer) -> gtk::MenuButton {
     });
     let button = gtk::MenuButton::new();
     button.set_icon_name("list-add-symbolic");
-    button.set_tooltip_text(Some("Connect to a server"));
+    button.set_tooltip_text(Some(tr("Connect to a server")));
     button.set_has_frame(false);
     button.set_popover(Some(&popover));
     button
@@ -115,7 +118,7 @@ fn unpin_menu(store: &gio::ListStore, unpin: &Unpin) -> gtk::GestureClick {
         popover.set_has_arrow(false);
         popover.set_parent(&list);
         popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
-        let button = gtk::Button::with_label("Remove from sidebar");
+        let button = gtk::Button::with_label(tr("Remove from sidebar"));
         button.set_has_frame(false);
         let unpin = Rc::clone(&unpin);
         let shown = popover.downgrade();
@@ -147,23 +150,28 @@ impl Sidebar {
         let current: Rc<RefCell<Option<gio::File>>> = Rc::default();
         let mut lists = Vec::new();
         let mut shown_sections = Vec::new();
+        let mut headings = Vec::new();
+        let mut connect_button_shown = None;
         let sections = [
-            ("places", "Places", &places.places, false),
-            ("pinned", "Pinned", &places.pinned, false),
-            ("network", "Network", &places.network, true),
-            ("devices", "Devices", &places.devices, false),
+            ("places", noop("Places"), &places.places, false),
+            ("pinned", noop("Pinned"), &places.pinned, false),
+            ("network", noop("Network"), &places.network, true),
+            ("devices", noop("Devices"), &places.devices, false),
         ];
         for (section, title, store, can_connect) in sections {
-            let heading = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            heading.add_css_class("raf-sidebar-heading");
-            let label = gtk::Label::new(Some(&title.to_uppercase()));
+            let head = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            head.add_css_class("raf-sidebar-heading");
+            let label = gtk::Label::new(Some(&heading(title)));
             label.set_xalign(0.0);
             label.set_hexpand(true);
-            heading.append(&label);
+            head.append(&label);
+            headings.push((label, title));
             if can_connect {
-                heading.append(&connect_button(connect));
+                let button = connect_button(connect);
+                head.append(&button);
+                connect_button_shown = Some(button);
             }
-            column.append(&heading);
+            column.append(&head);
 
             let list = gtk::ListBox::new();
             list.add_css_class("raf-sidebar-list");
@@ -202,7 +210,7 @@ impl Sidebar {
             list.add_controller(middle);
             if section == "pinned" {
                 list.add_controller(unpin_menu(store, unpin));
-                let weak_heading = heading.downgrade();
+                let weak_heading = head.downgrade();
                 let weak_list = list.downgrade();
                 let follow = move |store: &gio::ListStore| {
                     let any = store.n_items() > 0;
@@ -224,7 +232,7 @@ impl Sidebar {
                 });
             }
             column.append(&list);
-            shown_sections.push((section, heading.clone(), list.clone()));
+            shown_sections.push((section, head.clone(), list.clone()));
             lists.push((list, store.clone()));
         }
         let root = gtk::ScrolledWindow::new();
@@ -235,6 +243,8 @@ impl Sidebar {
             root,
             lists,
             sections: shown_sections,
+            headings,
+            connect: connect_button_shown,
             current,
         }
     }
@@ -251,6 +261,15 @@ impl Sidebar {
             };
             heading.set_visible(visible);
             list.set_visible(visible);
+        }
+    }
+
+    pub fn retranslate(&self) {
+        for (label, title) in &self.headings {
+            label.set_text(&heading(title));
+        }
+        if let Some(button) = &self.connect {
+            button.set_tooltip_text(Some(tr("Connect to a server")));
         }
     }
 

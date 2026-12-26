@@ -1,6 +1,7 @@
 mod config;
 mod daemon;
 mod logs;
+mod palette;
 
 use std::ffi::OsString;
 
@@ -24,6 +25,9 @@ Usage:
   raf config set KEY VALUE      change a setting, keeping comments and layout
   raf config unset KEY          remove a setting so its default applies
   raf config template           print a commented config with every default
+  raf palette list              list the built-in palettes and your own
+  raf palette template [NAME]   print a palette to start your own from
+  raf palette check [FILE]      check your palette files and list what is wrong
   raf --version                 print the version";
 
 pub enum Command {
@@ -52,6 +56,7 @@ pub fn parse(arguments: &[OsString]) -> Command {
     let rest = &arguments[1..];
     match first {
         "config" => Command::Done(config::run(rest)),
+        "palette" => Command::Done(palette::run(rest)),
         "daemon" if rest.is_empty() => Command::RunService,
         "ping" if rest.is_empty() => Command::Done(finish(daemon::ping())),
         "quit" if rest.is_empty() => Command::Done(finish(daemon::quit())),

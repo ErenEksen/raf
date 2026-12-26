@@ -8,12 +8,13 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::locale::{noop, tr};
 use crate::operations::{self, Asker, Kind, Report, Request};
 use crate::service::runtime::Runtime;
 use crate::ui::conflict;
 
 const SPRING_DELAY: Duration = Duration::from_millis(800);
-const DROPPED_TEXT: &str = "Dropped text.txt";
+const DROPPED_TEXT: &str = noop("Dropped text.txt");
 
 struct LocalDrag {
     files: Vec<gio::File>,
@@ -423,7 +424,7 @@ pub fn request_for(payload: Payload, folder: &gio::File, kind: Kind) -> Request 
         Payload::Text(text) if is_link(&text) => {
             Request::new(Kind::Copy, vec![gio::File::for_uri(&text)], folder)
         }
-        Payload::Text(text) => Request::create(folder, DROPPED_TEXT, text.into_bytes()),
+        Payload::Text(text) => Request::create(folder, tr(DROPPED_TEXT), text.into_bytes()),
     }
 }
 
@@ -459,10 +460,10 @@ fn choose(
     popover.set_child(Some(&column));
     let payload = Rc::new(RefCell::new(Some(payload)));
     for (title, kind) in [
-        ("Move here", Some(Kind::Move)),
-        ("Copy here", Some(Kind::Copy)),
-        ("Link here", Some(Kind::Link)),
-        ("Cancel", None),
+        (tr("Move here"), Some(Kind::Move)),
+        (tr("Copy here"), Some(Kind::Copy)),
+        (tr("Link here"), Some(Kind::Link)),
+        (tr("Cancel"), None),
     ] {
         let button = gtk::Button::with_label(title);
         button.set_has_frame(false);
