@@ -1,0 +1,97 @@
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn raf(home: &Path, arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_raf"))
+        .args(arguments)
+        .env_clear()
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_STATE_HOME", home.join("state"))
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            "unix:path=/nonexistent/raf-test-bus",
+        )
+        .output()
+        .unwrap()
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn set_then_get_round_trips_through_the_file() {
+    let home = tempfile::tempdir().unwrap();
+    let set = raf(home.path(), &["config", "set", "view.default", "grid"]);
+    assert!(set.status.success());
+    assert_eq!(stdout(&set), "view.default = \"grid\"\n");
+    let get = raf(home.path(), &["config", "get", "view.default"]);
+    assert_eq!(stdout(&get), "\"grid\"\n");
+    let written = std::fs::read_to_string(home.path().join("config/raf/config.toml")).unwrap();
+    assert_eq!(written, "[view]\ndefault = \"grid\"\n");
+}
+
+#[test]
+fn check_fails_on_errors_and_passes_on_warnings() {
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("bad.toml");
+    std::fs::write(&file, "[view]\ndefault = \"tree\"\n").unwrap();
+    let bad = raf(home.path(), &["config", "check", file.to_str().unwrap()]);
+    assert_eq!(bad.status.code(), Some(1));
+    assert!(stdout(&bad).contains("error: view.default = \"tree\""));
+    std::fs::write(&file, "[view]\nshow_hiden = true\n").unwrap();
+    let warned = raf(home.path(), &["config", "check", file.to_str().unwrap()]);
+    assert_eq!(warned.status.code(), Some(0));
+    assert!(stdout(&warned).contains("did you mean view.show_hidden?"));
+}
+
+#[test]
+fn the_template_is_a_valid_config() {
+    let home = tempfile::tempdir().unwrap();
+    let template = raf(home.path(), &["config", "template"]);
+    assert!(template.status.success());
+    let file = home.path().join("template.toml");
+    std::fs::write(&file, &template.stdout).unwrap();
+    let checked = raf(home.path(), &["config", "check", file.to_str().unwrap()]);
+    assert_eq!(stdout(&checked), format!("{}: ok\n", file.display()));
+}
+
+#[test]
+fn service_commands_report_a_missing_service() {
+    let home = tempfile::tempdir().unwrap();
+    for command in ["ping", "quit"] {
+        let output = raf(home.path(), &[command]);
+        assert_eq!(output.status.code(), Some(1), "{command}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("raf is not running"));
+    }
+}
+
+#[test]
+fn the_log_lives_in_the_state_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let path = raf(home.path(), &["log", "--path"]);
+    assert_eq!(
+        stdout(&path),
+        format!("{}\n", home.path().join("state/raf/raf.log").display())
+    );
+    let state = home.path().join("state/raf");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("raf.log"), "one\ntwo\nthree\n").unwrap();
+    let tail = raf(home.path(), &["log", "-n", "2"]);
+    assert_eq!(stdout(&tail), "two\nthree\n");
+}
+
+#[test]
+fn misuse_prints_the_usage_and_exits_2() {
+    let home = tempfile::tempdir().unwrap();
+    for arguments in [
+        &["ping", "now"][..],
+        &["service", "restart"],
+        &["log", "-n"],
+        &["config", "frobnicate"],
+    ] {
+        let output = raf(home.path(), arguments);
+        assert_eq!(output.status.code(), Some(2), "{arguments:?}");
+    }
+}
