@@ -1,9 +1,9 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::rc::Rc;
 use std::sync::{LazyLock, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use gtk::glib;
 use gtk::prelude::*;
@@ -51,5 +51,19 @@ pub fn mark_after_next_paint(widget: &impl IsA<gtk::Widget>, label: String) {
         });
         handler.replace(Some(id));
         glib::ControlFlow::Break
+    });
+}
+
+pub fn log_frame_costs(widget: &impl IsA<gtk::Widget>) {
+    let Some(clock) = widget.frame_clock().filter(|_| is_enabled()) else {
+        return;
+    };
+    let started: Rc<Cell<Option<Instant>>> = Rc::default();
+    let begin = Rc::clone(&started);
+    clock.connect_before_paint(move |_| begin.set(Some(Instant::now())));
+    clock.connect_after_paint(move |_| {
+        if let Some(start) = started.take() {
+            mark(&format!("frame-cost-us={}", start.elapsed().as_micros()));
+        }
     });
 }

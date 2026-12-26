@@ -44,6 +44,7 @@ impl Window {
         let window = gtk::ApplicationWindow::new(application);
         window.set_title(Some("Raf"));
         window.add_css_class("raf-window");
+        window.connect_realize(timing::log_frame_costs);
         window.set_icon_name(Some(crate::app::APPLICATION_ID));
         let config = runtime.config();
         window.set_default_size(config.window.width, config.window.height);
