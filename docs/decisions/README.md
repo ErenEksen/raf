@@ -1,0 +1,14 @@
+# Decisions
+
+Short notes on why Raf is built the way it is. One file per decision, numbered in the order they were made. A note says what was decided, why, and what would make us revisit it. Change a decision by adding a new note that replaces the old one, not by editing history.
+
+| | Decision |
+|---|---|
+| [0001](0001-resident-service.md) | A resident service with a spare window |
+| [0002](0002-gtk-without-libadwaita.md) | GTK 4 without libadwaita |
+| [0003](0003-io-off-the-interface-thread.md) | All folder I/O off the interface thread |
+| [0004](0004-cairo-by-default.md) | Draw with cairo by default |
+| [0005](0005-one-settings-registry.md) | One settings registry |
+| [0006](0006-shared-places-model.md) | One places model shared by every window |
+| [0007](0007-mounts-under-mnt.md) | Show mounts under /mnt from mountinfo |
+| [0008](0008-dependencies.md) | Few dependencies |

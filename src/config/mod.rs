@@ -352,4 +352,51 @@ mod tests {
         assert_eq!(config.view.default, ViewMode::List);
         assert!(config.view.show_hidden);
     }
+
+    fn documented_names() -> Vec<String> {
+        let keys = keys::ACTIONS
+            .iter()
+            .filter(|action| !action.name.starts_with("tab_"))
+            .map(|action| action.name.to_string());
+        let tokens = theme::TOKENS.iter().map(|token| token.name.to_string());
+        let plain = settings::all()
+            .iter()
+            .filter(|setting| {
+                !setting.key.starts_with("keys.") && !setting.key.starts_with("theme.")
+            })
+            .map(|setting| setting.key.clone());
+        let metrics = ["font_family", "font_size", "radius", "row_spacing"].map(String::from);
+        plain.chain(keys).chain(tokens).chain(metrics).collect()
+    }
+
+    fn missing_from(document: &str) -> Vec<String> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(document);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let names = |name: &str| {
+            [
+                format!("<code>{name}</code>"),
+                format!("`{name}`"),
+                format!("\"{name}\""),
+            ]
+        };
+        documented_names()
+            .into_iter()
+            .filter(|name| {
+                let forms = names(name)
+                    .into_iter()
+                    .chain(names(&format!("theme.{name}")));
+                !forms.into_iter().any(|form| text.contains(&form))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_configuration_reference_names_every_setting() {
+        assert_eq!(missing_from("docs/CONFIG.md"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_guide_names_every_setting() {
+        assert_eq!(missing_from("site/index.html"), Vec::<String>::new());
+    }
 }
