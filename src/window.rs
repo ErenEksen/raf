@@ -9,7 +9,9 @@ use gtk::prelude::*;
 
 use crate::config::{Config, ViewMode};
 use crate::location::{display_location, parse_location};
+use crate::places::Target;
 use crate::runtime::Runtime;
+use crate::sidebar::{ConnectServer, OpenPlace, Sidebar};
 use crate::tab::Tab;
 use crate::timing;
 
@@ -22,6 +24,8 @@ pub struct Window {
     runtime: Rc<Runtime>,
     window: gtk::ApplicationWindow,
     notebook: gtk::Notebook,
+    paned: gtk::Paned,
+    sidebar: Sidebar,
     location: gtk::Entry,
     status: gtk::Label,
     spinner: gtk::Spinner,
@@ -102,18 +106,44 @@ impl Window {
         content.append(&toolbar);
         content.append(&notebook);
         content.append(&statusbar);
-        window.set_child(Some(&content));
 
-        let this = Rc::new(Self {
-            runtime: Rc::clone(runtime),
-            _live: Default::default(),
-            window,
-            notebook,
-            location,
-            status,
-            spinner,
-            pages: RefCell::default(),
-            shown_location: RefCell::default(),
+        let this = Rc::new_cyclic(|weak: &std::rc::Weak<Self>| {
+            let opener = weak.clone();
+            let open: OpenPlace = Rc::new(move |target, new_tab| {
+                if let Some(window) = opener.upgrade() {
+                    window.open_place(target, new_tab);
+                }
+            });
+            let connector = weak.clone();
+            let connect: ConnectServer = Rc::new(move |address| {
+                if let Some(window) = connector.upgrade() {
+                    window.connect_to_server(&address);
+                }
+            });
+            let sidebar = Sidebar::new(&runtime.places, &open, &connect);
+            sidebar.widget().set_visible(config.sidebar.show);
+            let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+            paned.add_css_class("raf-paned");
+            paned.set_start_child(Some(sidebar.widget()));
+            paned.set_end_child(Some(&content));
+            paned.set_resize_start_child(false);
+            paned.set_shrink_start_child(false);
+            paned.set_shrink_end_child(false);
+            paned.set_position(config.sidebar.width);
+            window.set_child(Some(&paned));
+            Self {
+                runtime: Rc::clone(runtime),
+                _live: Default::default(),
+                window,
+                notebook,
+                paned,
+                sidebar,
+                location,
+                status,
+                spinner,
+                pages: RefCell::default(),
+                shown_location: RefCell::default(),
+            }
         });
         this.install_actions();
         this.connect_signals();
@@ -195,6 +225,10 @@ impl Window {
                 window.location.grab_focus();
             }),
             self.action("close-window", |window| window.window.close()),
+            self.action("toggle-sidebar", |window| {
+                let sidebar = window.sidebar.widget();
+                sidebar.set_visible(!sidebar.is_visible());
+            }),
             select_tab,
         ]);
     }
@@ -372,6 +406,12 @@ impl Window {
     }
 
     pub fn apply_config(&self, previous: &Config, current: &Config) {
+        if previous.sidebar.show != current.sidebar.show {
+            self.sidebar.widget().set_visible(current.sidebar.show);
+        }
+        if previous.sidebar.width != current.sidebar.width {
+            self.paned.set_position(current.sidebar.width);
+        }
         let tabs: Vec<Rc<Tab>> = self
             .pages
             .borrow()
@@ -392,6 +432,89 @@ impl Window {
         if let Some(tab) = self.current_tab() {
             tab.request_focus();
         }
+    }
+
+    fn open_in(self: &Rc<Self>, location: &gio::File, new_tab: bool) {
+        match self.current_tab().filter(|_| !new_tab) {
+            Some(tab) => {
+                tab.navigate(location);
+                tab.request_focus();
+            }
+            None => {
+                let tab = self.add_tab(location, Vec::new());
+                tab.request_focus();
+            }
+        }
+    }
+
+    fn report(&self, what: &str, error: &glib::Error) {
+        if error.matches(gio::IOErrorEnum::FailedHandled)
+            || error.matches(gio::IOErrorEnum::Cancelled)
+        {
+            return;
+        }
+        eprintln!("raf: {what}: {error}");
+        self.status
+            .set_text(&format!("{what}: {}", error.message()));
+    }
+
+    fn open_place(self: &Rc<Self>, target: Target, new_tab: bool) {
+        let volume = match target {
+            Target::File(file) => return self.open_in(&file, new_tab),
+            Target::Volume(volume) => volume,
+        };
+        if let Some(mount) = volume.get_mount() {
+            return self.open_in(&mount.root(), new_tab);
+        }
+        let operation = gtk::MountOperation::new(Some(&self.window));
+        let weak = Rc::downgrade(self);
+        let mounted = volume.clone();
+        volume.mount(
+            gio::MountMountFlags::NONE,
+            Some(&operation),
+            gio::Cancellable::NONE,
+            move |result| {
+                let Some(window) = weak.upgrade() else {
+                    return;
+                };
+                match result {
+                    Ok(()) => {
+                        if let Some(mount) = mounted.get_mount() {
+                            window.open_in(&mount.root(), new_tab);
+                        }
+                    }
+                    Err(error) => {
+                        window.report(&format!("Could not mount {}", mounted.name()), &error)
+                    }
+                }
+            },
+        );
+    }
+
+    fn connect_to_server(self: &Rc<Self>, address: &str) {
+        let Some(location) = parse_location(address, &glib::home_dir(), None) else {
+            return;
+        };
+        let operation = gtk::MountOperation::new(Some(&self.window));
+        let weak = Rc::downgrade(self);
+        let target = location.clone();
+        let address = address.to_string();
+        location.mount_enclosing_volume(
+            gio::MountMountFlags::NONE,
+            Some(&operation),
+            gio::Cancellable::NONE,
+            move |result| {
+                let Some(window) = weak.upgrade() else {
+                    return;
+                };
+                match result {
+                    Err(error) if !error.matches(gio::IOErrorEnum::AlreadyMounted) => {
+                        window.report(&format!("Could not connect to {address}"), &error)
+                    }
+                    _ => window.open_in(&target, false),
+                }
+            },
+        );
     }
 
     fn set_action_enabled(&self, name: &str, enabled: bool) {
@@ -422,6 +545,7 @@ impl Window {
             .is_some_and(|shown| shown.equal(&location));
         if !already_shown {
             self.location.set_text(&display_location(&location));
+            self.sidebar.show_location(&location);
             self.window
                 .set_title(Some(&format!("{} — Raf", tab.title())));
             self.shown_location.replace(Some(location));

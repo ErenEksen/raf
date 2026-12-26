@@ -129,6 +129,18 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         "Height of a new window, in pixels.",
     ),
     (
+        "sidebar.show",
+        Kind::Bool,
+        Preset::Bool(true),
+        "Show the sidebar with places, network locations and devices.",
+    ),
+    (
+        "sidebar.width",
+        int(120, 480),
+        Preset::Int(200),
+        "Width of the sidebar, in pixels.",
+    ),
+    (
         "service.renderer",
         Kind::Choice(renderer::NAMES),
         Preset::Text("cairo"),

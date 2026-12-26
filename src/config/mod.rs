@@ -54,6 +54,12 @@ pub struct WindowConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SidebarConfig {
+    pub show: bool,
+    pub width: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceConfig {
     pub renderer: Renderer,
 }
@@ -71,6 +77,7 @@ pub struct Config {
     pub sort: SortConfig,
     pub cache: CacheConfig,
     pub window: WindowConfig,
+    pub sidebar: SidebarConfig,
     pub service: ServiceConfig,
     pub keys: Vec<KeyBinding>,
     pub theme: Theme,
@@ -170,6 +177,10 @@ impl Config {
                 width: read.pixels("window.width"),
                 height: read.pixels("window.height"),
             },
+            sidebar: SidebarConfig {
+                show: read.flag("sidebar.show"),
+                width: read.pixels("sidebar.width"),
+            },
             service: ServiceConfig {
                 renderer: Renderer::from_name(read.text("service.renderer")),
             },
@@ -235,6 +246,8 @@ mod tests {
         assert_eq!(config.cache.max_folders, 24);
         assert_eq!(config.cache.max_entries, 120_000);
         assert_eq!((config.window.width, config.window.height), (960, 640));
+        assert!(config.sidebar.show);
+        assert_eq!(config.sidebar.width, 200);
         assert_eq!(config.theme, Theme::default());
         assert_eq!(config.keys.len(), keys::ACTIONS.len());
     }

@@ -232,3 +232,94 @@ tooltip {
   border: 1px solid var(--raf-edge);
   border-radius: var(--raf-radius);
 }
+
+paned.raf-paned > separator {
+  background-color: var(--raf-rule);
+  background-image: none;
+  min-width: 1px;
+  margin: 0;
+  padding: 0;
+}
+
+scrolledwindow.raf-sidebar,
+scrolledwindow.raf-sidebar > viewport {
+  background-color: var(--raf-panel);
+  color: var(--raf-text);
+}
+
+.raf-sidebar-heading {
+  padding: 12px 8px 4px 14px;
+  min-height: 24px;
+}
+
+.raf-sidebar-heading label {
+  color: var(--raf-dim);
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.raf-sidebar-heading button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  border-radius: var(--raf-radius);
+  color: var(--raf-dim);
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+}
+
+.raf-sidebar-heading button:hover {
+  background-color: var(--raf-select);
+  color: var(--raf-text);
+}
+
+list.raf-sidebar-list {
+  background: none;
+  padding: 0 6px;
+}
+
+list.raf-sidebar-list > row {
+  border-radius: var(--raf-radius);
+  padding: 5px 8px;
+  min-height: 0;
+  color: var(--raf-text);
+  outline: none;
+}
+
+list.raf-sidebar-list > row:hover {
+  background-color: var(--raf-hover);
+}
+
+list.raf-sidebar-list > row:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--raf-accent);
+}
+
+list.raf-sidebar-list > row.current {
+  background-color: var(--raf-select-raised);
+  color: var(--raf-bright);
+}
+
+list.raf-sidebar-list > row image {
+  color: var(--raf-dim);
+}
+
+list.raf-sidebar-list > row.current image {
+  color: var(--raf-bright);
+}
+
+.raf-dot {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 999px;
+  background-color: var(--raf-dim);
+  opacity: 0.5;
+}
+
+.raf-dot.mounted {
+  background-color: var(--raf-mounted);
+  opacity: 1;
+}

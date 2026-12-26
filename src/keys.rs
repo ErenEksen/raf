@@ -81,6 +81,12 @@ pub const ACTIONS: &[KeyAction] = &[
         "Show or hide hidden files.",
     ),
     key(
+        "toggle_sidebar",
+        "win.toggle-sidebar",
+        &["F9"],
+        "Show or hide the sidebar.",
+    ),
+    key(
         "list_view",
         "win.view-list",
         &["<Control>1"],

@@ -5,11 +5,13 @@ use gtk::gio;
 
 use crate::config::Config;
 use crate::folders::FolderCache;
+use crate::places::Places;
 
 pub struct Runtime {
     config: RefCell<Rc<Config>>,
     pub folders: FolderCache,
     pub home: gio::File,
+    pub places: Rc<Places>,
 }
 
 impl Runtime {
@@ -17,6 +19,7 @@ impl Runtime {
         Self {
             config: RefCell::new(Rc::new(config)),
             folders,
+            places: Places::new(&home),
             home,
         }
     }

@@ -84,6 +84,12 @@ pub const TOKENS: &[Token] = &[
         "#e5ae52",
         "Focus, the active tab and the caret.",
     ),
+    token(
+        "mounted",
+        "#3f8a2e",
+        "#8fc46a",
+        "Dot beside a mounted drive or network location.",
+    ),
 ];
 
 pub fn parse_colour(text: &str) -> Result<String, String> {

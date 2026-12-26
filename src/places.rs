@@ -1,0 +1,476 @@
+use std::cell::{Cell, RefCell};
+use std::io::{Read, Seek};
+use std::os::fd::AsRawFd;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use gtk::gio;
+use gtk::glib;
+use gtk::prelude::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mounted {
+    Always,
+    Yes,
+    No,
+}
+
+#[derive(Clone)]
+pub enum Target {
+    File(gio::File),
+    Volume(gio::Volume),
+}
+
+pub struct Place {
+    pub label: String,
+    pub icon: gio::Icon,
+    pub target: Target,
+    pub mounted: Mounted,
+}
+
+impl Place {
+    fn new(label: &str, icon: &gio::Icon, target: Target, mounted: Mounted) -> Self {
+        Self {
+            label: label.to_string(),
+            icon: icon.clone(),
+            target,
+            mounted,
+        }
+    }
+
+    fn folder(label: &str, icon: &str, file: gio::File) -> Self {
+        Self::new(
+            label,
+            &gio::ThemedIcon::new(icon).upcast(),
+            Target::File(file),
+            Mounted::Always,
+        )
+    }
+
+    pub fn location(&self) -> Option<gio::File> {
+        match &self.target {
+            Target::File(file) => Some(file.clone()),
+            Target::Volume(volume) => volume.get_mount().map(|mount| mount.root()),
+        }
+    }
+
+    fn key(&self) -> (String, Option<String>, Mounted, Option<String>) {
+        (
+            self.label.clone(),
+            self.location().map(|file| file.uri().to_string()),
+            self.mounted,
+            IconExt::to_string(&self.icon).map(|icon| icon.to_string()),
+        )
+    }
+}
+
+pub fn place_of(item: &glib::Object) -> Option<std::cell::Ref<'_, Place>> {
+    item.downcast_ref::<glib::BoxedAnyObject>()?
+        .try_borrow::<Place>()
+        .ok()
+}
+
+type Keys = Vec<(String, Option<String>, Mounted, Option<String>)>;
+
+pub struct Places {
+    pub places: gio::ListStore,
+    pub network: gio::ListStore,
+    pub devices: gio::ListStore,
+    home: gio::File,
+    monitor: gio::VolumeMonitor,
+    bookmarks: Option<gio::FileMonitor>,
+    mountinfo: RefCell<Option<std::fs::File>>,
+    shown: RefCell<[Keys; 3]>,
+    pending: Cell<bool>,
+}
+
+const SPECIAL_FOLDERS: [(glib::UserDirectory, &str); 8] = [
+    (glib::UserDirectory::Desktop, "user-desktop-symbolic"),
+    (glib::UserDirectory::Downloads, "folder-download-symbolic"),
+    (glib::UserDirectory::Templates, "folder-templates-symbolic"),
+    (
+        glib::UserDirectory::PublicShare,
+        "folder-publicshare-symbolic",
+    ),
+    (glib::UserDirectory::Documents, "folder-documents-symbolic"),
+    (glib::UserDirectory::Music, "folder-music-symbolic"),
+    (glib::UserDirectory::Pictures, "folder-pictures-symbolic"),
+    (glib::UserDirectory::Videos, "folder-videos-symbolic"),
+];
+
+pub struct LocalMount {
+    pub device: PathBuf,
+    pub path: PathBuf,
+}
+
+fn unescape_octal(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let code = bytes
+            .get(index + 1..index + 4)
+            .filter(|digits| {
+                bytes[index] == b'\\' && digits.iter().all(|d| (b'0'..=b'7').contains(d))
+            })
+            .and_then(|digits| u8::from_str_radix(std::str::from_utf8(digits).ok()?, 8).ok());
+        match code {
+            Some(byte) => {
+                out.push(byte);
+                index += 4;
+            }
+            None => {
+                out.push(bytes[index]);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub fn parse_mountinfo(text: &str) -> Vec<LocalMount> {
+    text.lines()
+        .filter_map(|line| {
+            let (before, after) = line.split_once(" - ")?;
+            let fields: Vec<&str> = before.split(' ').collect();
+            let root = fields.get(3)?;
+            let path = unescape_octal(fields.get(4)?);
+            let device = after.split(' ').nth(1)?;
+            if *root != "/" || !device.starts_with("/dev/") || !path.starts_with("/mnt/") {
+                return None;
+            }
+            Some(LocalMount {
+                device: PathBuf::from(unescape_octal(device)),
+                path: PathBuf::from(path),
+            })
+        })
+        .collect()
+}
+
+fn device_label(device: &Path) -> Option<String> {
+    let device = std::fs::canonicalize(device).ok()?;
+    std::fs::read_dir("/dev/disk/by-label")
+        .ok()?
+        .flatten()
+        .find(|link| std::fs::canonicalize(link.path()).ok().as_deref() == Some(device.as_path()))
+        .map(|link| unescape_hex(&link.file_name().to_string_lossy()))
+}
+
+fn unescape_hex(text: &str) -> String {
+    let mut out = Vec::with_capacity(text.len());
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let code = bytes
+            .get(index + 2..index + 4)
+            .filter(|_| bytes[index] == b'\\' && bytes.get(index + 1) == Some(&b'x'))
+            .and_then(|digits| u8::from_str_radix(std::str::from_utf8(digits).ok()?, 16).ok());
+        match code {
+            Some(byte) => {
+                out.push(byte);
+                index += 4;
+            }
+            None => {
+                out.push(bytes[index]);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub fn bookmarks_file() -> PathBuf {
+    glib::user_config_dir().join("gtk-3.0").join("bookmarks")
+}
+
+pub fn parse_bookmarks(text: &str) -> Vec<(String, Option<String>)> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                return None;
+            }
+            let (uri, label) = match line.split_once(' ') {
+                Some((uri, label)) => (uri, Some(label.trim()).filter(|label| !label.is_empty())),
+                None => (line, None),
+            };
+            Some((uri.to_string(), label.map(str::to_string)))
+        })
+        .collect()
+}
+
+fn base_name(file: &gio::File) -> String {
+    file.basename()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty() && name != "/")
+        .unwrap_or_else(|| file.uri().to_string())
+}
+
+impl Places {
+    pub fn new(home: &gio::File) -> Rc<Self> {
+        let bookmarks = gio::File::for_path(bookmarks_file())
+            .monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
+            .ok();
+        let this = Rc::new(Self {
+            places: gio::ListStore::new::<glib::BoxedAnyObject>(),
+            network: gio::ListStore::new::<glib::BoxedAnyObject>(),
+            devices: gio::ListStore::new::<glib::BoxedAnyObject>(),
+            home: home.clone(),
+            monitor: gio::VolumeMonitor::get(),
+            bookmarks,
+            mountinfo: RefCell::new(std::fs::File::open("/proc/self/mountinfo").ok()),
+            shown: RefCell::default(),
+            pending: Cell::new(false),
+        });
+        this.follow_changes();
+        this.rebuild();
+        this
+    }
+
+    fn follow_changes(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let schedule = move || {
+            if let Some(places) = weak.upgrade() {
+                places.schedule();
+            }
+        };
+        let monitor = &self.monitor;
+        let again = schedule.clone();
+        monitor.connect_volume_added(move |_, _| again());
+        let again = schedule.clone();
+        monitor.connect_volume_removed(move |_, _| again());
+        let again = schedule.clone();
+        monitor.connect_volume_changed(move |_, _| again());
+        let again = schedule.clone();
+        monitor.connect_mount_added(move |_, _| again());
+        let again = schedule.clone();
+        monitor.connect_mount_removed(move |_, _| again());
+        let again = schedule.clone();
+        monitor.connect_mount_changed(move |_, _| again());
+        if let Some(fd) = self.mountinfo.borrow().as_ref().map(AsRawFd::as_raw_fd) {
+            let weak = Rc::downgrade(self);
+            glib_unix::unix_fd_add_local(
+                fd,
+                glib::IOCondition::PRI | glib::IOCondition::ERR,
+                move |_, _| {
+                    let Some(places) = weak.upgrade() else {
+                        return glib::ControlFlow::Break;
+                    };
+                    if let Some(file) = places.mountinfo.borrow_mut().as_mut() {
+                        let mut drained = Vec::new();
+                        let _ = file.rewind().and_then(|_| file.read_to_end(&mut drained));
+                    }
+                    places.schedule();
+                    glib::ControlFlow::Continue
+                },
+            );
+        }
+        if let Some(bookmarks) = &self.bookmarks {
+            bookmarks.connect_changed(move |_, _, _, _| schedule());
+        }
+    }
+
+    fn schedule(self: &Rc<Self>) {
+        if self.pending.replace(true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            if let Some(places) = weak.upgrade() {
+                places.pending.set(false);
+                places.rebuild();
+            }
+        });
+    }
+
+    fn rebuild(&self) {
+        let lists = [
+            (&self.places, self.list_places()),
+            (&self.network, self.list_network()),
+            (&self.devices, self.list_devices()),
+        ];
+        let mut shown = self.shown.borrow_mut();
+        for (index, (store, places)) in lists.into_iter().enumerate() {
+            let keys: Keys = places.iter().map(Place::key).collect();
+            if shown[index] == keys {
+                continue;
+            }
+            shown[index] = keys;
+            let items: Vec<glib::BoxedAnyObject> =
+                places.into_iter().map(glib::BoxedAnyObject::new).collect();
+            store.splice(0, store.n_items(), &items);
+        }
+    }
+
+    fn list_places(&self) -> Vec<Place> {
+        let mut places = vec![Place::folder(
+            "Home",
+            "user-home-symbolic",
+            self.home.clone(),
+        )];
+        let mut seen: Vec<PathBuf> = self.home.path().into_iter().collect();
+        for (directory, icon) in SPECIAL_FOLDERS {
+            let Some(path) = glib::user_special_dir(directory) else {
+                continue;
+            };
+            if seen.contains(&path) || !path.is_dir() {
+                continue;
+            }
+            let file = gio::File::for_path(&path);
+            places.push(Place::folder(&base_name(&file), icon, file));
+            seen.push(path);
+        }
+        let text = std::fs::read_to_string(bookmarks_file()).unwrap_or_default();
+        for (uri, label) in parse_bookmarks(&text) {
+            let file = gio::File::for_uri(&uri);
+            let path = file.path();
+            if path.as_ref().is_some_and(|path| seen.contains(path)) {
+                continue;
+            }
+            let icon = if file.is_native() {
+                "folder-symbolic"
+            } else {
+                "folder-remote-symbolic"
+            };
+            let label = label.unwrap_or_else(|| base_name(&file));
+            places.push(Place::folder(&label, icon, file));
+            seen.extend(path);
+        }
+        places.push(Place::folder(
+            "Trash",
+            "user-trash-symbolic",
+            gio::File::for_uri("trash:///"),
+        ));
+        places
+    }
+
+    fn list_network(&self) -> Vec<Place> {
+        self.monitor
+            .mounts()
+            .into_iter()
+            .filter(|mount| mount.volume().is_none() && !mount.is_shadowed())
+            .filter(|mount| !mount.root().is_native())
+            .map(|mount| {
+                Place::new(
+                    &mount.name(),
+                    &mount.symbolic_icon(),
+                    Target::File(mount.root()),
+                    Mounted::Yes,
+                )
+            })
+            .collect()
+    }
+
+    fn list_devices(&self) -> Vec<Place> {
+        let is_root = |mount: &gio::Mount| mount.root().path().as_deref() == Some(Path::new("/"));
+        let mut devices = vec![Place::folder(
+            &glib::host_name(),
+            "drive-harddisk-symbolic",
+            gio::File::for_path("/"),
+        )];
+        for volume in self.monitor.volumes() {
+            let mount = volume.get_mount().filter(|mount| !mount.is_shadowed());
+            if mount.as_ref().is_some_and(is_root) {
+                continue;
+            }
+            let mounted = if mount.is_some() {
+                Mounted::Yes
+            } else {
+                Mounted::No
+            };
+            devices.push(Place::new(
+                &volume.name(),
+                &volume.symbolic_icon(),
+                Target::Volume(volume.clone()),
+                mounted,
+            ));
+        }
+        for mount in self.monitor.mounts() {
+            if mount.volume().is_some() || mount.is_shadowed() || is_root(&mount) {
+                continue;
+            }
+            if !mount.root().is_native() {
+                continue;
+            }
+            devices.push(Place::new(
+                &mount.name(),
+                &mount.symbolic_icon(),
+                Target::File(mount.root()),
+                Mounted::Yes,
+            ));
+        }
+        let shown: Vec<PathBuf> = devices
+            .iter()
+            .filter_map(|place| place.location()?.path())
+            .collect();
+        let text = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
+        for mount in parse_mountinfo(&text) {
+            if shown.contains(&mount.path) {
+                continue;
+            }
+            let label = device_label(&mount.device).unwrap_or_else(|| {
+                mount.path.file_name().map_or_else(
+                    || mount.path.display().to_string(),
+                    |name| name.to_string_lossy().into_owned(),
+                )
+            });
+            devices.push(Place::new(
+                &label,
+                &gio::ThemedIcon::new("drive-harddisk-symbolic").upcast(),
+                Target::File(gio::File::for_path(&mount.path)),
+                Mounted::Yes,
+            ));
+        }
+        devices
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bookmarks_keep_uris_and_labels() {
+        let text = "file:///home/user/Projects\n\nfile:///srv/media Media  \n# note\nsftp://host/data Server data\n";
+        assert_eq!(
+            parse_bookmarks(text),
+            vec![
+                ("file:///home/user/Projects".to_string(), None),
+                ("file:///srv/media".to_string(), Some("Media".to_string())),
+                (
+                    "sftp://host/data".to_string(),
+                    Some("Server data".to_string())
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn mountinfo_keeps_whole_devices_under_mnt() {
+        let text = "\
+22 1 254:0 / / rw,relatime shared:1 - ext4 /dev/mapper/root rw
+23 22 254:0 /nix/store /nix/store ro shared:2 - ext4 /dev/mapper/root rw
+24 22 8:1 / /boot rw - vfat /dev/sda1 rw
+25 22 8:17 / /mnt/870evo rw,relatime shared:5 - ntfs3 /dev/sdb1 rw
+26 22 8:33 / /mnt/my\\040disk rw - ext4 /dev/sdc1 rw
+27 22 0:40 / /mnt/share rw - nfs server:/export rw
+28 22 8:17 /sub /mnt/bound rw - ntfs3 /dev/sdb1 rw
+";
+        let mounts = parse_mountinfo(text);
+        let paths: Vec<&str> = mounts.iter().map(|m| m.path.to_str().unwrap()).collect();
+        assert_eq!(paths, ["/mnt/870evo", "/mnt/my disk"]);
+        assert_eq!(mounts[0].device, PathBuf::from("/dev/sdb1"));
+    }
+
+    #[test]
+    fn labels_decode_escaped_bytes() {
+        assert_eq!(unescape_hex("870\\x20EVO\\x201"), "870 EVO 1");
+        assert_eq!(unescape_hex("plain"), "plain");
+    }
+
+    #[test]
+    fn empty_bookmarks_give_nothing() {
+        assert!(parse_bookmarks("").is_empty());
+        assert!(parse_bookmarks("\n  \n").is_empty());
+    }
+}
