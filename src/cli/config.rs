@@ -5,6 +5,7 @@ use super::palette;
 use super::{FAILURE, SUCCESS, USAGE_ERROR, text};
 use crate::config::check::{self, has_errors};
 use crate::config::palettes::{self, Palettes};
+use crate::config::settings::Value;
 use crate::config::store::{self, read};
 use crate::config::{self, edit, template};
 
@@ -67,11 +68,11 @@ fn set(path: &Path, key: &str, input: &str) -> Result<u8, String> {
     if key == "theme.palette" {
         let palettes = Palettes::load(&palettes::directory());
         let chosen = edit::get(&written.text, key)?;
-        if !palettes
-            .names()
-            .iter()
-            .any(|name| format!("\"{name}\"") == chosen)
-        {
+        let decoded = match check::check(&written.text).values.get(key) {
+            Some(Value::Text(name)) => name.clone(),
+            _ => String::new(),
+        };
+        if !palettes.names().contains(&decoded) {
             eprintln!("raf: there is no palette {chosen} yet; graphite is used until there is");
         }
     }

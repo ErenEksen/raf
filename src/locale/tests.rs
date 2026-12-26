@@ -325,3 +325,26 @@ fn the_scanner_finds_calls_and_their_strings() {
     assert_eq!(ids, ["Back", "{count} item", "Quote \"x\""]);
     assert_eq!(found[1].plural.as_deref(), Some("{count} items"));
 }
+
+#[test]
+fn fill_never_fills_inside_what_it_inserted() {
+    assert_eq!(
+        fill(
+            "A file named “{name}” is already in “{folder}”",
+            &[("name", &"{folder}"), ("folder", &"Docs")],
+        ),
+        "A file named “{folder}” is already in “Docs”"
+    );
+    assert_eq!(
+        fill("{a} {b} {missing} {", &[("a", &1), ("b", &"x")]),
+        "1 x {missing} {"
+    );
+}
+
+#[test]
+fn deep_plural_expressions_are_refused_not_overflowed() {
+    let deep = format!("{}n{}", "(".repeat(200_000), ")".repeat(200_000));
+    assert!(super::plural::parse(&deep).is_err());
+    assert!(super::plural::parse(&format!("{}n", "!".repeat(100_000))).is_err());
+    assert!(super::plural::parse("(n != 1)").is_ok());
+}

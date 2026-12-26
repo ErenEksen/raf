@@ -87,7 +87,7 @@ enum Undo {
     Restore(Vec<gio::File>),
 }
 
-pub type Asker = Rc<dyn Fn(Conflict, Box<dyn FnOnce(Answer)>)>;
+pub type Asker = Rc<dyn Fn(Conflict, gio::Cancellable, Box<dyn FnOnce(Answer)>)>;
 
 #[derive(Default)]
 pub struct Operations {
@@ -102,11 +102,12 @@ fn undo_step(kind: Kind, report: &Report) -> Option<Undo> {
         Kind::Copy | Kind::Link | Kind::Create if !report.created.is_empty() => {
             Some(Undo::Trash(report.created.clone()))
         }
-        Kind::Move if !report.moved.is_empty() || !report.created.is_empty() => {
+        Kind::Move if !report.moved.is_empty() => {
             let mut back: Vec<(gio::File, gio::File)> = report.moved.clone();
             back.reverse();
             Some(Undo::PutBack(back))
         }
+        Kind::Move if !report.created.is_empty() => Some(Undo::Trash(report.created.clone())),
         Kind::Trash if !report.trashed.is_empty() => Some(Undo::Restore(report.trashed.clone())),
         Kind::Restore if !report.restored.is_empty() => Some(Undo::Trash(report.restored.clone())),
         _ => None,
@@ -141,6 +142,16 @@ impl Operations {
         self: &Rc<Self>,
         request: Request,
         asker: Asker,
+        done: impl FnOnce(&Report) + 'static,
+    ) {
+        self.run(request, asker, true, done);
+    }
+
+    fn run(
+        self: &Rc<Self>,
+        request: Request,
+        asker: Asker,
+        undoable: bool,
         done: impl FnOnce(&Report) + 'static,
     ) {
         let kind = request.kind;
@@ -180,6 +191,7 @@ impl Operations {
         let operations = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let mut done = Some(done);
+            let mut finished = None;
             while let Ok(message) = receiver.recv().await {
                 match message {
                     Message::Progress(progress) => {
@@ -191,38 +203,44 @@ impl Operations {
                     Message::Ask(conflict, reply) => {
                         asker(
                             conflict,
+                            job.cancellable.clone(),
                             Box::new(move |answer| {
                                 let _ = reply.send_blocking(answer);
                             }),
                         );
                     }
                     Message::Done(report) => {
-                        for failure in &report.failures {
-                            log::warn(
-                                "operations",
-                                "a file operation failed",
-                                &[("kind", &format!("{kind:?}")), ("reason", failure)],
-                            );
-                        }
-                        if let Some(operations) = operations.upgrade() {
-                            operations
-                                .jobs
-                                .borrow_mut()
-                                .retain(|running| !Rc::ptr_eq(running, &job));
-                            if let Some(step) = undo_step(kind, &report) {
-                                let mut undo = operations.undo.borrow_mut();
-                                undo.push(step);
-                                let excess = undo.len().saturating_sub(UNDO_DEPTH);
-                                undo.drain(..excess);
-                            }
-                            operations.notify();
-                        }
-                        if let Some(done) = done.take() {
-                            done(&report);
-                        }
+                        finished = Some(report);
                         break;
                     }
                 }
+            }
+            let report = finished.unwrap_or_else(|| Report {
+                failures: vec!["the file operation stopped unexpectedly".to_string()],
+                ..Report::default()
+            });
+            for failure in &report.failures {
+                log::warn(
+                    "operations",
+                    "a file operation failed",
+                    &[("kind", &format!("{kind:?}")), ("reason", failure)],
+                );
+            }
+            if let Some(operations) = operations.upgrade() {
+                operations
+                    .jobs
+                    .borrow_mut()
+                    .retain(|running| !Rc::ptr_eq(running, &job));
+                if undoable && let Some(step) = undo_step(kind, &report) {
+                    let mut undo = operations.undo.borrow_mut();
+                    undo.push(step);
+                    let excess = undo.len().saturating_sub(UNDO_DEPTH);
+                    undo.drain(..excess);
+                }
+                operations.notify();
+            }
+            if let Some(done) = done.take() {
+                done(&report);
             }
         });
     }
@@ -236,15 +254,8 @@ impl Operations {
             Undo::PutBack(pairs) => Request::put_back(pairs),
             Undo::Restore(originals) => Request::restore(originals),
         };
-        let undo_depth = self.undo.borrow().len();
-        let operations = Rc::downgrade(self);
-        self.start(request, asker, move |report| {
-            if let Some(operations) = operations.upgrade() {
-                operations.undo.borrow_mut().truncate(undo_depth);
-                operations.notify();
-            }
-            done(report);
-        });
+        self.notify();
+        self.run(request, asker, false, done);
         true
     }
 }
@@ -279,6 +290,13 @@ mod tests {
             undo_step(Kind::Trash, &trashed),
             Some(Undo::Restore(_))
         ));
+        let half_moved = Report {
+            created: vec![b.clone()],
+            ..Report::default()
+        };
+        assert!(
+            matches!(undo_step(Kind::Move, &half_moved), Some(Undo::Trash(files)) if files == [b.clone()])
+        );
         assert!(undo_step(Kind::Copy, &Report::default()).is_none());
         assert!(undo_step(Kind::Return, &moved).is_none());
     }

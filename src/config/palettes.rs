@@ -256,12 +256,6 @@ pub struct Palettes {
     list: Vec<Palette>,
 }
 
-impl Default for Palettes {
-    fn default() -> Self {
-        Self::built_in()
-    }
-}
-
 impl Palettes {
     pub fn built_in() -> Self {
         Self {
@@ -272,8 +266,19 @@ impl Palettes {
     pub fn load(directory: &Path) -> Self {
         let mut palettes = Self::built_in();
         for (name, path) in files_in(directory) {
-            let text = std::fs::read_to_string(&path).unwrap_or_default();
-            palettes.add(palette(&name, Origin::Custom(path), &text));
+            let made = match std::fs::read_to_string(&path) {
+                Ok(text) => palette(&name, Origin::Custom(path), &text),
+                Err(error) => {
+                    let mut broken = palette(&name, Origin::Custom(path), "");
+                    broken.diagnostics.push(Diagnostic {
+                        line: 1,
+                        severity: Severity::Error,
+                        message: format!("cannot read the file: {error}"),
+                    });
+                    broken
+                }
+            };
+            palettes.add(made);
         }
         palettes
     }

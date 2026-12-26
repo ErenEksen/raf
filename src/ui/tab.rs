@@ -234,11 +234,12 @@ impl Tab {
         };
 
         let weak = Rc::downgrade(self);
+        let opened = self.opened_at(position);
         add(
             tr("Open"),
             Box::new(move || {
-                if let Some(tab) = weak.upgrade() {
-                    tab.activate(position);
+                if let (Some(tab), Some(opened)) = (weak.upgrade(), opened.clone()) {
+                    tab.open(opened);
                 }
             }),
         );
@@ -758,17 +759,27 @@ impl Tab {
     }
 
     fn activate(self: &Rc<Self>, position: u32) {
-        let Some(object) = self.model.entry_at(position) else {
-            return;
-        };
+        if let Some(opened) = self.opened_at(position) {
+            self.open(opened);
+        }
+    }
+
+    fn opened_at(&self, position: u32) -> Option<(gio::File, bool, String)> {
+        let object = self.model.entry_at(position)?;
         let entry = object.entry();
-        let target = self.location().child(entry.file_name());
-        if entry.is_directory() {
+        Some((
+            self.location().child(entry.file_name()),
+            entry.is_directory(),
+            entry.display_name().into_owned(),
+        ))
+    }
+
+    fn open(self: &Rc<Self>, (target, is_directory, name): (gio::File, bool, String)) {
+        if is_directory {
             self.navigate(&target);
             return;
         }
         let launch_context = gdk::Display::default().map(|display| display.app_launch_context());
-        let name = entry.display_name().into_owned();
         gio::AppInfo::launch_default_for_uri_async(
             &target.uri(),
             launch_context.as_ref(),

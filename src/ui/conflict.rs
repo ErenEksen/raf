@@ -74,7 +74,19 @@ pub fn choice_label(choice: Choice) -> &'static str {
     }
 }
 
-pub fn ask(parent: Option<&gtk::Window>, conflict: Conflict, reply: Box<dyn FnOnce(Answer)>) {
+pub fn ask(
+    parent: Option<&gtk::Window>,
+    conflict: Conflict,
+    cancellable: &gio::Cancellable,
+    reply: Box<dyn FnOnce(Answer)>,
+) {
+    if cancellable.is_cancelled() {
+        reply(Answer {
+            choice: Choice::Cancel,
+            for_all: true,
+        });
+        return;
+    }
     let dialog = gtk::Window::new();
     dialog.set_modal(true);
     dialog.set_transient_for(parent);
@@ -201,6 +213,24 @@ pub fn ask(parent: Option<&gtk::Window>, conflict: Conflict, reply: Box<dyn FnOn
         glib::Propagation::Proceed
     });
     dialog.add_controller(keys);
+    let shut = dialog.downgrade();
+    let handler = cancellable.connect_cancelled_local(move |_| {
+        let shut = shut.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(dialog) = shut.upgrade() {
+                dialog.close();
+            }
+        });
+    });
+    if let Some(handler) = handler {
+        let watched = cancellable.clone();
+        let handler = Cell::new(Some(handler));
+        dialog.connect_destroy(move |_| {
+            if let Some(handler) = handler.take() {
+                watched.disconnect_cancelled(handler);
+            }
+        });
+    }
     if let Some(primary) = &primary {
         dialog.set_default_widget(Some(primary));
     }
@@ -225,6 +255,7 @@ mod tests {
             target_size: 2,
             source_modified: 0,
             target_modified: 0,
+            can_merge: true,
         };
         assert_eq!(
             title(&conflict),

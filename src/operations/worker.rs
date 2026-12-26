@@ -89,12 +89,14 @@ pub struct Conflict {
     pub target_size: u64,
     pub source_modified: i64,
     pub target_modified: i64,
+    pub can_merge: bool,
 }
 
 impl Conflict {
     pub fn choices(&self) -> &'static [Choice] {
         match (self.source_is_directory, self.target_is_directory) {
-            (true, true) => &[Choice::Skip, Choice::KeepBoth, Choice::Merge],
+            (true, true) if self.can_merge => &[Choice::Skip, Choice::KeepBoth, Choice::Merge],
+            (true, true) => &[Choice::Skip, Choice::KeepBoth],
             (false, false) => &[Choice::Skip, Choice::KeepBoth, Choice::Replace],
             _ => &[Choice::Skip, Choice::KeepBoth],
         }
@@ -217,6 +219,7 @@ struct Run<'h> {
     cancellable: gio::Cancellable,
     file_rule: Option<Choice>,
     folder_rule: Option<Choice>,
+    can_merge: bool,
     report: Report,
 }
 
@@ -231,6 +234,7 @@ pub fn run(request: &Request, host: &mut dyn Host, cancellable: &gio::Cancellabl
         cancellable: cancellable.clone(),
         file_rule: None,
         folder_rule: None,
+        can_merge: request.kind != Kind::Restore,
         report: Report::default(),
     };
     work.execute(request);
@@ -278,20 +282,26 @@ impl Run<'_> {
                 };
                 let mut entries = Vec::new();
                 for source in &request.sources {
-                    if request.kind != Kind::Link && plan::is_within(&folder, source) {
-                        self.report.failures.push(format!(
-                            "{}: a folder cannot go inside itself",
-                            source
-                                .basename()
-                                .map(|name| name.to_string_lossy().into_owned())
-                                .unwrap_or_default()
-                        ));
+                    let info = match self.info(source) {
+                        Ok(info) => info,
+                        Err(error) => {
+                            self.fail(source, &error);
+                            continue;
+                        }
+                    };
+                    let entry = describe(source, &info);
+                    let inside = if entry.is_directory {
+                        plan::is_really_within(&folder, source)
+                    } else {
+                        plan::is_within(&folder, source)
+                    };
+                    if request.kind != Kind::Link && inside {
+                        self.report
+                            .failures
+                            .push(format!("{}: a folder cannot go inside itself", entry.name));
                         continue;
                     }
-                    match self.info(source) {
-                        Ok(info) => entries.push(describe(source, &info)),
-                        Err(error) => self.fail(source, &error),
-                    }
+                    entries.push(entry);
                 }
                 if request.kind != Kind::Link {
                     self.measure(&entries);
@@ -347,9 +357,22 @@ impl Run<'_> {
         )?;
         let mut entries = Vec::new();
         while let Some(info) = enumerator.next_file(Some(&self.cancellable))? {
-            entries.push(describe(&folder.child(info.name()), &info));
+            let entry = describe(&folder.child(info.name()), &info);
+            if !plan::is_partial(&entry.name) {
+                entries.push(entry);
+            }
         }
         Ok(entries)
+    }
+
+    fn children_or_fail(&mut self, folder: &gio::File) -> Vec<Entry> {
+        match self.children(folder) {
+            Ok(children) => children,
+            Err(error) => {
+                self.fail(folder, &error);
+                Vec::new()
+            }
+        }
     }
 
     fn resolve(&mut self, entry: &Entry, folder: &gio::File) -> Option<(gio::File, Mode)> {
@@ -367,6 +390,7 @@ impl Run<'_> {
             target_size: existing.size,
             source_modified: entry.modified,
             target_modified: existing.modified,
+            can_merge: self.can_merge,
         };
         let allowed = conflict.choices();
         let rule = if conflict.is_between_folders() {
@@ -511,7 +535,7 @@ impl Run<'_> {
     fn copy_folder(&mut self, entry: &Entry, target: &gio::File, mode: Mode) -> Vec<gio::File> {
         if mode == Mode::Merge {
             let mut created = Vec::new();
-            for child in self.children(&entry.file).unwrap_or_default() {
+            for child in self.children_or_fail(&entry.file) {
                 if self.stopped() {
                     break;
                 }
@@ -580,7 +604,7 @@ impl Run<'_> {
             return;
         };
         if mode == Mode::Merge {
-            for child in self.children(&entry.file).unwrap_or_default() {
+            for child in self.children_or_fail(&entry.file) {
                 if self.stopped() {
                     return;
                 }
@@ -630,34 +654,53 @@ impl Run<'_> {
     }
 
     fn link_into(&mut self, entry: &Entry, folder: &gio::File) {
-        let Some((target, mode)) = self.resolve(entry, folder) else {
+        let same_folder = entry
+            .file
+            .parent()
+            .is_some_and(|parent| parent.equal(folder));
+        let resolved = if same_folder {
+            Some((
+                self.free_target(folder, &entry.name, entry.is_directory),
+                Mode::New,
+            ))
+        } else {
+            self.resolve(entry, folder)
+        };
+        let Some((target, mode)) = resolved else {
+            self.reporter.progress.files_done += 1;
             return;
         };
-        if mode == Mode::Replace
-            && let Err(error) = target.delete(Some(&self.cancellable))
-        {
-            self.fail(&target, &error);
-            return;
-        }
         let value = entry
             .file
             .path()
             .map(|path| path.to_string_lossy().into_owned())
             .unwrap_or_else(|| entry.file.uri().to_string());
-        match target.make_symbolic_link(&value, Some(&self.cancellable)) {
-            Ok(()) => {
-                self.report.created.push(target);
-                self.reporter.progress.files_done += 1;
-                self.reporter.send(false);
-            }
-            Err(error) => self.fail(&entry.file, &error),
+        let Some(partial) = Self::partial_for(&target) else {
+            return;
+        };
+        let _ = partial.delete(None::<&gio::Cancellable>);
+        let mut flags =
+            gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE;
+        if mode == Mode::Replace {
+            flags |= gio::FileCopyFlags::OVERWRITE;
         }
+        let linked = partial
+            .make_symbolic_link(&value, Some(&self.cancellable))
+            .and_then(|()| partial.move_(&target, flags, None::<&gio::Cancellable>, None));
+        match linked {
+            Ok(()) => self.report.created.push(target),
+            Err(error) => {
+                let _ = partial.delete(None::<&gio::Cancellable>);
+                self.fail(&entry.file, &error);
+            }
+        }
+        self.reporter.progress.files_done += 1;
+        self.reporter.send(false);
     }
 
     fn create(&mut self, folder: &gio::File, name: &str, contents: &[u8]) {
-        let target = self.free_target(folder, name, false);
         let target = if folder.child(name).query_exists(Some(&self.cancellable)) {
-            target
+            self.free_target(folder, name, false)
         } else {
             folder.child(name)
         };
@@ -669,7 +712,7 @@ impl Run<'_> {
                 contents,
                 None,
                 false,
-                gio::FileCreateFlags::PRIVATE,
+                gio::FileCreateFlags::NONE,
                 Some(&self.cancellable),
             )
             .and_then(|_| {
@@ -739,14 +782,22 @@ impl Run<'_> {
             if self.stopped() {
                 break;
             }
+            self.restore_one(original);
+            self.reporter.progress.files_done += 1;
+            self.reporter.send(false);
+        }
+    }
+
+    fn restore_one(&mut self, original: &gio::File) {
+        {
             let Some(item) = self.trashed_item(original) else {
                 self.report
                     .failures
                     .push(format!("{}: not in the trash", original.uri()));
-                continue;
+                return;
             };
             let Some(folder) = original.parent() else {
-                continue;
+                return;
             };
             let _ = folder.make_directory_with_parents(Some(&self.cancellable));
             let entry = match self.info(&item) {
@@ -759,11 +810,11 @@ impl Run<'_> {
                 },
                 Err(error) => {
                     self.fail(original, &error);
-                    continue;
+                    return;
                 }
             };
             let Some((target, mode)) = self.resolve(&entry, &folder) else {
-                continue;
+                return;
             };
             let mut flags = gio::FileCopyFlags::NOFOLLOW_SYMLINKS;
             if mode == Mode::Replace {
@@ -773,8 +824,6 @@ impl Run<'_> {
                 Ok(()) => self.report.restored.push(target),
                 Err(error) => self.fail(original, &error),
             }
-            self.reporter.progress.files_done += 1;
-            self.reporter.send(false);
         }
     }
 
@@ -789,15 +838,44 @@ impl Run<'_> {
             }
             match moved.move_(
                 original,
-                gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::ALL_METADATA,
+                gio::FileCopyFlags::NOFOLLOW_SYMLINKS
+                    | gio::FileCopyFlags::ALL_METADATA
+                    | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE,
                 Some(&self.cancellable),
                 None,
             ) {
                 Ok(()) => self.report.moved.push((moved.clone(), original.clone())),
+                Err(error) if falls_back_to_copy(&error) => self.return_by_copy(moved, original),
                 Err(error) => self.fail(moved, &error),
             }
             self.reporter.progress.files_done += 1;
             self.reporter.send(false);
+        }
+    }
+}
+
+impl Run<'_> {
+    fn return_by_copy(&mut self, moved: &gio::File, original: &gio::File) {
+        let entry = match self.info(moved) {
+            Ok(info) => describe(moved, &info),
+            Err(error) => {
+                self.fail(moved, &error);
+                return;
+            }
+        };
+        let failures_before = self.report.failures.len();
+        let copied = self.copy_to(&entry, original, Mode::New);
+        let complete = self.report.failures.len() == failures_before && !self.stopped();
+        if !complete || copied.is_empty() {
+            self.report.created.extend(copied);
+            return;
+        }
+        match delete_tree(moved) {
+            Ok(()) => self.report.moved.push((moved.clone(), original.clone())),
+            Err(error) => {
+                self.fail(moved, &error);
+                self.report.created.extend(copied);
+            }
         }
     }
 }
@@ -1048,6 +1126,104 @@ mod tests {
         );
         assert_eq!(report.failures, ["a: a folder cannot go inside itself"]);
         assert_eq!(names(&root.path().join("a/x")), ["file.txt"]);
+    }
+
+    #[test]
+    fn linking_into_the_same_folder_never_replaces_the_original() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("a.txt"), "a");
+        let mut script = Script::new(&[(Choice::Replace, true)]);
+        let report = go(
+            Request::new(
+                Kind::Link,
+                vec![file(&root.path().join("a.txt"))],
+                &file(root.path()),
+            ),
+            &mut script,
+        );
+        assert!(script.asked.is_empty());
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(fs::read_to_string(root.path().join("a.txt")).unwrap(), "a");
+        assert_eq!(names(root.path()), ["a (1).txt", "a.txt"]);
+        assert_eq!(
+            fs::read_link(root.path().join("a (1).txt")).unwrap(),
+            root.path().join("a.txt")
+        );
+    }
+
+    #[test]
+    fn replacing_with_a_link_swaps_in_place() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("from/a.txt"), "new");
+        write(&root.path().join("to/a.txt"), "old");
+        let mut script = Script::new(&[(Choice::Replace, false)]);
+        let report = go(
+            Request::new(
+                Kind::Link,
+                vec![file(&root.path().join("from/a.txt"))],
+                &file(&root.path().join("to")),
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(names(&root.path().join("to")), ["a.txt"]);
+        assert_eq!(
+            fs::read_to_string(root.path().join("to/a.txt")).unwrap(),
+            "new"
+        );
+    }
+
+    #[test]
+    fn a_folder_never_goes_inside_itself_through_a_symlink() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("a/x/file.txt"), "x");
+        std::os::unix::fs::symlink(root.path().join("a"), root.path().join("l")).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Copy,
+                vec![file(&root.path().join("a"))],
+                &file(&root.path().join("l/x")),
+            ),
+            &mut script,
+        );
+        assert_eq!(report.failures, ["a: a folder cannot go inside itself"]);
+        assert_eq!(names(&root.path().join("a/x")), ["file.txt"]);
+    }
+
+    #[test]
+    fn restoring_never_offers_merge() {
+        let conflict = Conflict {
+            source: gio::File::for_path("/a"),
+            target: gio::File::for_path("/b"),
+            source_is_directory: true,
+            target_is_directory: true,
+            source_size: 0,
+            target_size: 0,
+            source_modified: 0,
+            target_modified: 0,
+            can_merge: false,
+        };
+        assert_eq!(conflict.choices(), [Choice::Skip, Choice::KeepBoth]);
+    }
+
+    #[test]
+    fn partial_copies_left_by_a_copy_are_never_copied() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("from/a.txt"), "a");
+        write(&root.path().join("from/.b.txt.raf-partial"), "half");
+        fs::create_dir_all(root.path().join("to")).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Copy,
+                vec![file(&root.path().join("from"))],
+                &file(&root.path().join("to")),
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(names(&root.path().join("to/from")), ["a.txt"]);
     }
 
     #[test]

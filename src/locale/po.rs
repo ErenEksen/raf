@@ -157,6 +157,7 @@ pub fn parse(text: &str) -> Result<Vec<Message>, String> {
                     .strip_prefix("msgstr[")
                     .and_then(|rest| rest.strip_suffix(']'))
                     .and_then(|number| number.parse::<usize>().ok())
+                    .filter(|index| *index < 16)
                     .ok_or_else(|| format!("line {line}: unknown keyword {other}"))?;
                 Field::String(index)
             }

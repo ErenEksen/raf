@@ -108,9 +108,12 @@ impl Expr {
     }
 }
 
+const MAX_DEPTH: usize = 64;
+
 struct Parser<'t> {
     text: &'t [u8],
     at: usize,
+    depth: usize,
 }
 
 const LEVELS: &[&[(&str, Op)]] = &[
@@ -144,7 +147,22 @@ impl Parser<'_> {
         }
     }
 
+    fn deeper(&mut self) -> Result<(), String> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err("the plural expression is nested too deeply".to_string());
+        }
+        Ok(())
+    }
+
     fn choose(&mut self) -> Result<Expr, String> {
+        self.deeper()?;
+        let chosen = self.choose_inner();
+        self.depth -= 1;
+        chosen
+    }
+
+    fn choose_inner(&mut self) -> Result<Expr, String> {
         let test = self.level(0)?;
         if !self.eat("?") {
             return Ok(test);
@@ -176,7 +194,10 @@ impl Parser<'_> {
 
     fn unary(&mut self) -> Result<Expr, String> {
         if self.eat("!") {
-            return Ok(Expr::Not(Box::new(self.unary()?)));
+            self.deeper()?;
+            let inner = self.unary();
+            self.depth -= 1;
+            return Ok(Expr::Not(Box::new(inner?)));
         }
         if self.eat("(") {
             let inner = self.choose()?;
@@ -205,6 +226,7 @@ pub fn parse(text: &str) -> Result<Expr, String> {
     let mut parser = Parser {
         text: text.as_bytes(),
         at: 0,
+        depth: 0,
     };
     let expr = parser.choose()?;
     parser.skip_space();

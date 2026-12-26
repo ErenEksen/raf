@@ -19,18 +19,30 @@ const DROPPED_TEXT: &str = noop("Dropped text.txt");
 struct LocalDrag {
     files: Vec<gio::File>,
     asks: bool,
+    drag: Option<gdk::Drag>,
 }
 
 thread_local! {
     static DRAGGING: RefCell<Option<LocalDrag>> = const { RefCell::new(None) };
 }
 
-fn local_files() -> Option<Vec<gio::File>> {
-    DRAGGING.with(|drag| drag.borrow().as_ref().map(|drag| drag.files.clone()))
+fn local_drag<T>(drop: Option<gdk::Drop>, read: impl FnOnce(&LocalDrag) -> T) -> Option<T> {
+    let drag = drop?.drag()?;
+    DRAGGING.with(|local| {
+        local
+            .borrow()
+            .as_ref()
+            .filter(|local| local.drag.as_ref() == Some(&drag))
+            .map(read)
+    })
 }
 
-fn local_asks() -> bool {
-    DRAGGING.with(|drag| drag.borrow().as_ref().is_some_and(|drag| drag.asks))
+fn local_files(target: &gtk::DropTarget) -> Option<Vec<gio::File>> {
+    local_drag(target.current_drop(), |local| local.files.clone())
+}
+
+fn local_asks(target: &gtk::DropTarget) -> bool {
+    local_drag(target.current_drop(), |local| local.asks).unwrap_or(false)
 }
 
 pub enum Payload {
@@ -124,6 +136,7 @@ pub fn drag_source(
     let icon: Rc<RefCell<Option<(gio::Icon, usize)>>> = Rc::default();
     let prepared = Rc::clone(&icon);
     source.connect_prepare(move |source, x, y| {
+        DRAGGING.with(|drag| drag.replace(None));
         let (chosen, first_icon) = files(x, y)?;
         if chosen.is_empty() {
             return None;
@@ -135,11 +148,17 @@ pub fn drag_source(
             drag.replace(Some(LocalDrag {
                 files: chosen,
                 asks,
+                drag: None,
             }))
         });
         Some(provider)
     });
     source.connect_drag_begin(move |_, drag| {
+        DRAGGING.with(|local| {
+            if let Some(local) = local.borrow_mut().as_mut() {
+                local.drag = Some(drag.clone());
+            }
+        });
         let Some((first_icon, count)) = icon.borrow_mut().take() else {
             return;
         };
@@ -194,7 +213,7 @@ fn lit_widget(widget: &gtk::Widget) -> gtk::Widget {
 }
 
 fn sources_of(target: &gtk::DropTarget) -> Option<Vec<gio::File>> {
-    local_files().or_else(|| match target.value().as_ref().and_then(payload) {
+    local_files(target).or_else(|| match target.value().as_ref().and_then(payload) {
         Some(Payload::Files(files)) => Some(files),
         _ => None,
     })
@@ -224,10 +243,19 @@ struct Hover {
     lit: RefCell<Option<gtk::Widget>>,
     spring: Cell<Option<glib::SourceId>>,
     same_device: Cell<Option<bool>>,
+    place: RefCell<Option<String>>,
+}
+
+fn place_of(destination: Option<&Destination>) -> Option<String> {
+    match destination? {
+        Destination::Folder(folder) => Some(folder.uri().to_string()),
+        Destination::Volume(volume) => Some(format!("volume:{}", volume.name())),
+    }
 }
 
 impl Hover {
     fn clear(&self) {
+        self.place.replace(None);
         if let Some(widget) = self.lit.take() {
             widget.remove_css_class("raf-drop-into");
         }
@@ -265,10 +293,36 @@ fn action_for(
         None => None,
     };
     match kind {
-        Some(_) if local_asks() => settle(gdk::DragAction::MOVE, offered(target)),
+        Some(_) if local_asks(target) => settle(gdk::DragAction::MOVE, offered(target)),
         Some(kind) => settle(operations::drag_action(kind), offered(target)),
         None => gdk::DragAction::empty(),
     }
+}
+
+fn hover_over(target: &gtk::DropTarget, site: &Rc<Site>, hover: &Rc<Hover>) -> gdk::DragAction {
+    hover.clear();
+    let destination = (site.resolve)();
+    hover.place.replace(place_of(destination.as_ref()));
+    let action = action_for(target, destination, hover);
+    if action.is_empty() {
+        return action;
+    }
+    if let Some(widget) = target.widget() {
+        let lit = lit_widget(&widget);
+        lit.add_css_class("raf-drop-into");
+        hover.lit.replace(Some(lit));
+    }
+    if let Some(spring) = site.spring.clone() {
+        let waiting = Rc::downgrade(hover);
+        let timer = glib::timeout_add_local_once(SPRING_DELAY, move || {
+            if let Some(hover) = waiting.upgrade() {
+                hover.spring.take();
+            }
+            spring();
+        });
+        hover.spring.set(Some(timer));
+    }
+    action
 }
 
 pub fn drop_target(runtime: &Rc<Runtime>, site: Site) -> gtk::DropTarget {
@@ -283,11 +337,12 @@ pub fn drop_target(runtime: &Rc<Runtime>, site: Site) -> gtk::DropTarget {
         lit: RefCell::default(),
         spring: Cell::default(),
         same_device: Cell::default(),
+        place: RefCell::default(),
     });
 
     let accepting = Rc::clone(&site);
-    target.connect_accept(move |_, _| match (accepting.resolve)() {
-        Some(Destination::Folder(folder)) => local_files().is_none_or(|files| {
+    target.connect_accept(move |target, _| match (accepting.resolve)() {
+        Some(Destination::Folder(folder)) => local_files(target).is_none_or(|files| {
             operations::can_drop_into(&files, &folder, Kind::Move)
                 || operations::only_in(&files, &folder) && !files.is_empty()
         }),
@@ -297,33 +352,17 @@ pub fn drop_target(runtime: &Rc<Runtime>, site: Site) -> gtk::DropTarget {
 
     let entering = Rc::clone(&site);
     let entered = Rc::clone(&hover);
-    target.connect_enter(move |target, _, _| {
-        entered.clear();
-        let action = action_for(target, (entering.resolve)(), &entered);
-        if action.is_empty() {
-            return action;
-        }
-        if let Some(widget) = target.widget() {
-            let lit = lit_widget(&widget);
-            lit.add_css_class("raf-drop-into");
-            entered.lit.replace(Some(lit));
-        }
-        if let Some(spring) = entering.spring.clone() {
-            let waiting = Rc::downgrade(&entered);
-            let timer = glib::timeout_add_local_once(SPRING_DELAY, move || {
-                if let Some(hover) = waiting.upgrade() {
-                    hover.spring.take();
-                }
-                spring();
-            });
-            entered.spring.set(Some(timer));
-        }
-        action
-    });
+    target.connect_enter(move |target, _, _| hover_over(target, &entering, &entered));
 
     let moving = Rc::clone(&site);
     let moved = Rc::clone(&hover);
-    target.connect_motion(move |target, _, _| action_for(target, (moving.resolve)(), &moved));
+    target.connect_motion(move |target, _, _| {
+        let destination = (moving.resolve)();
+        if place_of(destination.as_ref()) != *moved.place.borrow() {
+            return hover_over(target, &moving, &moved);
+        }
+        action_for(target, destination, &moved)
+    });
 
     let leaving = Rc::clone(&hover);
     target.connect_leave(move |_| leaving.clear());
@@ -340,7 +379,7 @@ pub fn drop_target(runtime: &Rc<Runtime>, site: Site) -> gtk::DropTarget {
         let Some(widget) = target.widget() else {
             return false;
         };
-        let asks = local_asks();
+        let asks = local_asks(target);
         let offered = offered(target);
         let destination = (site.resolve)();
         let done = Rc::clone(&site.done);
@@ -358,7 +397,8 @@ pub fn drop_target(runtime: &Rc<Runtime>, site: Site) -> gtk::DropTarget {
             let Some(kind) = kind else {
                 return;
             };
-            if asks && matches!(payload, Payload::Files(_)) && !is_trash(&folder) {
+            let shown = widget.root().is_some();
+            if shown && asks && matches!(payload, Payload::Files(_)) && !is_trash(&folder) {
                 choose(&widget, x, y, &runtime, payload, folder, done);
             } else {
                 perform(&widget, &runtime, payload, folder, kind, done);
@@ -408,12 +448,12 @@ fn mount_then(
 
 pub fn asker(widget: &gtk::Widget) -> Asker {
     let weak = widget.downgrade();
-    Rc::new(move |conflict, reply| {
+    Rc::new(move |conflict, cancellable, reply| {
         let parent = weak
             .upgrade()
             .and_then(|widget| widget.root())
             .and_downcast::<gtk::Window>();
-        conflict::ask(parent.as_ref(), conflict, reply);
+        conflict::ask(parent.as_ref(), conflict, &cancellable, reply);
     })
 }
 

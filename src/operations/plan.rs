@@ -55,6 +55,26 @@ pub fn is_within(location: &gio::File, folder: &gio::File) -> bool {
     location.equal(folder) || location.has_prefix(folder)
 }
 
+pub fn is_really_within(location: &gio::File, folder: &gio::File) -> bool {
+    if is_within(location, folder) {
+        return true;
+    }
+    let (Some(location), Some(folder)) = (location.path(), folder.path()) else {
+        return false;
+    };
+    match (
+        std::fs::canonicalize(location),
+        std::fs::canonicalize(folder),
+    ) {
+        (Ok(location), Ok(folder)) => location.starts_with(folder),
+        _ => false,
+    }
+}
+
+pub fn is_partial(name: &str) -> bool {
+    name.starts_with('.') && name.ends_with(".raf-partial")
+}
+
 pub fn can_drop_into(sources: &[gio::File], destination: &gio::File, kind: Kind) -> bool {
     if sources.is_empty() {
         return false;

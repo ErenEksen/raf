@@ -1045,7 +1045,10 @@ impl Preferences {
         let on_move: Moved = Rc::new(move |from, to, after| {
             if let Some(preferences) = weak.upgrade() {
                 let order = preferences.list_value("sidebar.order");
-                preferences.write_list("sidebar.order", reorder::moved(&order, &from, &to, after));
+                let changed = reorder::moved(&order, &from, &to, after);
+                if changed != order {
+                    preferences.write_list("sidebar.order", changed);
+                }
             }
         });
         let mut lines = Vec::new();
@@ -1175,8 +1178,10 @@ impl Preferences {
         let on_move: Moved = Rc::new(move |from, to, after| {
             if let Some(preferences) = weak.upgrade() {
                 let pinned = preferences.list_value("sidebar.pinned");
-                preferences
-                    .write_list("sidebar.pinned", reorder::moved(&pinned, &from, &to, after));
+                let changed = reorder::moved(&pinned, &from, &to, after);
+                if changed != pinned {
+                    preferences.write_list("sidebar.pinned", changed);
+                }
             }
         });
         for text in &pins {
