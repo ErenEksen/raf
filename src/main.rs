@@ -2,6 +2,8 @@ mod cli;
 mod config;
 mod diagnostics;
 mod folder;
+#[cfg(test)]
+mod perf;
 mod places;
 mod service;
 mod ui;

@@ -15,7 +15,10 @@
         raf = pkgs.rustPlatform.buildRustPackage {
           pname = manifest.name;
           version = manifest.version;
-          src = pkgs.lib.cleanSource ./.;
+          src = pkgs.lib.cleanSourceWith {
+            src = pkgs.lib.cleanSource ./.;
+            filter = path: _: baseNameOf path != "baseline";
+          };
           cargoLock.lockFile = ./Cargo.lock;
 
           nativeBuildInputs = [
@@ -46,6 +49,29 @@
           };
         };
         default = self.packages.${system}.raf;
+        perf-counts = self.packages.${system}.raf.overrideAttrs (old: {
+          pname = "raf-perf-counts";
+          nativeBuildInputs = old.nativeBuildInputs ++ [
+            pkgs.valgrind
+            pkgs.jq
+          ];
+          buildPhase = ''
+            runHook preBuild
+            cargo test --release --offline --no-run --message-format=json > build.json
+            tests=$(jq -r 'select(.profile.test == true and .target.name == "raf") | .executable' build.json | tail -1)
+            for workload in sort merge model config; do
+              valgrind --tool=callgrind --toggle-collect="*perf::workload_$workload*" \
+                --callgrind-out-file="$workload.callgrind" \
+                "$tests" --exact "perf::tests::$workload" --ignored --test-threads=1 > /dev/null 2> "$workload.log"
+              echo "$workload $(awk '/^summary:/ { print $2 }' "$workload.callgrind")" >> counts
+            done
+            runHook postBuild
+          '';
+          doCheck = false;
+          installPhase = "cp counts $out";
+          postInstall = "";
+          dontFixup = true;
+        });
       };
 
       devShells.${system}.default = pkgs.mkShell {
@@ -76,6 +102,27 @@
           postInstall = "";
           dontFixup = true;
         });
+        perf = pkgs.runCommand "raf-perf" { } ''
+          bash ${./perf/compare.sh} ${./perf/baseline} ${self.packages.${system}.perf-counts}
+          touch $out
+        '';
+        soak =
+          pkgs.runCommand "raf-soak"
+            {
+              nativeBuildInputs = [
+                self.packages.${system}.raf
+                pkgs.sway
+                pkgs.dbus
+                pkgs.glib.bin
+                pkgs.procps
+              ];
+              DBUS_SESSION_CONFIG = "${pkgs.dbus}/share/dbus-1/session.conf";
+              FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+            }
+            ''
+              bash ${./perf/soak.sh}
+              touch $out
+            '';
         format =
           pkgs.runCommand "raf-format"
             {

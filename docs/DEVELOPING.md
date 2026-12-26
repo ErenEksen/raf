@@ -6,7 +6,7 @@
 nix flake check
 ```
 
-builds the package, runs the unit tests and the command line tests against the built binary, runs clippy with warnings denied, and checks the Rust and Nix formatting. CI runs the same command on every push and pull request, so a green run here is a green run there.
+builds the package, runs the unit tests and the command line tests against the built binary, runs clippy with warnings denied, checks the Rust and Nix formatting, and runs the performance checks: instruction counts for the hot paths against `perf/baseline`, and a 300-window memory soak in a headless sway ([decisions/0012](decisions/0012-performance-checks.md)). CI runs the same command on every push and pull request, so a green run here is a green run there.
 
 While working, `nix develop` gives a shell with Rust, GTK and the tools:
 
@@ -26,6 +26,7 @@ The code is organized by domain; see [decisions/0010](decisions/0010-domains.md)
 - Unit tests sit next to the code they test.
 - `tests/cli.rs` runs the built `raf` with its own config and state folders and checks what a user sees: output and exit status.
 - `config::tests` fail when `docs/CONFIG.md` or the guide miss a setting, key or theme token.
+- `perf.rs` holds the workloads `checks.perf` counts. If a change makes one cheaper or, on purpose, dearer, update the baseline in the same commit: `nix build .#perf-counts && cp result perf/baseline`. `nix build .#checks.x86_64-linux.soak -L` runs the memory soak alone.
 - GUI behaviour is checked in a private headless sway with its own D-Bus session, never on your desktop: set `XDG_RUNTIME_DIR`, `HOME` and the XDG folders to a temporary directory, unset `WAYLAND_DISPLAY` and `DBUS_SESSION_BUS_ADDRESS`, then start `dbus-run-session` and `WLR_BACKENDS=headless sway` inside it, and drive Raf with `wtype` and `grim`.
 
 ## Seeing what the service does
