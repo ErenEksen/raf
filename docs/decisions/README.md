@@ -12,3 +12,4 @@ Short notes on why Raf is built the way it is. One file per decision, numbered i
 | [0006](0006-shared-places-model.md) | One places model shared by every window |
 | [0007](0007-mounts-under-mnt.md) | Show mounts under /mnt from mountinfo |
 | [0008](0008-dependencies.md) | Few dependencies |
+| [0009](0009-notebook-tab-labels.md) | Give the notebook its tab labels after inserting the page |

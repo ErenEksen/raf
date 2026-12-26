@@ -350,7 +350,10 @@ impl Window {
             tab: Rc::clone(&tab),
             title,
         });
-        let page = self.notebook.append_page(tab.widget(), Some(&label));
+        let page = self
+            .notebook
+            .append_page(tab.widget(), None::<&gtk::Widget>);
+        self.notebook.set_tab_label(tab.widget(), Some(&label));
         self.notebook.set_tab_reorderable(tab.widget(), true);
         self.notebook.set_show_tabs(self.notebook.n_pages() > 1);
         self.notebook.set_current_page(Some(page));
