@@ -61,6 +61,36 @@
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
 
+      checks.${system} = {
+        build = self.packages.${system}.raf;
+        clippy = self.packages.${system}.raf.overrideAttrs (old: {
+          pname = "raf-clippy";
+          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.clippy ];
+          buildPhase = ''
+            runHook preBuild
+            cargo clippy --all-targets --offline -- -D warnings
+            runHook postBuild
+          '';
+          doCheck = false;
+          installPhase = "touch $out";
+          postInstall = "";
+          dontFixup = true;
+        });
+        format =
+          pkgs.runCommand "raf-format"
+            {
+              nativeBuildInputs = [
+                pkgs.rustfmt
+                pkgs.nixfmt
+              ];
+            }
+            ''
+              rustfmt --check --edition 2024 ${./src}/main.rs
+              nixfmt --check ${./flake.nix} ${./nix}/*.nix
+              touch $out
+            '';
+      };
+
       homeManagerModules.default = import ./nix/hm-module.nix self;
 
       formatter.${system} = pkgs.nixfmt;
