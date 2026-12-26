@@ -29,6 +29,7 @@
             install -Dm644 data/dev.erencan.Raf.service.in $out/share/dbus-1/services/dev.erencan.Raf.service
             install -Dm644 data/org.freedesktop.FileManager1.service.in $out/share/dbus-1/services/org.freedesktop.FileManager1.service
             install -Dm644 data/raf.service.in $out/lib/systemd/user/raf.service
+            install -Dm644 data/dev.erencan.Raf.svg $out/share/icons/hicolor/scalable/apps/dev.erencan.Raf.svg
             substituteInPlace \
               $out/share/dbus-1/services/dev.erencan.Raf.service \
               $out/share/dbus-1/services/org.freedesktop.FileManager1.service \
