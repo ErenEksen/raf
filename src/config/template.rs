@@ -1,5 +1,6 @@
 use std::fmt::Write;
 
+use super::palettes;
 use super::settings::{self, Kind, Setting};
 
 const HEADER: &str = "\
@@ -36,6 +37,13 @@ fn entry(out: &mut String, setting: &Setting) {
     let _ = writeln!(out, "# {}", setting.summary);
     if let Some(allowed) = allowed(setting.kind) {
         let _ = writeln!(out, "# Allowed: {allowed}");
+    }
+    if setting.key == "theme.palette" {
+        let names: Vec<String> = palettes::built_in_names()
+            .map(|name| format!("\"{name}\""))
+            .collect();
+        let _ = writeln!(out, "# Built in: {}", names.join(", "));
+        let _ = writeln!(out, "# Start your own with: raf palette template");
     }
     let _ = writeln!(out, "# {} = {}", setting.name(), default.shown());
 }

@@ -228,6 +228,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
 
 const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[
     (
+        "theme.palette",
+        Kind::Text,
+        Preset::Text("graphite"),
+        "Colour palette: a built-in one or the name of a file in ~/.config/raf/palettes. Colours set in [theme], [theme.light] and [theme.dark] override it.",
+    ),
+    (
         "theme.font_family",
         Kind::Text,
         Preset::Text(""),
@@ -510,6 +516,7 @@ mod tests {
             "service.renderer",
             "keys.new_tab",
             "theme.radius",
+            "theme.palette",
             "theme.accent",
             "theme.light.accent",
             "theme.dark.ground",

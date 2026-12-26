@@ -1,6 +1,7 @@
 pub mod check;
 pub mod edit;
 mod keys;
+pub mod palettes;
 pub mod settings;
 pub mod store;
 pub mod template;
@@ -10,7 +11,8 @@ use std::path::PathBuf;
 
 use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
 use crate::service::renderer::Renderer;
-use theme::{Palette, Theme};
+use palettes::Palettes;
+use theme::{Colours, Theme};
 
 use check::{Diagnostic, Values};
 use settings::Value;
@@ -152,7 +154,7 @@ impl Reader<'_> {
         }
     }
 
-    fn palette(&self, variant: &str) -> Palette {
+    fn colours(&self, variant: &str, base: &palettes::Palette) -> Colours {
         let colours = theme::TOKENS
             .iter()
             .map(|token| {
@@ -160,20 +162,24 @@ impl Reader<'_> {
                 let shared = self.values.get(&format!("theme.{}", token.name));
                 let colour = match own.or(shared) {
                     Some(Value::Text(colour)) => colour.clone(),
-                    _ => self
-                        .text(&format!("theme.{variant}.{}", token.name))
-                        .to_string(),
+                    _ => base.colour(variant == "dark", token.name).to_string(),
                 };
                 (token.name, colour)
             })
             .collect();
-        Palette { colours }
+        Colours { colours }
     }
 }
 
 impl Config {
     pub fn from_values(values: &Values) -> Self {
+        Self::with_palettes(values, &Palettes::built_in())
+    }
+
+    pub fn with_palettes(values: &Values, palettes: &Palettes) -> Self {
         let read = Reader { values };
+        let palette = read.text("theme.palette").to_string();
+        let base = palettes.chosen(&palette);
         Self {
             appearance: match read.text("appearance") {
                 "light" => Appearance::Light,
@@ -221,8 +227,9 @@ impl Config {
                 })
                 .collect(),
             theme: Theme {
-                light: read.palette("light"),
-                dark: read.palette("dark"),
+                light: read.colours("light", base),
+                dark: read.colours("dark", base),
+                palette,
                 font_family: read.text("theme.font_family").to_string(),
                 font_size: read.number("theme.font_size"),
                 radius: read.number("theme.radius"),
@@ -234,6 +241,14 @@ impl Config {
     pub fn read(text: &str) -> (Self, Vec<Diagnostic>) {
         let checked = check::check(text);
         (Self::from_values(&checked.values), checked.diagnostics)
+    }
+
+    pub fn read_with(text: &str, palettes: &Palettes) -> (Self, Vec<Diagnostic>) {
+        let checked = check::check_with_palettes(text, &palettes.names());
+        (
+            Self::with_palettes(&checked.values, palettes),
+            checked.diagnostics,
+        )
     }
 
     pub fn sort_spec(&self) -> SortSpec {
@@ -354,7 +369,7 @@ mod tests {
         assert_eq!(config.theme.row_spacing, 6);
     }
 
-    fn colour<'p>(palette: &'p Palette, name: &str) -> &'p str {
+    fn colour<'p>(palette: &'p Colours, name: &str) -> &'p str {
         palette
             .colours
             .iter()
@@ -378,6 +393,47 @@ mod tests {
     }
 
     #[test]
+    fn the_palette_comes_first_and_theme_colours_override_it() {
+        let (config, diagnostics) = Config::read(
+            "[theme]\npalette = \"nord\"\ndim = \"#444444\"\n[theme.dark]\naccent = \"#aabbcc\"\n",
+        );
+        assert!(diagnostics.is_empty());
+        assert_eq!(config.theme.palette, "nord");
+        assert_eq!(colour(&config.theme.dark, "ground"), "#2e3440");
+        assert_eq!(colour(&config.theme.light, "ground"), "#eceff4");
+        assert_eq!(colour(&config.theme.dark, "accent"), "#aabbcc");
+        assert_eq!(colour(&config.theme.light, "accent"), "#5e81ac");
+        assert_eq!(colour(&config.theme.light, "dim"), "#444444");
+    }
+
+    #[test]
+    fn an_unknown_palette_warns_and_uses_graphite() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("mine.toml"),
+            "[dark]\nground = \"#010203\"\n",
+        )
+        .unwrap();
+        let palettes = Palettes::load(directory.path());
+        let (config, diagnostics) = Config::read_with("[theme]\npalette = \"mine\"\n", &palettes);
+        assert!(diagnostics.is_empty());
+        assert_eq!(colour(&config.theme.dark, "ground"), "#010203");
+        assert_eq!(colour(&config.theme.light, "ground"), "#f7f7f8");
+        let (config, diagnostics) = Config::read_with("[theme]\npalette = \"mien\"\n", &palettes);
+        assert_eq!(
+            diagnostics
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            [
+                "line 2: warning: theme.palette = \"mien\" is not a palette; using \"graphite\"; did you mean \"mine\"?"
+            ]
+        );
+        assert!(!check::has_errors(&diagnostics));
+        assert_eq!(config.theme.dark, Theme::default().dark);
+    }
+
+    #[test]
     fn rejected_values_fall_back_to_defaults() {
         let (config, diagnostics) =
             Config::read("[view]\ndefault = \"tree\"\nshow_hidden = true\n");
@@ -398,7 +454,14 @@ mod tests {
                 !setting.key.starts_with("keys.") && !setting.key.starts_with("theme.")
             })
             .map(|setting| setting.key.clone());
-        let metrics = ["font_family", "font_size", "radius", "row_spacing"].map(String::from);
+        let metrics = [
+            "palette",
+            "font_family",
+            "font_size",
+            "radius",
+            "row_spacing",
+        ]
+        .map(String::from);
         plain.chain(keys).chain(tokens).chain(metrics).collect()
     }
 

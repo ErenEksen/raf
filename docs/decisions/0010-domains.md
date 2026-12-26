@@ -8,7 +8,7 @@
 | `places` | the sidebar's model and mount attempts | `Places`, `mounting` |
 | `ui` | windows, tabs, views, the sidebar widget, icons, type-ahead, styles | `window`, `location`, `styles` |
 | `service` | the GApplication, the launcher, FileManager1, the runtime, config reload, the renderer choice | `app`, `launcher`, `renderer`, `runtime` |
-| `config` | the settings, key and theme registries, checking, editing, the template | `check`, `edit`, `template` |
+| `config` | the settings, key and theme registries, palettes, checking, editing, the template | `check`, `edit`, `palettes`, `settings`, `store`, `template` |
 | `diagnostics` | the log, timing marks, live-object counts | `log`, `timing`, `census` |
 | `cli` | the `raf` subcommands | `parse` |
 

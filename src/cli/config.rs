@@ -1,8 +1,10 @@
 use std::ffi::OsString;
 use std::path::Path;
 
+use super::palette;
 use super::{FAILURE, SUCCESS, USAGE_ERROR, text};
 use crate::config::check::{self, has_errors};
+use crate::config::palettes::{self, Palettes};
 use crate::config::store::{self, read};
 use crate::config::{self, edit, template};
 
@@ -17,8 +19,8 @@ Usage:
 const RESTART_NOTE: &str =
     "note: service.renderer is read when the service starts; restart it with: raf quit";
 
-pub fn check_report(shown_path: &str, text: &str) -> (String, bool) {
-    let checked = check::check(text);
+pub fn check_report(shown_path: &str, text: &str, palettes: &Palettes) -> (String, bool) {
+    let checked = check::check_with_palettes(text, &palettes.names());
     let mut lines: Vec<String> = checked
         .diagnostics
         .iter()
@@ -33,16 +35,27 @@ pub fn check_report(shown_path: &str, text: &str) -> (String, bool) {
     (lines.join("\n"), !has_errors(&checked.diagnostics))
 }
 
-fn check_file(path: &Path) -> Result<u8, String> {
-    if !path.exists() {
-        println!(
-            "{}: no config file; the defaults are in use",
-            path.display()
-        );
-        return Ok(SUCCESS);
+fn check_file(path: &Path, with_palettes: bool) -> Result<u8, String> {
+    let directory = palettes::directory();
+    let palettes = Palettes::load(&directory);
+    let (mut lines, mut passed) = if path.exists() {
+        let (report, passed) = check_report(&path.display().to_string(), &read(path)?, &palettes);
+        (vec![report], passed)
+    } else {
+        (
+            vec![format!(
+                "{}: no config file; the defaults are in use",
+                path.display()
+            )],
+            true,
+        )
+    };
+    if with_palettes {
+        let (report, clean) = palette::folder_report(&directory);
+        lines.extend(report);
+        passed &= clean;
     }
-    let (report, passed) = check_report(&path.display().to_string(), &read(path)?);
-    println!("{report}");
+    println!("{}", lines.join("\n"));
     Ok(if passed { SUCCESS } else { FAILURE })
 }
 
@@ -50,6 +63,17 @@ fn set(path: &Path, key: &str, input: &str) -> Result<u8, String> {
     let written = store::set(path, key, input)?;
     if let Some(note) = written.note {
         eprintln!("raf: {note}");
+    }
+    if key == "theme.palette" {
+        let palettes = Palettes::load(&palettes::directory());
+        let chosen = edit::get(&written.text, key)?;
+        if !palettes
+            .names()
+            .iter()
+            .any(|name| format!("\"{name}\"") == chosen)
+        {
+            eprintln!("raf: there is no palette {chosen} yet; graphite is used until there is");
+        }
     }
     println!("{key} = {}", edit::get(&written.text, key)?);
     Ok(SUCCESS)
@@ -59,8 +83,8 @@ fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
     let words: Vec<&str> = arguments.iter().map(text).collect::<Result<_, _>>()?;
     let path = config::config_file();
     match words.as_slice() {
-        ["check"] => check_file(&path),
-        ["check", file] => check_file(Path::new(file)),
+        ["check"] => check_file(&path, true),
+        ["check", file] => check_file(Path::new(file), false),
         ["get", key] => {
             println!("{}", edit::get(&read(&path)?, key)?);
             Ok(SUCCESS)
@@ -95,8 +119,11 @@ mod tests {
 
     #[test]
     fn check_report_lists_each_problem_with_the_path() {
-        let (report, passed) =
-            check_report("config.toml", "[view]\nzoom = 1\ndefault = \"tree\"\n");
+        let (report, passed) = check_report(
+            "config.toml",
+            "[view]\nzoom = 1\ndefault = \"tree\"\n",
+            &Palettes::built_in(),
+        );
         assert_eq!(
             report,
             "config.toml: line 2: warning: unknown key view.zoom\nconfig.toml: line 3: error: view.default = \"tree\" is not one of \"list\" or \"grid\""
@@ -106,13 +133,18 @@ mod tests {
 
     #[test]
     fn setting_the_renderer_adds_a_restart_note() {
-        let (report, passed) = check_report("c", "[service]\nrenderer = \"gl\"\n");
+        let (report, passed) =
+            check_report("c", "[service]\nrenderer = \"gl\"\n", &Palettes::built_in());
         assert_eq!(
             report,
             "c: ok\nc: note: service.renderer is read when the service starts; restart it with: raf quit"
         );
         assert!(passed);
-        let (report, passed) = check_report("c", "[service]\nrenderer = \"metal\"\n");
+        let (report, passed) = check_report(
+            "c",
+            "[service]\nrenderer = \"metal\"\n",
+            &Palettes::built_in(),
+        );
         assert_eq!(
             report,
             "c: line 2: error: service.renderer = \"metal\" is not one of \"cairo\", \"gl\", \"vulkan\" or \"auto\""
@@ -122,10 +154,14 @@ mod tests {
 
     #[test]
     fn warnings_alone_still_pass() {
-        let (report, passed) = check_report("c", "[view]\nlist_icon_size = 1\n");
+        let (report, passed) =
+            check_report("c", "[view]\nlist_icon_size = 1\n", &Palettes::built_in());
         assert!(report.contains("warning"));
         assert!(passed);
-        assert_eq!(check_report("c", ""), ("c: ok".to_string(), true));
+        assert_eq!(
+            check_report("c", "", &Palettes::built_in()),
+            ("c: ok".to_string(), true)
+        );
     }
 
     #[test]

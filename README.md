@@ -32,7 +32,7 @@ current, so going back to a folder shows it at once.
 - **Opens files** with their default application.
 - **"Show in folder"** from browsers and other apps, through `org.freedesktop.FileManager1`.
 - **Configurable**: one TOML file for views, sorting, keys and colours, applied the moment you save it.
-- **Light and dark**, themed with colour tokens and your own GTK CSS.
+- **Light and dark**, with six colour palettes, your own palette files, colour tokens and your own GTK CSS.
 - **GTK 4 without libadwaita**, written in Rust.
 
 <table>
@@ -85,6 +85,8 @@ raf config check                                  # list what is wrong
 
 Or press <kbd>Ctrl</kbd>+<kbd>,</kbd> for the preferences window, which writes the same file.
 
+Pick a colour palette under Colours, or drop your own in `~/.config/raf/palettes/`;
+`raf palette template > ~/.config/raf/palettes/mine.toml` starts one.
 `~/.config/raf/style.css` is loaded after the theme for anything the tokens don't
 cover. The full reference is [docs/CONFIG.md](docs/CONFIG.md).
 

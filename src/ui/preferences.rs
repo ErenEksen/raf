@@ -4,10 +4,12 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::gdk;
+use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::check;
+use crate::config::palettes::{self, Palette, Palettes};
 use crate::config::settings::{self, Kind, Setting, Value};
 use crate::config::store;
 
@@ -112,8 +114,12 @@ const PAGES: &[PageSpec] = &[
         id: "colours",
         title: "Colours",
         icon: "color-select-symbolic",
-        summary: "The palette for each theme. Changes show at once.",
-        holds: |key| key.starts_with("theme.dark.") || key.starts_with("theme.light."),
+        summary: "Pick a palette, then change any colour on top of it. Changes show at once.",
+        holds: |key| {
+            key == "theme.palette"
+                || key.starts_with("theme.dark.")
+                || key.starts_with("theme.light.")
+        },
         groups: &[],
     },
     PageSpec {
@@ -297,6 +303,9 @@ pub struct Preferences {
     editor: Editor,
     path: PathBuf,
     rows: RefCell<Vec<Rc<Row>>>,
+    palettes: RefCell<Rc<Palettes>>,
+    palette_tiles: gtk::FlowBox,
+    tiles: RefCell<Vec<(String, gtk::Button)>>,
     banner: gtk::Label,
     message: gtk::Label,
     status: gtk::Box,
@@ -418,7 +427,7 @@ fn card() -> gtk::Box {
 }
 
 impl Preferences {
-    pub fn new(path: PathBuf) -> Rc<Self> {
+    pub fn new(path: PathBuf, palettes: Rc<Palettes>) -> Rc<Self> {
         let window = gtk::Window::new();
         window.set_title(Some("Raf Preferences"));
         window.add_css_class("raf-window");
@@ -500,11 +509,23 @@ impl Preferences {
             pending: Cell::new(None),
         };
 
+        let palette_tiles = gtk::FlowBox::new();
+        palette_tiles.add_css_class("raf-pref-palettes");
+        palette_tiles.set_selection_mode(gtk::SelectionMode::None);
+        palette_tiles.set_homogeneous(true);
+        palette_tiles.set_min_children_per_line(2);
+        palette_tiles.set_max_children_per_line(6);
+        palette_tiles.set_column_spacing(8);
+        palette_tiles.set_row_spacing(8);
+
         let this = Rc::new(Self {
             window,
             editor,
             path,
             rows: RefCell::default(),
+            palettes: RefCell::new(palettes),
+            palette_tiles,
+            tiles: RefCell::default(),
             banner,
             message,
             status,
@@ -599,6 +620,7 @@ impl Preferences {
     }
 
     fn build_colours(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {
+        self.build_palettes(body);
         let variants = gtk::Stack::new();
         variants.set_transition_type(gtk::StackTransitionType::Crossfade);
         variants.set_transition_duration(140);
@@ -606,13 +628,16 @@ impl Preferences {
         switcher.add_css_class("raf-segmented");
         switcher.set_valign(gtk::Align::Center);
         let mut first: Option<gtk::ToggleButton> = None;
-        for (variant, title) in [("dark", "Dark"), ("light", "Light")] {
+        for (variant, title, group) in [
+            ("dark", "Dark", "Dark colours"),
+            ("light", "Light", "Light colours"),
+        ] {
             let members: Vec<&'static Setting> = settings::all()
                 .iter()
                 .filter(|setting| setting.section() == format!("theme.{variant}"))
                 .collect();
             let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            self.append_group(&holder, &format!("{title} palette"), &members, true);
+            self.append_group(&holder, group, &members, true);
             variants.add_named(&holder, Some(variant));
 
             let button = gtk::ToggleButton::with_label(title);
@@ -632,6 +657,116 @@ impl Preferences {
         }
         header.append(&switcher);
         body.append(&variants);
+    }
+
+    fn build_palettes(self: &Rc<Self>, body: &gtk::Box) {
+        body.append(&label(&"Palette".to_uppercase(), "raf-pref-group"));
+        let surface = card();
+        surface.add_css_class("raf-pref-palette-card");
+        surface.append(&self.palette_tiles);
+
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        line.add_css_class("raf-pref-row");
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        text.set_hexpand(true);
+        text.set_valign(gtk::Align::Center);
+        text.append(&label("Your own palettes", "raf-pref-title"));
+        let summary = label(
+            "A .toml file in the palettes folder shows up here as soon as it is saved. raf palette template prints one to start from.",
+            "raf-pref-summary",
+        );
+        summary.set_wrap(true);
+        text.append(&summary);
+        line.append(&text);
+        let open = gtk::Button::with_label("Open folder");
+        open.add_css_class("raf-pref-button");
+        open.set_valign(gtk::Align::Center);
+        let weak = Rc::downgrade(self);
+        open.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.open_palette_folder();
+            }
+        });
+        line.append(&open);
+        surface.append(&line);
+        body.append(&surface);
+        self.fill_palettes();
+    }
+
+    fn fill_palettes(self: &Rc<Self>) {
+        self.palette_tiles.remove_all();
+        let mut tiles = Vec::new();
+        for palette in self.palettes.borrow().iter() {
+            let tile = palette_tile(palette);
+            let weak = Rc::downgrade(self);
+            let name = palette.name.clone();
+            tile.connect_clicked(move |_| {
+                if let Some(preferences) = weak.upgrade() {
+                    preferences.choose_palette(&name);
+                }
+            });
+            self.palette_tiles.append(&tile);
+            if let Some(child) = tile.parent() {
+                child.set_can_focus(false);
+            }
+            tiles.push((palette.name.clone(), tile));
+        }
+        self.tiles.replace(tiles);
+    }
+
+    pub fn set_palettes(self: &Rc<Self>, palettes: Rc<Palettes>) {
+        if **self.palettes.borrow() == *palettes {
+            return;
+        }
+        self.palettes.replace(palettes);
+        self.fill_palettes();
+    }
+
+    fn palette_folder(&self) -> PathBuf {
+        self.path
+            .parent()
+            .map_or_else(palettes::directory, |folder| folder.join("palettes"))
+    }
+
+    fn open_palette_folder(&self) {
+        let folder = self.palette_folder();
+        if let Err(error) = std::fs::create_dir_all(&folder) {
+            self.say(Err(format!("cannot create {}: {error}", folder.display())));
+            return;
+        }
+        if let Some(application) = self.window.application() {
+            application.open(&[gio::File::for_path(&folder)], "");
+        }
+    }
+
+    fn choose_palette(&self, name: &str) {
+        if self.updating.get() {
+            return;
+        }
+        let text = store::read(&self.path).unwrap_or_default();
+        if chosen_palette(&check::check(&text).values) == name {
+            return;
+        }
+        let outcome = store::set(&self.path, "theme.palette", name).map(|written| written.note);
+        self.finish("theme.palette", outcome);
+    }
+
+    fn shown_value(&self, setting: &Setting, values: &check::Values) -> Option<Value> {
+        if let Some(value) = values.get(&setting.key) {
+            return Some(value.clone());
+        }
+        let variant = setting.section().strip_prefix("theme.");
+        if let Some(variant @ ("dark" | "light")) = variant {
+            let shared = values.get(&format!("theme.{}", setting.name()));
+            if shared.is_some() {
+                return shared.cloned();
+            }
+            let palettes = self.palettes.borrow();
+            let base = palettes.chosen(&chosen_palette(values));
+            let colour = base.colour(variant == "dark", setting.name());
+            return Some(Value::Text(colour.to_string()));
+        }
+        setting.default.clone()
     }
 
     fn build_editor(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {
@@ -925,10 +1060,9 @@ impl Preferences {
         }
         let input = row.control.input();
         let text = store::read(&self.path).unwrap_or_default();
-        let current = check::check(&text)
-            .values
-            .get(&row.setting.key)
-            .or(row.setting.default.as_ref())
+        let current = self
+            .shown_value(row.setting, &check::check(&text).values)
+            .as_ref()
             .map(input_of);
         if current.as_deref() == Some(input.as_str()) {
             return;
@@ -965,7 +1099,7 @@ impl Preferences {
         for row in self.rows.borrow().iter() {
             let set_in_file = checked.values.get(&row.setting.key);
             row.control
-                .show(set_in_file.or(row.setting.default.as_ref()));
+                .show(self.shown_value(row.setting, &checked.values).as_ref());
             row.reset
                 .set_opacity(if set_in_file.is_some() { 1.0 } else { 0.0 });
             row.reset.set_can_target(set_in_file.is_some());
@@ -976,8 +1110,152 @@ impl Preferences {
                 row.line.remove_css_class("changed");
             }
         }
+        let chosen = self
+            .palettes
+            .borrow()
+            .chosen(&chosen_palette(&checked.values))
+            .name
+            .clone();
+        for (name, tile) in self.tiles.borrow().iter() {
+            if *name == chosen {
+                tile.add_css_class("current");
+            } else {
+                tile.remove_css_class("current");
+            }
+        }
         self.updating.set(false);
     }
+}
+
+fn chosen_palette(values: &check::Values) -> String {
+    match values.get("theme.palette") {
+        Some(Value::Text(name)) => name.clone(),
+        _ => palettes::DEFAULT.to_string(),
+    }
+}
+
+const PREVIEW_TOKENS: [&str; 7] = [
+    "ground",
+    "panel",
+    "rule",
+    "select_raised",
+    "text",
+    "dim",
+    "accent",
+];
+
+fn preview_colours(palette: &Palette, dark: bool) -> Vec<gdk::RGBA> {
+    PREVIEW_TOKENS
+        .iter()
+        .map(|token| gdk::RGBA::parse(palette.colour(dark, token)).unwrap_or(gdk::RGBA::BLACK))
+        .collect()
+}
+
+fn rounded(cr: &gtk::cairo::Context, x: f64, y: f64, width: f64, height: f64, radius: f64) {
+    let radius = radius.min(width / 2.0).min(height / 2.0);
+    let quarter = std::f64::consts::FRAC_PI_2;
+    cr.new_sub_path();
+    cr.arc(x + width - radius, y + radius, radius, -quarter, 0.0);
+    cr.arc(
+        x + width - radius,
+        y + height - radius,
+        radius,
+        0.0,
+        quarter,
+    );
+    cr.arc(
+        x + radius,
+        y + height - radius,
+        radius,
+        quarter,
+        2.0 * quarter,
+    );
+    cr.arc(x + radius, y + radius, radius, 2.0 * quarter, 3.0 * quarter);
+    cr.close_path();
+}
+
+fn paint(cr: &gtk::cairo::Context, colour: &gdk::RGBA) {
+    cr.set_source_rgba(
+        f64::from(colour.red()),
+        f64::from(colour.green()),
+        f64::from(colour.blue()),
+        f64::from(colour.alpha()),
+    );
+    let _ = cr.fill();
+}
+
+fn draw_half(cr: &gtk::cairo::Context, x: f64, width: f64, height: f64, colours: &[gdk::RGBA]) {
+    let [ground, panel, rule, select, text, dim, accent] = colours else {
+        return;
+    };
+    cr.rectangle(x, 0.0, width, height);
+    paint(cr, ground);
+    let bar = (height * 0.24).round();
+    cr.rectangle(x, 0.0, width, bar);
+    paint(cr, panel);
+    cr.rectangle(x, bar, width, 1.0);
+    paint(cr, rule);
+    rounded(cr, x + width - 14.0, bar / 2.0 - 3.0, 6.0, 6.0, 3.0);
+    paint(cr, accent);
+    let row = (height - bar - 1.0) / 3.0;
+    for index in 0..3 {
+        let top = bar + 1.0 + row * f64::from(index);
+        if index == 1 {
+            cr.rectangle(x, top + 1.0, width, row - 2.0);
+            paint(cr, select);
+            cr.rectangle(x, top + 1.0, 2.0, row - 2.0);
+            paint(cr, accent);
+        }
+        let middle = top + row / 2.0 - 1.5;
+        rounded(cr, x + 10.0, middle, width * 0.42, 3.0, 1.5);
+        paint(cr, text);
+        rounded(cr, x + width * 0.62, middle, width * 0.24, 3.0, 1.5);
+        paint(cr, dim);
+    }
+}
+
+fn palette_tile(palette: &Palette) -> gtk::Button {
+    let dark = preview_colours(palette, true);
+    let light = preview_colours(palette, false);
+    let preview = gtk::DrawingArea::new();
+    preview.set_content_width(148);
+    preview.set_content_height(58);
+    preview.set_hexpand(true);
+    preview.add_css_class("raf-pref-palette-preview");
+    preview.set_draw_func(move |_, cr, width, height| {
+        let (width, height) = (f64::from(width), f64::from(height));
+        rounded(cr, 0.0, 0.0, width, height, 7.0);
+        cr.clip();
+        let half = (width / 2.0).round();
+        draw_half(cr, 0.0, half, height, &dark);
+        draw_half(cr, half, width - half, height, &light);
+    });
+    let words = gtk::Box::new(gtk::Orientation::Vertical, 1);
+    words.append(&label(&palette.title(), "raf-pref-title"));
+    let origin = if palette.has_errors() {
+        "Has errors"
+    } else if palette.is_custom() {
+        "Your own"
+    } else {
+        "Built in"
+    };
+    let origin = label(origin, "raf-pref-summary");
+    if palette.has_errors() {
+        origin.add_css_class("raf-pref-error");
+    }
+    words.append(&origin);
+    let column = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    column.append(&preview);
+    column.append(&words);
+    let tile = gtk::Button::new();
+    tile.set_child(Some(&column));
+    tile.add_css_class("raf-pref-palette");
+    let tooltip = match &palette.origin {
+        palettes::Origin::Custom(path) => path.display().to_string(),
+        palettes::Origin::BuiltIn => format!("theme.palette = \"{}\"", palette.name),
+    };
+    tile.set_tooltip_text(Some(&tooltip));
+    tile
 }
 
 pub type Shared = Rc<RefCell<Option<Rc<Preferences>>>>;
@@ -1083,10 +1361,15 @@ fn confirm(parent: &gtk::Window, answer: impl Fn(bool) + 'static) {
     yes.grab_focus();
 }
 
-pub fn present(shared: &Shared, path: PathBuf, application: &gtk::Application) {
+pub fn present(
+    shared: &Shared,
+    path: PathBuf,
+    palettes: Rc<Palettes>,
+    application: &gtk::Application,
+) {
     let existing = shared.borrow().clone();
     let preferences = existing.unwrap_or_else(|| {
-        let created = Preferences::new(path);
+        let created = Preferences::new(path, Rc::clone(&palettes));
         let holder: Weak<RefCell<Option<Rc<Preferences>>>> = Rc::downgrade(shared);
         created.widget().connect_close_request(move |_| {
             if let Some(holder) = holder.upgrade() {
@@ -1097,6 +1380,7 @@ pub fn present(shared: &Shared, path: PathBuf, application: &gtk::Application) {
         shared.replace(Some(Rc::clone(&created)));
         created
     });
+    preferences.set_palettes(palettes);
     preferences.widget().set_application(Some(application));
     let parent = application
         .active_window()

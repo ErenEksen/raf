@@ -6,8 +6,9 @@ Raf reads two files, both optional:
 |---|---|
 | `~/.config/raf/config.toml` | Settings, keys and theme tokens |
 | `~/.config/raf/style.css` | Your own GTK CSS, loaded after the theme |
+| `~/.config/raf/palettes/*.toml` | Your own colour palettes; see [Palettes](#palettes) |
 
-`$XDG_CONFIG_HOME` is honoured. The running service watches both files and applies a
+`$XDG_CONFIG_HOME` is honoured. The running service watches these files and applies a
 change within a moment of saving it. Only [`service.renderer`](#renderer) needs the
 service to restart. If `config.toml` has an
 error, Raf logs it, keeps the last good settings and waits for the next save.
@@ -20,6 +21,14 @@ raf config check [FILE]        # list problems; exits 1 if there is an error
 raf config get KEY             # print a value, for example: raf config get sort.by
 raf config set KEY VALUE       # change a value and keep comments and layout
 raf config unset KEY           # remove a key so its default applies
+```
+
+Palettes have their own commands; see [Palettes](#palettes):
+
+```sh
+raf palette list               # the built-in palettes and your own; * marks the one in use
+raf palette template [NAME]    # print a palette to start your own from, graphite unless NAME is given
+raf palette check [FILE]       # check your palette files, or one file
 ```
 
 `check` reports two kinds of problems. A **warning** is an unknown key or a number
@@ -41,6 +50,9 @@ path as `set` and `unset`, and follows it when it changes on disk. Its Config pa
 the file as text: Save refuses a file with errors, then asks whether to apply it; yes
 writes it and restarts Raf with the same folders open, no writes nothing. It is
 read-only when Home Manager manages the file.
+
+`raf config check` without a file also checks every file in `~/.config/raf/palettes`, and
+warns when `theme.palette` names a palette that does not exist.
 
 When the file sets `service.renderer`, `check` adds a note that the service has to
 restart for it.
@@ -167,6 +179,7 @@ ground = "#000000"
 
 | Key | Values | Default | |
 |---|---|---|---|
+| `theme.palette` | a palette name | `"graphite"` | See [Palettes](#palettes) |
 | `theme.font_family` | text | `""` | Empty keeps the desktop font |
 | `theme.font_size` | 0 to 48 | `0` | Points; 0 keeps the desktop size |
 | `theme.radius` | 0 to 24 | `4` | Corner radius in pixels |
@@ -187,6 +200,95 @@ ground = "#000000"
 | `dim` | `#6b7079` | `#8a8f98` | Sizes, types, dates, the status bar |
 | `accent` | `#b5791a` | `#e5ae52` | Focus, the active tab, the caret |
 | `mounted` | `#3f8a2e` | `#8fc46a` | Dot beside a mounted drive or network location |
+
+The table above is the default palette, graphite. The colours in `[theme]`,
+`[theme.light]` and `[theme.dark]` are applied on top of the palette in use, one
+token at a time.
+
+## Palettes
+
+A palette sets every colour token for light and dark at once. Pick one in the
+preferences window under Colours, or in the file:
+
+```toml
+[theme]
+palette = "espresso"
+```
+
+| Palette | |
+|---|---|
+| `graphite` | The default: near-black and soft white with an amber accent |
+| `espresso` | Warm browns and brass, taken from a photograph of a dim bar |
+| `fjord` | Cool slate and sea blue |
+| `moss` | Olive greens on warm grey |
+| `nord` | The [Nord](https://www.nordtheme.com) colours |
+| `catppuccin` | [Catppuccin](https://catppuccin.com) Latte for light and Mocha for dark |
+
+The order is: the palette, then `[theme]`, then `[theme.light]` or `[theme.dark]`.
+So `palette = "nord"` with `[theme.dark] accent = "#ff8800"` is Nord with an orange
+accent in the dark appearance.
+
+### Your own palette
+
+A palette is a file in `~/.config/raf/palettes/`; its name is the file name
+without `.toml`. It has a `[light]` table, a `[dark]` table, or both, with the token
+names from the table above. A token left out comes from graphite.
+
+```sh
+mkdir -p ~/.config/raf/palettes
+raf palette template nord > ~/.config/raf/palettes/mine.toml
+```
+
+```toml
+[light]
+accent = "#2f7fae"
+
+[dark]
+ground = "#101418"
+accent = "#6cb6d9"
+```
+
+Raf picks up a new, changed or removed palette file as soon as it is saved, like
+`config.toml`, and the preferences window shows it next to the built-in ones. A file
+with the same name as a built-in palette replaces it. `raf palette check` and
+`raf config check` report problems in the same form as for `config.toml`:
+
+```
+mine.toml: line 3: warning: unknown key dark.accnet; did you mean dark.accent?
+mine.toml: line 4: error: dark.ground: "blue" is not a colour; use "#RRGGBB" or "#RRGGBBAA"
+```
+
+When the palette in use has an error, Raf keeps the colours it had until the file
+is fixed. When `theme.palette` names a palette that does not exist, Raf uses
+graphite and `raf config check` warns.
+
+### Credits
+
+`nord` uses the colours of Nord by Sven Greb (Arctic Ice Studio), and `catppuccin`
+the colours of Catppuccin by the Catppuccin organization. Both are released under
+the MIT licence:
+
+> Copyright (c) 2016-present Sven Greb (Nord)  
+> Copyright (c) 2021 Catppuccin (Catppuccin)
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of
+> this software and associated documentation files (the "Software"), to deal in
+> the Software without restriction, including without limitation the rights to
+> use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+> the Software, and to permit persons to whom the Software is furnished to do so,
+> subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+> FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+> COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+> IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+> CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+`graphite`, `espresso`, `fjord` and `moss` are Raf's own.
 
 ## style.css
 

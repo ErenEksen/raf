@@ -57,7 +57,8 @@ fn report(path: &Path) -> String {
     let variable = |name: &str| std::env::var(name).unwrap_or_else(|_| "unset".to_string());
     let config_text = std::fs::read_to_string(config::config_file()).unwrap_or_default();
     let config = Config::read(&config_text).0;
-    let (check, _) = super::config::check_report("config.toml", &config_text);
+    let palettes = crate::config::palettes::Palettes::load(&crate::config::palettes::directory());
+    let (check, _) = super::config::check_report("config.toml", &config_text, &palettes);
     let daemon = daemon::running_pid().map_or_else(
         || "not running".to_string(),
         |pid| format!("running (pid {pid})"),

@@ -705,3 +705,59 @@ textview.raf-pref-editor > text selection {
 .raf-confirm-buttons {
   margin-top: 22px;
 }
+
+flowbox.raf-pref-palettes {
+  padding: 12px;
+}
+
+flowbox.raf-pref-palettes > flowboxchild {
+  background: none;
+  outline: none;
+  padding: 0;
+}
+
+.raf-pref-palette {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: calc(var(--raf-radius) * 2 + 2px);
+  box-shadow: none;
+  outline: none;
+  padding: 6px 6px 8px 6px;
+  transition: background-color 140ms, border-color 140ms;
+}
+
+.raf-pref-palette:hover {
+  background-color: var(--raf-hover);
+}
+
+.raf-pref-palette.current {
+  background-color: color-mix(in srgb, var(--raf-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--raf-accent) 70%, var(--raf-edge));
+}
+
+.raf-pref-palette:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--raf-accent) 72%, transparent);
+  outline-offset: 1px;
+}
+
+.raf-pref-palette label {
+  margin-left: 2px;
+}
+
+.raf-pref-palette .raf-pref-summary {
+  font-size: 0.85em;
+}
+
+.raf-pref-palette.current .raf-pref-title {
+  color: var(--raf-bright);
+}
+
+.raf-pref-palette-preview {
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--raf-rule) 80%, transparent);
+}
+
+.raf-pref-palette-card > .raf-pref-row {
+  border-top: 1px solid color-mix(in srgb, var(--raf-rule) 70%, transparent);
+  border-bottom: none;
+}
