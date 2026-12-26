@@ -75,7 +75,11 @@ pub fn watch(directory: PathBuf, changes: Sender<Snapshot>) {
             });
         });
     if let Err(error) = spawned {
-        eprintln!("raf: the configuration will not reload on change: {error}");
+        crate::log::warn(
+            "config",
+            "the configuration will not reload on change",
+            &[("reason", &error)],
+        );
     }
 }
 

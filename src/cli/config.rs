@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use super::{FAILURE, SUCCESS, USAGE_ERROR, text};
 use crate::config::check::{self, has_errors};
 use crate::config::{self, edit, template};
 
@@ -10,10 +11,6 @@ Usage:
   raf config get KEY            print the value of a setting
   raf config set KEY VALUE      change a setting, keeping comments and layout
   raf config template           print a commented config with every default";
-
-pub const SUCCESS: u8 = 0;
-pub const FAILURE: u8 = 1;
-pub const USAGE_ERROR: u8 = 2;
 
 fn read(path: &Path) -> Result<String, String> {
     match std::fs::read_to_string(path) {
@@ -40,7 +37,7 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 }
 
 const RESTART_NOTE: &str =
-    "note: service.renderer is read when the service starts; restart it with: raf --quit";
+    "note: service.renderer is read when the service starts; restart it with: raf quit";
 
 pub fn check_report(shown_path: &str, text: &str) -> (String, bool) {
     let checked = check::check(text);
@@ -85,12 +82,6 @@ fn set(path: &Path, key: &str, input: &str) -> Result<u8, String> {
     }
     println!("{key} = {}", edit::get(&edited.text, key)?);
     Ok(SUCCESS)
-}
-
-fn text(argument: &OsString) -> Result<&str, String> {
-    argument
-        .to_str()
-        .ok_or_else(|| "arguments must be valid UTF-8".to_string())
 }
 
 fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
@@ -142,7 +133,7 @@ mod tests {
         let (report, passed) = check_report("c", "[service]\nrenderer = \"gl\"\n");
         assert_eq!(
             report,
-            "c: ok\nc: note: service.renderer is read when the service starts; restart it with: raf --quit"
+            "c: ok\nc: note: service.renderer is read when the service starts; restart it with: raf quit"
         );
         assert!(passed);
         let (report, passed) = check_report("c", "[service]\nrenderer = \"metal\"\n");

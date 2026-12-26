@@ -32,8 +32,11 @@ pub struct Window {
     spinner: gtk::Spinner,
     pages: RefCell<Vec<Page>>,
     shown_location: RefCell<Option<gio::File>>,
+    id: u64,
     _live: crate::census::WindowCount,
 }
+
+static NEXT_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 fn tool_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
@@ -135,6 +138,7 @@ impl Window {
             Self {
                 runtime: Rc::clone(runtime),
                 _live: Default::default(),
+                id: NEXT_WINDOW.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 window,
                 notebook,
                 paned,
@@ -461,7 +465,7 @@ impl Window {
         } else {
             error.message().to_string()
         };
-        eprintln!("raf: {what}: {reason}");
+        crate::log::warn("mount", what, &[("window", &self.id), ("reason", &reason)]);
         self.status.set_text(&format!("{what}: {reason}"));
     }
 

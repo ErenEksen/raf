@@ -14,6 +14,7 @@ mod keys;
 mod launcher;
 mod listing;
 mod location;
+mod log;
 mod messages;
 mod monitor;
 mod mounting;
@@ -38,8 +39,9 @@ use gtk::glib;
 
 fn main() -> glib::ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
-    if arguments.first().is_some_and(|word| word == "config") {
-        return glib::ExitCode::from(cli::run(&arguments[1..]));
+    match cli::parse(&arguments) {
+        cli::Command::Done(code) => glib::ExitCode::from(code),
+        cli::Command::RunService => app::run(&[OsString::from("--gapplication-service")], true),
+        cli::Command::OpenWindows => app::run(&arguments, false),
     }
-    app::run(&arguments)
 }

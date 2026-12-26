@@ -15,6 +15,7 @@ use crate::config::{self, Appearance, Config};
 use crate::file_manager1;
 use crate::folders::FolderCache;
 use crate::launcher;
+use crate::log;
 use crate::reload::{self, Snapshot};
 use crate::renderer;
 use crate::runtime::Runtime;
@@ -38,7 +39,16 @@ struct Service {
 
 fn report(snapshot: &Snapshot) {
     for diagnostic in &snapshot.diagnostics {
-        eprintln!("raf: config.toml: {diagnostic}");
+        let level = match diagnostic.severity {
+            config::check::Severity::Warning => log::Level::Warn,
+            config::check::Severity::Error => log::Level::Error,
+        };
+        log::event(
+            level,
+            "config",
+            &diagnostic.message,
+            &[("file", &"config.toml"), ("line", &diagnostic.line)],
+        );
     }
 }
 
@@ -61,6 +71,7 @@ fn forget<T>(open: &mut Vec<Rc<T>>, closing: &Weak<T>) {
 impl Service {
     fn start(application: &gtk::Application) -> Rc<Self> {
         timing::mark("service-startup");
+        log::write_to_file();
         let directory = config::config_directory();
         let snapshot = reload::snapshot(&directory);
         report(&snapshot);
@@ -96,6 +107,18 @@ impl Service {
         service.export_file_manager();
         std::mem::forget(application.hold());
         service.prepare_spare_window(Duration::ZERO);
+        log::info(
+            "service",
+            "started",
+            &[
+                ("version", &env!("CARGO_PKG_VERSION")),
+                ("pid", &std::process::id()),
+                (
+                    "renderer",
+                    &std::env::var("GSK_RENDERER").unwrap_or_else(|_| "auto".to_string()),
+                ),
+            ],
+        );
         service
     }
 
@@ -115,7 +138,11 @@ impl Service {
             let report = gio::ActionEntry::builder("census")
                 .activate(|_: &gtk::Application, _, _| {
                     let toplevels = gtk::Window::list_toplevels().len();
-                    eprintln!("raf: census {} gtk-toplevels={toplevels}", census::report());
+                    log::info(
+                        "census",
+                        "live objects",
+                        &[("counts", &census::report()), ("gtk_toplevels", &toplevels)],
+                    );
                 })
                 .build();
             self.application.add_action_entries([report]);
@@ -185,7 +212,11 @@ impl Service {
             styles.set_user_styles(&snapshot.user_styles);
         }
         if has_errors(&snapshot.diagnostics) {
-            eprintln!("raf: config.toml has errors; keeping the previous settings");
+            log::warn(
+                "config",
+                "config.toml has errors; keeping the previous settings",
+                &[],
+            );
             return;
         }
         let previous = self.runtime.replace_config(snapshot.config);
@@ -197,8 +228,10 @@ impl Service {
 
     fn apply_config(&self, previous: &Config, current: &Config) {
         if previous.service != current.service {
-            eprintln!(
-                "raf: service.renderer changed; it takes effect when the service is restarted"
+            log::info(
+                "renderer",
+                "service.renderer changed; it takes effect when the service is restarted",
+                &[],
             );
         }
         self.apply_theme();
@@ -238,7 +271,11 @@ impl Service {
             ),
         );
         if let Err(error) = exported {
-            eprintln!("raf: org.freedesktop.FileManager1 is unavailable: {error}");
+            log::warn(
+                "service",
+                "org.freedesktop.FileManager1 is unavailable",
+                &[("reason", &error)],
+            );
         }
     }
 
@@ -303,7 +340,7 @@ fn handle_local_options(
     ControlFlow::Continue(())
 }
 
-pub fn run(arguments: &[OsString]) -> glib::ExitCode {
+pub fn run(arguments: &[OsString], as_service: bool) -> glib::ExitCode {
     if launcher::show_in_running_service(APPLICATION_ID, arguments) {
         return glib::ExitCode::SUCCESS;
     }
@@ -355,6 +392,10 @@ pub fn run(arguments: &[OsString]) -> glib::ExitCode {
             service.show(locations, None);
         }
     });
+    if as_service {
+        let program = std::env::args().next().unwrap_or_else(|| "raf".to_string());
+        return application.run_with_args(&[program.as_str(), "--gapplication-service"]);
+    }
     application.run()
 }
 

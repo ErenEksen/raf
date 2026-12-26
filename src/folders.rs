@@ -358,7 +358,18 @@ impl FolderCache {
                             folder.stamp.set(stamp);
                             folder.set_state(LoadState::Ready);
                         }
-                        Err(reason) => folder.fail(reason),
+                        Err(reason) => {
+                            crate::log::warn(
+                                "folder",
+                                "cannot list the folder",
+                                &[
+                                    ("folder", &folder.id.0),
+                                    ("uri", &folder.location.uri()),
+                                    ("reason", &reason),
+                                ],
+                            );
+                            folder.fail(reason);
+                        }
                     }
                     self.update_weight(&folder);
                 }

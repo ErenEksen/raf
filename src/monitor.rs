@@ -137,11 +137,15 @@ impl MonitorService {
                     main_loop.run();
                 });
                 if served.is_err() {
-                    eprintln!("raf: folder monitoring is unavailable");
+                    crate::log::error("monitor", "folder monitoring is unavailable", &[]);
                 }
             });
         if let Err(error) = spawned {
-            eprintln!("raf: folder monitoring is unavailable: {error}");
+            crate::log::error(
+                "monitor",
+                "folder monitoring is unavailable",
+                &[("reason", &error)],
+            );
         }
         Self { commands }
     }
