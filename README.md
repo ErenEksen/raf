@@ -73,6 +73,9 @@ letters jumps to a name. Every key can be changed.
 
 One command runs every check: `nix flake check`. See [docs/DEVELOPING.md](docs/DEVELOPING.md) for tests, profiling and the [decision notes](docs/decisions/README.md).
 
+Want Raf in your language? [docs/TRANSLATING.md](docs/TRANSLATING.md) shows how to
+start from the template, try it and send it in a pull request.
+
 ## Configuration
 
 Raf reads `~/.config/raf/config.toml` and applies it as soon as you save it. Every key

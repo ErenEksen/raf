@@ -113,6 +113,7 @@
     <div class="items"><div class="items-in">
     <a class="item tip" data-tip="Troubleshooting" href="#help"><svg><use href="#i-help"/></svg><span class="label fades">Troubleshooting</span></a>
     <a class="item tip" data-tip="Reporting a problem" href="#report"><svg><use href="#i-bug"/></svg><span class="label fades">Reporting a problem</span></a>
+    <a class="item tip" data-tip="Translating Raf" href="#translating"><svg><use href="#i-chat"/></svg><span class="label fades">Translating Raf</span></a>
     <a class="item tip" data-tip="Changelog" href="#changelog"><svg><use href="#i-history"/></svg><span class="label fades">Changelog</span></a>
     </div></div>
   </div>
@@ -161,7 +162,7 @@
       <img class="shot" src="../docs/screenshots/list.png" width="1280" height="800" alt="Raf showing a folder in the list view with three tabs">
     </div>
 
-    <div class="over-head"><h3>Browse the guide</h3><span>17 articles in 5 categories</span></div>
+    <div class="over-head"><h3>Browse the guide</h3><span>18 articles in 5 categories</span></div>
     <div class="cats">
       <div class="cat">
         <div class="cat-head"><span class="ic"><svg><use href="#i-pointer"/></svg></span><div class="cat-t"><b>Get started<span>3 articles</span></b><span>From nothing to your first window.</span></div></div>
@@ -199,10 +200,11 @@
         </div>
       </div>
       <div class="cat">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-help"/></svg></span><div class="cat-t"><b>Help<span>3 articles</span></b><span>When something doesn't work.</span></div></div>
+        <div class="cat-head"><span class="ic"><svg><use href="#i-help"/></svg></span><div class="cat-t"><b>Help<span>4 articles</span></b><span>When something doesn't work.</span></div></div>
         <div class="cat-list">
           <a href="#help">Troubleshooting</a>
           <a href="#report">Reporting a problem</a>
+          <a href="#translating">Translating Raf</a>
           <a href="#changelog">Changelog</a>
         </div>
       </div>
@@ -713,6 +715,19 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
     <div class="row"><a class="btn" href="https://github.com/erencanucarr/raf/issues/new"><svg><use href="#i-bug"/></svg>Open an issue</a></div>
   </section>
 
+  <section id="translating" data-related="preferences config report">
+    <h2>Translating Raf</h2>
+    <p class="sub">The windows speak English and Turkish so far. Add your language with a <code>.po</code> file and a pull request.</p>
+    <p>Raf picks the language from your system, or from <a href="#cfg-language"><code>language</code></a> in config.toml, and switches open windows at once. Translations are gettext files in <code>po/</code>, the format Poedit, Lokalize and GNOME Translation Editor open. The command line and the log stay in English, so commands and bug reports read the same everywhere.</p>
+    <h3 id="translating-start">Start from the template</h3>
+    <div class="card"><div class="code"><pre>cp po/raf.pot po/de.po</pre></div></div>
+    <p>Set <code>Language</code> and <code>Plural-Forms</code> in its header, add the language to <code>src/locale/mod.rs</code>, and fill in every <code>msgstr</code>. Keep placeholders such as <code>{name}</code> and names such as <code>config.toml</code> as they are; Raf upper-cases headings itself.</p>
+    <h3 id="translating-try">Try it and send it</h3>
+    <div class="card"><div class="code"><pre>nix develop -c cargo test locale
+raf config set language de</pre></div></div>
+    <p>The tests check the file against the template: placeholders, plural forms and entries the template no longer has. Then open a pull request. The full guide is <a href="https://github.com/erencanucarr/raf/blob/main/docs/TRANSLATING.md">docs/TRANSLATING.md</a>.</p>
+  </section>
+
   <section id="changelog" data-related="install help">
     <h2>Changelog</h2>
     <p class="sub">What changed, newest first.</p>
@@ -731,7 +746,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
-            <li>The windows in your language: English and Turkish, chosen from the system or with <a href="#cfg-language"><code>language</code></a>, and a gettext template for new translations.</li>
+            <li>The windows in your language: English and Turkish, chosen from the system or with <a href="#cfg-language"><code>language</code></a>, and a gettext template for <a href="#translating">new translations</a>.</li>
             <li><a href="#theme-palettes">Colour palettes</a>: six built in, and your own as files in <code>~/.config/raf/palettes</code>, picked up as you save them. <code>raf palette</code> lists, starts and checks them.</li>
             <li><a href="#sidebar">A sidebar</a> with places, network locations and drives; every entry can be hidden.</li>
             <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it, with a <a href="#preferences-config">Config page</a> for editing the file as text.</li>

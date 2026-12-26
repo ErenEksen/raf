@@ -62,7 +62,7 @@ restart for it.
 | Key | Values | Default | |
 |---|---|---|---|
 | `appearance` | `"auto"`, `"light"`, `"dark"` | `"auto"` | `auto` follows the desktop |
-| `language` | `"auto"`, `"en"`, `"tr"` | `"auto"` | Language of the windows; `auto` follows the system. |
+| `language` | `"auto"`, `"en"`, `"tr"` | `"auto"` | Language of the windows; `auto` follows the system. See [Translating](TRANSLATING.md) |
 | `view.default` | `"list"`, `"grid"` | `"list"` | View that new tabs start in |
 | `view.show_hidden` | boolean | `false` | Show hidden files |
 | `view.folders_first` | boolean | `true` | List folders before files |
@@ -128,7 +128,7 @@ Neither renderer grew during that run. At 3840×2160 `cairo` is close to the 16 
 the system (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`) that Raf has a translation
 for, and English when there is none. A change applies at once to every open window.
 The command line, the log and `raf config template` stay in English. Raf ships
-English and Turkish.
+English and Turkish; [TRANSLATING.md](TRANSLATING.md) explains how to add a language.
 
 ## Keys
 
