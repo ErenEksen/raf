@@ -60,7 +60,7 @@
             cargo test --release --offline --no-run --message-format=json > build.json
             tests=$(jq -r 'select(.profile.test == true and .target.name == "raf") | .executable' build.json | tail -1)
             for workload in sort merge model config; do
-              valgrind --tool=callgrind --toggle-collect="*perf::workload_$workload*" \
+              valgrind --tool=callgrind --toggle-collect="raf::perf::workload_$workload" \
                 --callgrind-out-file="$workload.callgrind" \
                 "$tests" --exact "perf::tests::$workload" --ignored --test-threads=1 > /dev/null 2> "$workload.log"
               echo "$workload $(awk '/^summary:/ { print $2 }' "$workload.callgrind")" >> counts
