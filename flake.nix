@@ -60,6 +60,8 @@
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
 
+      homeManagerModules.default = import ./nix/hm-module.nix self;
+
       formatter.${system} = pkgs.nixfmt;
     };
 }
