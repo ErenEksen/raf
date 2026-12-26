@@ -1,0 +1,416 @@
+use std::cell::RefCell;
+use std::ffi::OsString;
+use std::rc::Rc;
+
+use gtk::gdk;
+use gtk::gio;
+use gtk::glib;
+use gtk::prelude::*;
+
+use crate::config::ViewMode;
+use crate::location::{display_location, parse_location};
+use crate::runtime::Runtime;
+use crate::tab::Tab;
+use crate::timing;
+
+struct Page {
+    tab: Rc<Tab>,
+    title: gtk::Label,
+}
+
+pub struct Window {
+    runtime: Rc<Runtime>,
+    window: gtk::ApplicationWindow,
+    notebook: gtk::Notebook,
+    location: gtk::Entry,
+    status: gtk::Label,
+    spinner: gtk::Spinner,
+    pages: RefCell<Vec<Page>>,
+    shown_location: RefCell<Option<gio::File>>,
+}
+
+fn tool_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
+    let button = gtk::Button::from_icon_name(icon);
+    button.set_tooltip_text(Some(tooltip));
+    button.set_action_name(Some(action));
+    button.set_has_frame(false);
+    button.set_focus_on_click(false);
+    button
+}
+
+impl Window {
+    pub fn new(application: &gtk::Application, runtime: &Rc<Runtime>) -> Rc<Self> {
+        let window = gtk::ApplicationWindow::new(application);
+        window.set_title(Some("Raf"));
+        window.set_default_size(runtime.config.window.width, runtime.config.window.height);
+
+        let location = gtk::Entry::new();
+        location.set_hexpand(true);
+        location.add_css_class("raf-location");
+
+        let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        toolbar.add_css_class("raf-toolbar");
+        toolbar.append(&tool_button("go-previous-symbolic", "Back", "win.go-back"));
+        toolbar.append(&tool_button(
+            "go-next-symbolic",
+            "Forward",
+            "win.go-forward",
+        ));
+        toolbar.append(&tool_button("go-up-symbolic", "Parent folder", "win.go-up"));
+        toolbar.append(&tool_button(
+            "view-refresh-symbolic",
+            "Reload",
+            "win.reload",
+        ));
+        toolbar.append(&location);
+        toolbar.append(&tool_button(
+            "view-list-symbolic",
+            "List view",
+            "win.view-list",
+        ));
+        toolbar.append(&tool_button(
+            "view-grid-symbolic",
+            "Grid view",
+            "win.view-grid",
+        ));
+        toolbar.append(&tool_button("list-add-symbolic", "New tab", "win.new-tab"));
+
+        let notebook = gtk::Notebook::new();
+        notebook.add_css_class("raf-tabs");
+        notebook.set_show_border(false);
+        notebook.set_scrollable(true);
+        notebook.set_show_tabs(false);
+        notebook.set_vexpand(true);
+
+        let spinner = gtk::Spinner::new();
+        spinner.set_visible(false);
+        let status = gtk::Label::new(None);
+        status.set_xalign(0.0);
+        status.set_hexpand(true);
+        status.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        let statusbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        statusbar.add_css_class("raf-statusbar");
+        statusbar.append(&status);
+        statusbar.append(&spinner);
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.append(&toolbar);
+        content.append(&notebook);
+        content.append(&statusbar);
+        window.set_child(Some(&content));
+
+        let this = Rc::new(Self {
+            runtime: Rc::clone(runtime),
+            window,
+            notebook,
+            location,
+            status,
+            spinner,
+            pages: RefCell::default(),
+            shown_location: RefCell::default(),
+        });
+        this.install_actions();
+        this.connect_signals();
+        this.add_tab(&runtime.home, Vec::new());
+        this
+    }
+
+    pub fn widget(&self) -> &gtk::ApplicationWindow {
+        &self.window
+    }
+
+    fn action(
+        self: &Rc<Self>,
+        name: &str,
+        run: impl Fn(&Rc<Self>) + 'static,
+    ) -> gio::ActionEntry<gtk::ApplicationWindow> {
+        let weak = Rc::downgrade(self);
+        gio::ActionEntry::builder(name)
+            .activate(move |_, _, _| {
+                if let Some(window) = weak.upgrade() {
+                    run(&window);
+                }
+            })
+            .build()
+    }
+
+    fn tab_action(
+        self: &Rc<Self>,
+        name: &str,
+        run: impl Fn(&Rc<Tab>) + 'static,
+    ) -> gio::ActionEntry<gtk::ApplicationWindow> {
+        self.action(name, move |window| {
+            if let Some(tab) = window.current_tab() {
+                run(&tab);
+            }
+        })
+    }
+
+    fn install_actions(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let select_tab = gio::ActionEntry::builder("select-tab")
+            .parameter_type(Some(glib::VariantTy::INT32))
+            .activate(move |_, _, parameter| {
+                let index = parameter.and_then(|value| value.get::<i32>());
+                if let (Some(window), Some(index)) = (weak.upgrade(), index) {
+                    window.notebook.set_current_page(u32::try_from(index).ok());
+                }
+            })
+            .build();
+        self.window.add_action_entries([
+            self.tab_action("go-back", Tab::go_back),
+            self.tab_action("go-forward", Tab::go_forward),
+            self.tab_action("go-up", Tab::go_up),
+            self.tab_action("reload", |tab| tab.reload()),
+            self.tab_action("view-list", |tab| tab.set_view_mode(ViewMode::List)),
+            self.tab_action("view-grid", |tab| tab.set_view_mode(ViewMode::Grid)),
+            self.tab_action("toggle-hidden", |tab| {
+                tab.set_show_hidden(!tab.show_hidden())
+            }),
+            self.action("go-home", |window| {
+                if let Some(tab) = window.current_tab() {
+                    tab.navigate(&window.runtime.home);
+                }
+            }),
+            self.action("new-tab", |window| {
+                let location = window
+                    .current_tab()
+                    .map_or_else(|| window.runtime.home.clone(), |tab| tab.location());
+                window.add_tab(&location, Vec::new());
+            }),
+            self.action("close-tab", |window| {
+                if let Some(tab) = window.current_tab() {
+                    window.close_tab(&tab);
+                }
+            }),
+            self.action("next-tab", |window| window.step_tab(1)),
+            self.action("previous-tab", |window| window.step_tab(-1)),
+            self.action("focus-location", |window| {
+                window.location.grab_focus();
+            }),
+            self.action("close-window", |window| window.window.close()),
+            select_tab,
+        ]);
+    }
+
+    fn connect_signals(self: &Rc<Self>) {
+        self.location.connect_activate(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |entry| window.open_typed_location(&entry.text())
+        ));
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key != gdk::Key::Escape {
+                    return glib::Propagation::Proceed;
+                }
+                window.shown_location.replace(None);
+                window.refresh();
+                if let Some(tab) = window.current_tab() {
+                    tab.request_focus();
+                }
+                glib::Propagation::Stop
+            }
+        ));
+        self.location.add_controller(keys);
+        self.notebook.connect_switch_page(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, page, _| {
+                if let Some(tab) = window.tab_for(page) {
+                    window.show_state_of(&tab);
+                    tab.request_focus();
+                }
+            }
+        ));
+    }
+
+    fn tab_for(&self, page: &gtk::Widget) -> Option<Rc<Tab>> {
+        self.pages
+            .borrow()
+            .iter()
+            .find(|candidate| candidate.tab.widget().upcast_ref::<gtk::Widget>() == page)
+            .map(|candidate| Rc::clone(&candidate.tab))
+    }
+
+    pub fn current_tab(&self) -> Option<Rc<Tab>> {
+        let page = self.notebook.nth_page(self.notebook.current_page())?;
+        self.tab_for(&page)
+    }
+
+    fn step_tab(&self, step: i32) {
+        let count = i32::try_from(self.notebook.n_pages()).unwrap_or(0);
+        let current = self
+            .notebook
+            .current_page()
+            .and_then(|page| i32::try_from(page).ok());
+        if let (Some(current), true) = (current, count > 0) {
+            let next = (current + step).rem_euclid(count);
+            self.notebook.set_current_page(u32::try_from(next).ok());
+        }
+    }
+
+    fn tab_label(self: &Rc<Self>, tab: &Rc<Tab>) -> (gtk::Box, gtk::Label) {
+        let title = gtk::Label::new(Some(&tab.title()));
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        title.set_width_chars(12);
+        title.set_hexpand(true);
+        let close = gtk::Button::from_icon_name("window-close-symbolic");
+        close.set_has_frame(false);
+        close.set_focus_on_click(false);
+        close.set_tooltip_text(Some("Close tab"));
+        let weak_tab = Rc::downgrade(tab);
+        close.connect_clicked(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_| {
+                if let Some(tab) = weak_tab.upgrade() {
+                    window.close_tab(&tab);
+                }
+            }
+        ));
+        let label = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        label.append(&title);
+        label.append(&close);
+        (label, title)
+    }
+
+    pub fn add_tab(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) -> Rc<Tab> {
+        let (view_mode, spec, show_hidden) = match self.current_tab() {
+            Some(current) => (
+                current.view_mode(),
+                current.sort_spec(),
+                current.show_hidden(),
+            ),
+            None => (
+                self.runtime.config.view.default,
+                self.runtime.config.sort_spec(),
+                self.runtime.config.view.show_hidden,
+            ),
+        };
+        let tab = Tab::new(&self.runtime, location, view_mode, spec, show_hidden);
+        if !selection.is_empty() {
+            tab.replace_location(location, selection);
+        }
+        tab.connect_changed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || window.refresh()
+        ));
+        let (label, title) = self.tab_label(&tab);
+        self.pages.borrow_mut().push(Page {
+            tab: Rc::clone(&tab),
+            title,
+        });
+        let page = self.notebook.append_page(tab.widget(), Some(&label));
+        self.notebook.set_tab_reorderable(tab.widget(), true);
+        self.notebook.set_show_tabs(self.notebook.n_pages() > 1);
+        self.notebook.set_current_page(Some(page));
+        self.refresh();
+        tab
+    }
+
+    fn close_tab(&self, tab: &Rc<Tab>) {
+        let removed = {
+            let mut pages = self.pages.borrow_mut();
+            pages
+                .iter()
+                .position(|page| Rc::ptr_eq(&page.tab, tab))
+                .map(|position| pages.remove(position))
+        };
+        let Some(page) = removed else {
+            return;
+        };
+        self.notebook
+            .remove_page(self.notebook.page_num(page.tab.widget()));
+        drop(page);
+        self.runtime.folders.trim();
+        if self.notebook.n_pages() == 0 {
+            self.window.close();
+            return;
+        }
+        self.notebook.set_show_tabs(self.notebook.n_pages() > 1);
+        self.refresh();
+    }
+
+    fn open_typed_location(&self, text: &str) {
+        let Some(tab) = self.current_tab() else {
+            return;
+        };
+        let home = self.runtime.home.path().unwrap_or_default();
+        if let Some(location) = parse_location(text, &home, Some(&tab.location())) {
+            tab.navigate(&location);
+            tab.request_focus();
+        }
+    }
+
+    pub fn show_locations(self: &Rc<Self>, locations: Vec<(gio::File, Vec<OsString>)>) {
+        let mut locations = locations.into_iter();
+        if let (Some((location, selection)), Some(tab)) = (locations.next(), self.current_tab()) {
+            tab.replace_location(&location, selection);
+        }
+        let first_page = self.notebook.current_page();
+        for (location, selection) in locations {
+            self.add_tab(&location, selection);
+        }
+        self.notebook.set_current_page(first_page);
+        self.refresh();
+    }
+
+    pub fn present(&self, startup_id: Option<&str>) {
+        if let Some(startup_id) = startup_id.filter(|id| !id.is_empty()) {
+            self.window.set_startup_id(startup_id);
+        }
+        self.window.present();
+        timing::mark_after_next_paint(&self.window, "window-first-frame".to_string());
+        if let Some(tab) = self.current_tab() {
+            tab.request_focus();
+        }
+    }
+
+    fn set_action_enabled(&self, name: &str, enabled: bool) {
+        if let Some(action) = self
+            .window
+            .lookup_action(name)
+            .and_downcast::<gio::SimpleAction>()
+        {
+            action.set_enabled(enabled);
+        }
+    }
+
+    fn refresh(&self) {
+        for page in self.pages.borrow().iter() {
+            page.title.set_text(&page.tab.title());
+        }
+        if let Some(tab) = self.current_tab() {
+            self.show_state_of(&tab);
+        }
+    }
+
+    fn show_state_of(&self, tab: &Tab) {
+        let location = tab.location();
+        let already_shown = self
+            .shown_location
+            .borrow()
+            .as_ref()
+            .is_some_and(|shown| shown.equal(&location));
+        if !already_shown {
+            self.location.set_text(&display_location(&location));
+            self.window
+                .set_title(Some(&format!("{} — Raf", tab.title())));
+            self.shown_location.replace(Some(location));
+        }
+        self.status.set_text(&tab.status_text());
+        let loading = tab.is_loading();
+        self.spinner.set_visible(loading);
+        self.spinner.set_spinning(loading);
+        self.set_action_enabled("go-back", tab.can_go_back());
+        self.set_action_enabled("go-forward", tab.can_go_forward());
+        self.set_action_enabled("go-up", tab.can_go_up());
+    }
+}

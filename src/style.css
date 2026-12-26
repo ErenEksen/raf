@@ -1,0 +1,28 @@
+.raf-toolbar {
+  padding: 4px;
+}
+
+.raf-toolbar entry {
+  min-height: 28px;
+}
+
+.raf-statusbar {
+  padding: 3px 8px;
+}
+
+.raf-grid-item {
+  padding: 6px;
+}
+
+.raf-message {
+  padding: 24px;
+}
+
+notebook.raf-tabs > header {
+  padding: 0;
+}
+
+notebook.raf-tabs > header tab {
+  min-height: 26px;
+  padding: 2px 6px;
+}

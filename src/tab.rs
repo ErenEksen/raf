@@ -1,0 +1,570 @@
+use std::cell::{Cell, OnceCell, RefCell};
+use std::ffi::OsString;
+use std::rc::Rc;
+use std::time::Instant;
+
+use gtk::gdk;
+use gtk::gio;
+use gtk::glib;
+use gtk::prelude::*;
+
+use crate::config::ViewMode;
+use crate::entry_list::EntryListModel;
+use crate::folders::{Folder, FolderEvent, LoadState, ObserverId};
+use crate::location::short_title;
+use crate::runtime::Runtime;
+use crate::sorting::SortSpec;
+use crate::timing;
+use crate::typeahead::Typeahead;
+use crate::views;
+
+const LIST_PAGE: &str = "list";
+const GRID_PAGE: &str = "grid";
+const MESSAGE_PAGE: &str = "message";
+
+struct Subscription {
+    folder: Rc<Folder>,
+    observer: ObserverId,
+}
+
+pub struct Tab {
+    runtime: Rc<Runtime>,
+    stack: gtk::Stack,
+    column_view: gtk::ColumnView,
+    grid_scroller: gtk::ScrolledWindow,
+    grid_view: OnceCell<gtk::GridView>,
+    message: gtk::Label,
+    model: EntryListModel,
+    selection: gtk::MultiSelection,
+    subscription: RefCell<Option<Subscription>>,
+    back: RefCell<Vec<gio::File>>,
+    forward: RefCell<Vec<gio::File>>,
+    view_mode: Cell<ViewMode>,
+    pending_selection: RefCell<Vec<OsString>>,
+    wants_focus: Cell<bool>,
+    awaits_first_rows: Cell<bool>,
+    typeahead: RefCell<Typeahead>,
+    notice: RefCell<Option<String>>,
+    changed: RefCell<Option<Rc<dyn Fn()>>>,
+}
+
+impl Tab {
+    pub fn new(
+        runtime: &Rc<Runtime>,
+        location: &gio::File,
+        view_mode: ViewMode,
+        spec: SortSpec,
+        show_hidden: bool,
+    ) -> Rc<Self> {
+        let model = EntryListModel::new(spec, show_hidden);
+        let selection = gtk::MultiSelection::new(Some(model.clone()));
+        let column_view = views::build_column_view(runtime.config.view.list_icon_size, spec);
+        let list_scroller = gtk::ScrolledWindow::new();
+        list_scroller.set_child(Some(&column_view));
+        let grid_scroller = gtk::ScrolledWindow::new();
+        grid_scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        let message = gtk::Label::new(None);
+        message.set_wrap(true);
+        message.set_justify(gtk::Justification::Center);
+        message.add_css_class("raf-message");
+
+        let stack = gtk::Stack::new();
+        stack.set_vexpand(true);
+        stack.set_hexpand(true);
+        stack.add_named(&list_scroller, Some(LIST_PAGE));
+        stack.add_named(&grid_scroller, Some(GRID_PAGE));
+        stack.add_named(&message, Some(MESSAGE_PAGE));
+
+        let tab = Rc::new(Self {
+            runtime: Rc::clone(runtime),
+            stack,
+            column_view,
+            grid_scroller,
+            grid_view: OnceCell::new(),
+            message,
+            model,
+            selection,
+            subscription: RefCell::default(),
+            back: RefCell::default(),
+            forward: RefCell::default(),
+            view_mode: Cell::new(ViewMode::List),
+            pending_selection: RefCell::default(),
+            wants_focus: Cell::new(false),
+            awaits_first_rows: Cell::new(false),
+            typeahead: RefCell::default(),
+            notice: RefCell::default(),
+            changed: RefCell::default(),
+        });
+        tab.connect_list_signals();
+        tab.set_view_mode(view_mode);
+        tab.show_folder(location, Vec::new());
+        tab
+    }
+
+    fn connect_list_signals(self: &Rc<Self>) {
+        self.column_view.connect_activate(glib::clone!(
+            #[weak(rename_to = tab)]
+            self,
+            move |_, position| tab.activate(position)
+        ));
+        self.column_view.add_controller(self.key_controller());
+        if let Some(sorter) = self.column_view.sorter() {
+            sorter.connect_changed(glib::clone!(
+                #[weak(rename_to = tab)]
+                self,
+                move |_, _| tab.adopt_column_sort()
+            ));
+        }
+        self.selection.connect_selection_changed(glib::clone!(
+            #[weak(rename_to = tab)]
+            self,
+            move |_, _, _| {
+                tab.notice.replace(None);
+                tab.notify_changed();
+            }
+        ));
+    }
+
+    fn key_controller(self: &Rc<Self>) -> gtk::EventControllerKey {
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = tab)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, modifiers| tab.handle_key(key, modifiers)
+        ));
+        keys
+    }
+
+    fn grid_view(self: &Rc<Self>) -> &gtk::GridView {
+        self.grid_view.get_or_init(|| {
+            let grid = views::build_grid_view(self.runtime.config.view.grid_icon_size);
+            grid.connect_activate(glib::clone!(
+                #[weak(rename_to = tab)]
+                self,
+                move |_, position| tab.activate(position)
+            ));
+            grid.add_controller(self.key_controller());
+            self.grid_scroller.set_child(Some(&grid));
+            grid
+        })
+    }
+
+    pub fn widget(&self) -> &gtk::Stack {
+        &self.stack
+    }
+
+    pub fn connect_changed(&self, callback: impl Fn() + 'static) {
+        self.changed.replace(Some(Rc::new(callback)));
+    }
+
+    fn notify_changed(&self) {
+        let callback = self.changed.borrow().clone();
+        if let Some(callback) = callback {
+            callback();
+        }
+    }
+
+    fn folder(&self) -> Option<Rc<Folder>> {
+        self.subscription
+            .borrow()
+            .as_ref()
+            .map(|subscription| Rc::clone(&subscription.folder))
+    }
+
+    pub fn location(&self) -> gio::File {
+        self.folder().map_or_else(
+            || self.runtime.home.clone(),
+            |folder| folder.location().clone(),
+        )
+    }
+
+    pub fn view_mode(&self) -> ViewMode {
+        self.view_mode.get()
+    }
+
+    pub fn sort_spec(&self) -> SortSpec {
+        self.model.sort_spec()
+    }
+
+    pub fn show_hidden(&self) -> bool {
+        self.model.show_hidden()
+    }
+
+    pub fn is_loading(&self) -> bool {
+        self.folder().is_some_and(|folder| folder.is_loading())
+    }
+
+    pub fn can_go_back(&self) -> bool {
+        !self.back.borrow().is_empty()
+    }
+
+    pub fn can_go_forward(&self) -> bool {
+        !self.forward.borrow().is_empty()
+    }
+
+    pub fn can_go_up(&self) -> bool {
+        self.location().has_parent(gio::File::NONE)
+    }
+
+    pub fn title(&self) -> String {
+        short_title(&self.location())
+    }
+
+    pub fn status_text(&self) -> String {
+        if let Some(notice) = self.notice.borrow().as_ref() {
+            return notice.clone();
+        }
+        let shown = self.model.n_items();
+        let selected = self.selection.selection().size();
+        let items = if shown == 1 { "item" } else { "items" };
+        match self.folder().map(|folder| folder.state()) {
+            Some(LoadState::Failed(_)) => String::new(),
+            Some(LoadState::Loading) => format!("Loading… {shown} {items}"),
+            _ if selected > 0 => format!("{selected} of {shown} {items} selected"),
+            _ => format!("{shown} {items}"),
+        }
+    }
+
+    fn unsubscribe(&self) {
+        if let Some(subscription) = self.subscription.take() {
+            subscription.folder.unobserve(subscription.observer);
+        }
+    }
+
+    fn show_folder(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) {
+        self.unsubscribe();
+        let folder = self.runtime.folders.open(location);
+        let observer = folder.observe(glib::clone!(
+            #[weak(rename_to = tab)]
+            self,
+            move |event| tab.handle_folder_event(event)
+        ));
+        self.model.reset(&folder.entries());
+        self.subscription.replace(Some(Subscription {
+            folder: Rc::clone(&folder),
+            observer,
+        }));
+        self.runtime.folders.trim();
+
+        self.pending_selection.replace(selection);
+        self.typeahead.borrow_mut().clear();
+        self.notice.replace(None);
+        self.wants_focus.set(true);
+        self.awaits_first_rows.set(timing::is_enabled());
+        self.mark_first_rows();
+        if !folder.is_loading() {
+            self.mark_loaded();
+        }
+        self.refresh_page();
+        self.select_pending();
+        self.focus_view();
+        self.notify_changed();
+    }
+
+    fn mark_first_rows(&self) {
+        if self.awaits_first_rows.get() && self.model.n_items() > 0 {
+            self.awaits_first_rows.set(false);
+            timing::mark("first-rows-inserted");
+            timing::mark_after_next_paint(&self.stack, "first-rows-frame".to_string());
+        }
+    }
+
+    fn mark_loaded(&self) {
+        if timing::is_enabled() {
+            timing::mark(&format!("load-complete-{}", self.model.n_items()));
+            timing::mark_after_next_paint(
+                &self.stack,
+                format!("load-complete-frame-{}", self.model.n_items()),
+            );
+        }
+    }
+
+    fn handle_folder_event(self: &Rc<Self>, event: &FolderEvent) {
+        match event {
+            FolderEvent::Reset => self.model.reset(&[]),
+            FolderEvent::Appended(batch) => {
+                self.model.append(batch);
+                self.mark_first_rows();
+                self.select_pending();
+                self.focus_view();
+            }
+            FolderEvent::Removed(object) => self.model.remove(object),
+            FolderEvent::Replaced { old, new } => {
+                self.model.remove(old);
+                self.model.append(std::slice::from_ref(*new));
+            }
+            FolderEvent::StateChanged => {
+                self.refresh_page();
+                if !self.is_loading() {
+                    self.pending_selection.borrow_mut().clear();
+                    self.mark_loaded();
+                }
+            }
+        }
+        self.notify_changed();
+    }
+
+    fn refresh_page(&self) {
+        let failure = match self.folder().map(|folder| folder.state()) {
+            Some(LoadState::Failed(reason)) => Some(reason),
+            _ => None,
+        };
+        let page = match (&failure, self.view_mode.get()) {
+            (Some(_), _) => MESSAGE_PAGE,
+            (None, ViewMode::List) => LIST_PAGE,
+            (None, ViewMode::Grid) => GRID_PAGE,
+        };
+        self.message
+            .set_text(failure.as_deref().unwrap_or_default());
+        self.stack.set_visible_child_name(page);
+    }
+
+    fn scroll_to(&self, position: u32, flags: gtk::ListScrollFlags) {
+        match (self.view_mode.get(), self.grid_view.get()) {
+            (ViewMode::Grid, Some(grid)) => grid.scroll_to(position, flags, None),
+            _ => self.column_view.scroll_to(position, None, flags, None),
+        }
+    }
+
+    fn select_pending(&self) {
+        let wanted = self.pending_selection.take();
+        if wanted.is_empty() {
+            return;
+        }
+        let nothing_selected_yet = self.selection.selection().is_empty();
+        let mut missing = Vec::new();
+        let mut focused = !nothing_selected_yet;
+        for file_name in wanted {
+            match self.model.position_of_name(&file_name) {
+                Some(position) if !focused => {
+                    focused = true;
+                    let flags = gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT;
+                    self.scroll_to(position, flags);
+                }
+                Some(position) => {
+                    self.selection.select_item(position, false);
+                }
+                None => missing.push(file_name),
+            }
+        }
+        if self.is_loading() {
+            self.pending_selection.replace(missing);
+        }
+    }
+
+    pub fn focus_view(&self) {
+        if !self.wants_focus.get() || !self.stack.is_mapped() {
+            return;
+        }
+        let focused = match (self.view_mode.get(), self.grid_view.get()) {
+            (ViewMode::Grid, Some(grid)) => grid.grab_focus(),
+            _ => self
+                .column_view
+                .last_child()
+                .is_some_and(|rows| rows.grab_focus()),
+        };
+        if focused && self.model.n_items() > 0 {
+            self.wants_focus.set(false);
+        }
+    }
+
+    pub fn request_focus(&self) {
+        self.wants_focus.set(true);
+        self.focus_view();
+    }
+
+    pub fn set_view_mode(self: &Rc<Self>, mode: ViewMode) {
+        match mode {
+            ViewMode::List => {
+                if let Some(grid) = self.grid_view.get() {
+                    grid.set_model(None::<&gtk::MultiSelection>);
+                }
+                self.column_view.set_model(Some(&self.selection));
+            }
+            ViewMode::Grid => {
+                self.column_view.set_model(None::<&gtk::MultiSelection>);
+                self.grid_view().set_model(Some(&self.selection));
+            }
+        }
+        self.view_mode.set(mode);
+        self.refresh_page();
+        self.request_focus();
+        self.notify_changed();
+    }
+
+    fn reconfigure(&self, spec: SortSpec, show_hidden: bool) {
+        let folder = self.folder();
+        match &folder {
+            Some(folder) => self.model.configure(spec, show_hidden, &folder.entries()),
+            None => self.model.configure(spec, show_hidden, &[]),
+        }
+        self.request_focus();
+        self.notify_changed();
+    }
+
+    pub fn set_show_hidden(&self, show_hidden: bool) {
+        self.reconfigure(self.model.sort_spec(), show_hidden);
+    }
+
+    fn adopt_column_sort(&self) {
+        let Some((key, order)) = views::chosen_sort(&self.column_view) else {
+            return;
+        };
+        let spec = SortSpec {
+            key,
+            order,
+            ..self.model.sort_spec()
+        };
+        if spec != self.model.sort_spec() {
+            self.reconfigure(spec, self.model.show_hidden());
+        }
+    }
+
+    fn name_within(&self, location: &gio::File) -> Vec<OsString> {
+        let current = self.location();
+        match (current.parent(), current.basename()) {
+            (Some(parent), Some(name)) if parent.equal(location) => vec![name.into_os_string()],
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn navigate(self: &Rc<Self>, location: &gio::File) {
+        self.navigate_and_select(location, self.name_within(location));
+    }
+
+    pub fn navigate_and_select(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) {
+        let current = self.location();
+        if !current.equal(location) {
+            self.back.borrow_mut().push(current);
+            self.forward.borrow_mut().clear();
+        }
+        self.show_folder(location, selection);
+    }
+
+    pub fn replace_location(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) {
+        if selection.is_empty() && self.location().equal(location) {
+            return;
+        }
+        self.show_folder(location, selection);
+    }
+
+    pub fn go_back(self: &Rc<Self>) {
+        let Some(previous) = self.back.borrow_mut().pop() else {
+            return;
+        };
+        self.forward.borrow_mut().push(self.location());
+        let selection = self.name_within(&previous);
+        self.show_folder(&previous, selection);
+    }
+
+    pub fn go_forward(self: &Rc<Self>) {
+        let Some(next) = self.forward.borrow_mut().pop() else {
+            return;
+        };
+        self.back.borrow_mut().push(self.location());
+        self.show_folder(&next, Vec::new());
+    }
+
+    pub fn go_up(self: &Rc<Self>) {
+        if let Some(parent) = self.location().parent() {
+            self.navigate(&parent);
+        }
+    }
+
+    pub fn reload(&self) {
+        if let Some(folder) = self.folder() {
+            self.wants_focus.set(true);
+            self.runtime.folders.reload(&folder);
+        }
+    }
+
+    fn show_notice(&self, notice: String) {
+        self.notice.replace(Some(notice));
+        self.notify_changed();
+    }
+
+    fn activate(self: &Rc<Self>, position: u32) {
+        let Some(object) = self.model.entry_at(position) else {
+            return;
+        };
+        let entry = object.entry();
+        let target = self.location().child(entry.file_name());
+        if entry.is_directory() {
+            self.navigate(&target);
+            return;
+        }
+        let launch_context = gdk::Display::default().map(|display| display.app_launch_context());
+        let name = entry.display_name().into_owned();
+        gio::AppInfo::launch_default_for_uri_async(
+            &target.uri(),
+            launch_context.as_ref(),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[weak(rename_to = tab)]
+                self,
+                move |outcome| {
+                    if let Err(error) = outcome {
+                        tab.show_notice(format!("Could not open {name}: {}", error.message()));
+                    }
+                }
+            ),
+        );
+    }
+
+    fn search(&self, prefix: &str) {
+        if prefix.is_empty() {
+            return;
+        }
+        if let Some(position) = self.model.position_with_prefix(prefix) {
+            let flags = gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT;
+            self.scroll_to(position, flags);
+        }
+    }
+
+    fn handle_key(
+        self: &Rc<Self>,
+        key: gdk::Key,
+        modifiers: gdk::ModifierType,
+    ) -> glib::Propagation {
+        let chord = gdk::ModifierType::CONTROL_MASK
+            | gdk::ModifierType::ALT_MASK
+            | gdk::ModifierType::SUPER_MASK;
+        if modifiers.intersects(chord) {
+            return glib::Propagation::Proceed;
+        }
+        let now = Instant::now();
+        if key == gdk::Key::BackSpace {
+            let edited = self.typeahead.borrow_mut().pop(now).map(str::to_string);
+            match edited {
+                Some(prefix) => self.search(&prefix),
+                None => self.go_up(),
+            }
+            return glib::Propagation::Stop;
+        }
+        if key == gdk::Key::Escape {
+            self.typeahead.borrow_mut().clear();
+            return glib::Propagation::Proceed;
+        }
+        let typed = key.to_unicode().and_then(|character| {
+            self.typeahead
+                .borrow_mut()
+                .push(character, now)
+                .map(str::to_string)
+        });
+        match typed {
+            Some(prefix) => {
+                self.search(&prefix);
+                glib::Propagation::Stop
+            }
+            None => glib::Propagation::Proceed,
+        }
+    }
+}
+
+impl Drop for Tab {
+    fn drop(&mut self) {
+        self.unsubscribe();
+    }
+}
