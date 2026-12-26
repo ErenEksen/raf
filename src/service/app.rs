@@ -236,6 +236,7 @@ impl Service {
         }
         self.apply_theme();
         self.apply_keys();
+        self.runtime.places.set_sidebar(&current.sidebar);
         self.runtime
             .folders
             .set_limits(current.cache.max_folders, current.cache.max_entries);

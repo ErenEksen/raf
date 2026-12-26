@@ -10,6 +10,8 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::config::SidebarConfig;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mounted {
     Always,
@@ -79,6 +81,7 @@ pub struct Places {
     pub network: gio::ListStore,
     pub devices: gio::ListStore,
     home: gio::File,
+    sidebar: RefCell<SidebarConfig>,
     monitor: gio::VolumeMonitor,
     bookmarks: Option<gio::FileMonitor>,
     mountinfo: RefCell<Option<std::fs::File>>,
@@ -86,18 +89,43 @@ pub struct Places {
     pending: Cell<bool>,
 }
 
-const SPECIAL_FOLDERS: [(glib::UserDirectory, &str); 8] = [
-    (glib::UserDirectory::Desktop, "user-desktop-symbolic"),
-    (glib::UserDirectory::Downloads, "folder-download-symbolic"),
-    (glib::UserDirectory::Templates, "folder-templates-symbolic"),
+const SPECIAL_FOLDERS: [(glib::UserDirectory, &str, &str); 8] = [
+    (
+        glib::UserDirectory::Desktop,
+        "desktop",
+        "user-desktop-symbolic",
+    ),
+    (
+        glib::UserDirectory::Downloads,
+        "downloads",
+        "folder-download-symbolic",
+    ),
+    (
+        glib::UserDirectory::Templates,
+        "templates",
+        "folder-templates-symbolic",
+    ),
     (
         glib::UserDirectory::PublicShare,
+        "public",
         "folder-publicshare-symbolic",
     ),
-    (glib::UserDirectory::Documents, "folder-documents-symbolic"),
-    (glib::UserDirectory::Music, "folder-music-symbolic"),
-    (glib::UserDirectory::Pictures, "folder-pictures-symbolic"),
-    (glib::UserDirectory::Videos, "folder-videos-symbolic"),
+    (
+        glib::UserDirectory::Documents,
+        "documents",
+        "folder-documents-symbolic",
+    ),
+    (glib::UserDirectory::Music, "music", "folder-music-symbolic"),
+    (
+        glib::UserDirectory::Pictures,
+        "pictures",
+        "folder-pictures-symbolic",
+    ),
+    (
+        glib::UserDirectory::Videos,
+        "videos",
+        "folder-videos-symbolic",
+    ),
 ];
 
 pub struct LocalMount {
@@ -209,7 +237,7 @@ fn base_name(file: &gio::File) -> String {
 }
 
 impl Places {
-    pub fn new(home: &gio::File) -> Rc<Self> {
+    pub fn new(home: &gio::File, sidebar: &SidebarConfig) -> Rc<Self> {
         let bookmarks = gio::File::for_path(bookmarks_file())
             .monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
             .ok();
@@ -218,6 +246,7 @@ impl Places {
             network: gio::ListStore::new::<glib::BoxedAnyObject>(),
             devices: gio::ListStore::new::<glib::BoxedAnyObject>(),
             home: home.clone(),
+            sidebar: RefCell::new(sidebar.clone()),
             monitor: gio::VolumeMonitor::get(),
             bookmarks,
             mountinfo: RefCell::new(std::fs::File::open("/proc/self/mountinfo").ok()),
@@ -304,49 +333,70 @@ impl Places {
         }
     }
 
+    pub fn set_sidebar(&self, sidebar: &SidebarConfig) {
+        if *self.sidebar.borrow() == *sidebar {
+            return;
+        }
+        self.sidebar.replace(sidebar.clone());
+        self.rebuild();
+    }
+
     fn list_places(&self) -> Vec<Place> {
-        let mut places = vec![Place::folder(
-            "Home",
-            "user-home-symbolic",
-            self.home.clone(),
-        )];
+        let sidebar = self.sidebar.borrow();
+        let mut places = Vec::new();
+        if sidebar.shows("home") {
+            places.push(Place::folder(
+                "Home",
+                "user-home-symbolic",
+                self.home.clone(),
+            ));
+        }
         let mut seen: Vec<PathBuf> = self.home.path().into_iter().collect();
-        for (directory, icon) in SPECIAL_FOLDERS {
+        for (directory, entry, icon) in SPECIAL_FOLDERS {
             let Some(path) = glib::user_special_dir(directory) else {
                 continue;
             };
             if seen.contains(&path) || !path.is_dir() {
                 continue;
             }
-            let file = gio::File::for_path(&path);
-            places.push(Place::folder(&base_name(&file), icon, file));
+            if sidebar.shows(entry) {
+                let file = gio::File::for_path(&path);
+                places.push(Place::folder(&base_name(&file), icon, file));
+            }
             seen.push(path);
         }
-        let text = std::fs::read_to_string(bookmarks_file()).unwrap_or_default();
-        for (uri, label) in parse_bookmarks(&text) {
-            let file = gio::File::for_uri(&uri);
-            let path = file.path();
-            if path.as_ref().is_some_and(|path| seen.contains(path)) {
-                continue;
+        if sidebar.shows("bookmarks") {
+            let text = std::fs::read_to_string(bookmarks_file()).unwrap_or_default();
+            for (uri, label) in parse_bookmarks(&text) {
+                let file = gio::File::for_uri(&uri);
+                let path = file.path();
+                if path.as_ref().is_some_and(|path| seen.contains(path)) {
+                    continue;
+                }
+                let icon = if file.is_native() {
+                    "folder-symbolic"
+                } else {
+                    "folder-remote-symbolic"
+                };
+                let label = label.unwrap_or_else(|| base_name(&file));
+                places.push(Place::folder(&label, icon, file));
+                seen.extend(path);
             }
-            let icon = if file.is_native() {
-                "folder-symbolic"
-            } else {
-                "folder-remote-symbolic"
-            };
-            let label = label.unwrap_or_else(|| base_name(&file));
-            places.push(Place::folder(&label, icon, file));
-            seen.extend(path);
         }
-        places.push(Place::folder(
-            "Trash",
-            "user-trash-symbolic",
-            gio::File::for_uri("trash:///"),
-        ));
+        if sidebar.shows("trash") {
+            places.push(Place::folder(
+                "Trash",
+                "user-trash-symbolic",
+                gio::File::for_uri("trash:///"),
+            ));
+        }
         places
     }
 
     fn list_network(&self) -> Vec<Place> {
+        if !self.sidebar.borrow().shows("network") {
+            return Vec::new();
+        }
         self.monitor
             .mounts()
             .into_iter()
@@ -364,6 +414,9 @@ impl Places {
     }
 
     fn list_devices(&self) -> Vec<Place> {
+        if !self.sidebar.borrow().shows("devices") {
+            return Vec::new();
+        }
         let is_root = |mount: &gio::Mount| mount.root().path().as_deref() == Some(Path::new("/"));
         let mut devices = vec![Place::folder(
             &glib::host_name(),

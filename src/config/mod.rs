@@ -55,10 +55,33 @@ pub struct WindowConfig {
     pub height: i32,
 }
 
+pub const SIDEBAR_ENTRIES: [&str; 13] = [
+    "home",
+    "desktop",
+    "downloads",
+    "templates",
+    "public",
+    "documents",
+    "music",
+    "pictures",
+    "videos",
+    "bookmarks",
+    "trash",
+    "network",
+    "devices",
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SidebarConfig {
     pub show: bool,
     pub width: i32,
+    pub hidden: Vec<&'static str>,
+}
+
+impl SidebarConfig {
+    pub fn shows(&self, entry: &str) -> bool {
+        !self.hidden.contains(&entry)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -182,6 +205,10 @@ impl Config {
             sidebar: SidebarConfig {
                 show: read.flag("sidebar.show"),
                 width: read.pixels("sidebar.width"),
+                hidden: SIDEBAR_ENTRIES
+                    .into_iter()
+                    .filter(|entry| !read.flag(&format!("sidebar.{entry}")))
+                    .collect(),
             },
             service: ServiceConfig {
                 renderer: Renderer::from_name(read.text("service.renderer")),
@@ -250,6 +277,10 @@ mod tests {
         assert_eq!((config.window.width, config.window.height), (960, 640));
         assert!(config.sidebar.show);
         assert_eq!(config.sidebar.width, 200);
+        assert!(config.sidebar.hidden.is_empty());
+        let (hidden, _) = Config::read("[sidebar]\ntemplates = false\nnetwork = false\n");
+        assert_eq!(hidden.sidebar.hidden, ["templates", "network"]);
+        assert!(hidden.sidebar.shows("home"));
         assert_eq!(config.theme, Theme::default());
         assert_eq!(config.keys.len(), keys::ACTIONS.len());
     }

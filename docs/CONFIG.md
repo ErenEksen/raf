@@ -56,6 +56,19 @@ restart for it.
 | `window.height` | 240 to 4320 | `640` | |
 | `sidebar.show` | boolean | `true` | Show the sidebar; <kbd>F9</kbd> toggles it in a window |
 | `sidebar.width` | 120 to 480 | `200` | Pixels |
+| `sidebar.home` | boolean | `true` | Show Home |
+| `sidebar.desktop` | boolean | `true` | Show Desktop |
+| `sidebar.downloads` | boolean | `true` | Show Downloads |
+| `sidebar.templates` | boolean | `true` | Show Templates |
+| `sidebar.public` | boolean | `true` | Show Public |
+| `sidebar.documents` | boolean | `true` | Show Documents |
+| `sidebar.music` | boolean | `true` | Show Music |
+| `sidebar.pictures` | boolean | `true` | Show Pictures |
+| `sidebar.videos` | boolean | `true` | Show Videos |
+| `sidebar.bookmarks` | boolean | `true` | Show your GTK bookmarks |
+| `sidebar.trash` | boolean | `true` | Show the trash |
+| `sidebar.network` | boolean | `true` | Show the Network section |
+| `sidebar.devices` | boolean | `true` | Show the Devices section |
 | `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
 
 ## Renderer

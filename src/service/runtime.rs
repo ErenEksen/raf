@@ -16,10 +16,11 @@ pub struct Runtime {
 
 impl Runtime {
     pub fn new(config: Config, folders: FolderCache, home: gio::File) -> Self {
+        let places = Places::new(&home, &config.sidebar);
         Self {
             config: RefCell::new(Rc::new(config)),
             folders,
-            places: Places::new(&home),
+            places,
             home,
         }
     }

@@ -126,6 +126,7 @@ impl Window {
             });
             let sidebar = Sidebar::new(&runtime.places, &open, &connect);
             sidebar.widget().set_visible(config.sidebar.show);
+            sidebar.apply(&config.sidebar);
             let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
             paned.add_css_class("raf-paned");
             paned.set_start_child(Some(sidebar.widget()));
@@ -419,6 +420,9 @@ impl Window {
         }
         if previous.sidebar.width != current.sidebar.width {
             self.paned.set_position(current.sidebar.width);
+        }
+        if previous.sidebar.hidden != current.sidebar.hidden {
+            self.sidebar.apply(&current.sidebar);
         }
         let tabs: Vec<Rc<Tab>> = self
             .pages

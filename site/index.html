@@ -338,6 +338,12 @@ raf quit</pre></div></div>
       <tr><td><kbd>F9</kbd></td><td>show or hide it; <a href="#cfg-sidebar-show"><code>sidebar.show</code></a> sets it for new windows</td></tr>
     </table></div>
     <p>The folder you are in is highlighted when it is one of the entries.</p>
+    <h3 id="sidebar-choose">Choosing what it shows</h3>
+    <p>Every entry can be hidden on its own: Home, the eight XDG folders, your bookmarks, the trash, and the Network and Devices sections. Turn them off in <a href="#preferences">Preferences</a> under Sidebar, or in the file:</p>
+    <div class="card"><div class="code"><pre>[sidebar]
+templates = false
+public = false
+network = false</pre></div></div>
   </section>
 
   <section id="show-in-folder" data-related="service install">
@@ -547,6 +553,19 @@ accent = "#88c0c8"</pre></div>
       <div class="cfg-head"><h3>Sidebar</h3><span><code>[sidebar]</code></span></div>
       <div class="setting" id="cfg-sidebar-show"><div class="k"><code>sidebar.show</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the sidebar in new windows. <kbd>F9</kbd> shows or hides it in one window.</p></div></div>
       <div class="setting" id="cfg-sidebar-width"><div class="k"><code>sidebar.width</code><span class="def">default <code>200</code></span><span class="vals">120 to 480</span></div><div class="d"><p>Width of the sidebar, in pixels. Drag its edge to change it for one window.</p></div></div>
+      <div class="setting" id="cfg-sidebar-home"><div class="k"><code>sidebar.home</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Home in the sidebar.</p></div></div>
+      <div class="setting" id="cfg-sidebar-desktop"><div class="k"><code>sidebar.desktop</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Desktop in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-downloads"><div class="k"><code>sidebar.downloads</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Downloads in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-templates"><div class="k"><code>sidebar.templates</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Templates in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-public"><div class="k"><code>sidebar.public</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Public in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-documents"><div class="k"><code>sidebar.documents</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Documents in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-music"><div class="k"><code>sidebar.music</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Music in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-pictures"><div class="k"><code>sidebar.pictures</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Pictures in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-videos"><div class="k"><code>sidebar.videos</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show Videos in the sidebar. A folder you hide does not come back as a bookmark.</p></div></div>
+      <div class="setting" id="cfg-sidebar-bookmarks"><div class="k"><code>sidebar.bookmarks</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show your GTK bookmarks in the sidebar.</p></div></div>
+      <div class="setting" id="cfg-sidebar-trash"><div class="k"><code>sidebar.trash</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the trash in the sidebar.</p></div></div>
+      <div class="setting" id="cfg-sidebar-network"><div class="k"><code>sidebar.network</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the Network section in the sidebar.</p></div></div>
+      <div class="setting" id="cfg-sidebar-devices"><div class="k"><code>sidebar.devices</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the Devices section in the sidebar.</p></div></div>
     </div>
     <div class="cfg-group" id="cfg-keys">
       <div class="cfg-head"><h3>Keys</h3><span><code>[keys]</code></span></div>

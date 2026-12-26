@@ -4,6 +4,7 @@ use std::rc::Rc;
 use gtk::gio;
 use gtk::prelude::*;
 
+use crate::config::{SIDEBAR_ENTRIES, SidebarConfig};
 use crate::places::{Mounted, Place, Places, Target, place_of};
 use crate::ui::location::display_location;
 
@@ -13,6 +14,7 @@ pub type ConnectServer = Rc<dyn Fn(String)>;
 pub struct Sidebar {
     root: gtk::ScrolledWindow,
     lists: Vec<(gtk::ListBox, gio::ListStore)>,
+    sections: Vec<(&'static str, gtk::Box, gtk::ListBox)>,
     current: Rc<RefCell<Option<gio::File>>>,
 }
 
@@ -95,12 +97,13 @@ impl Sidebar {
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let current: Rc<RefCell<Option<gio::File>>> = Rc::default();
         let mut lists = Vec::new();
+        let mut shown_sections = Vec::new();
         let sections = [
-            ("Places", &places.places, false),
-            ("Network", &places.network, true),
-            ("Devices", &places.devices, false),
+            ("places", "Places", &places.places, false),
+            ("network", "Network", &places.network, true),
+            ("devices", "Devices", &places.devices, false),
         ];
-        for (title, store, can_connect) in sections {
+        for (section, title, store, can_connect) in sections {
             let heading = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             heading.add_css_class("raf-sidebar-heading");
             let label = gtk::Label::new(Some(title));
@@ -143,6 +146,7 @@ impl Sidebar {
             });
             list.add_controller(middle);
             column.append(&list);
+            shown_sections.push((section, heading.clone(), list.clone()));
             lists.push((list, store.clone()));
         }
         let root = gtk::ScrolledWindow::new();
@@ -152,7 +156,22 @@ impl Sidebar {
         Self {
             root,
             lists,
+            sections: shown_sections,
             current,
+        }
+    }
+
+    pub fn apply(&self, sidebar: &SidebarConfig) {
+        for (section, heading, list) in &self.sections {
+            let visible = match *section {
+                "places" => SIDEBAR_ENTRIES
+                    .iter()
+                    .filter(|entry| !matches!(**entry, "network" | "devices"))
+                    .any(|entry| sidebar.shows(entry)),
+                other => sidebar.shows(other),
+            };
+            heading.set_visible(visible);
+            list.set_visible(visible);
         }
     }
 
