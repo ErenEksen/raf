@@ -9,6 +9,7 @@ use gtk::prelude::*;
 
 use crate::config::{Config, ViewMode};
 use crate::location::{display_location, parse_location};
+use crate::mounting::{Attempt, MOUNT_TIMEOUT};
 use crate::places::Target;
 use crate::runtime::Runtime;
 use crate::sidebar::{ConnectServer, OpenPlace, Sidebar};
@@ -450,15 +451,18 @@ impl Window {
         }
     }
 
-    fn report(&self, what: &str, error: &glib::Error) {
-        if error.matches(gio::IOErrorEnum::FailedHandled)
+    fn report(&self, what: &str, error: &glib::Error, timed_out: bool) {
+        let reason = if timed_out {
+            format!("no answer after {} s", MOUNT_TIMEOUT.as_secs())
+        } else if error.matches(gio::IOErrorEnum::FailedHandled)
             || error.matches(gio::IOErrorEnum::Cancelled)
         {
             return;
-        }
-        eprintln!("raf: {what}: {error}");
-        self.status
-            .set_text(&format!("{what}: {}", error.message()));
+        } else {
+            error.message().to_string()
+        };
+        eprintln!("raf: {what}: {reason}");
+        self.status.set_text(&format!("{what}: {reason}"));
     }
 
     fn open_place(self: &Rc<Self>, target: Target, new_tab: bool) {
@@ -469,14 +473,16 @@ impl Window {
         if let Some(mount) = volume.get_mount() {
             return self.open_in(&mount.root(), new_tab);
         }
-        let operation = gtk::MountOperation::new(Some(&self.window));
+        let attempt = Attempt::start(&self.window, MOUNT_TIMEOUT);
+        let (operation, cancellable) = (attempt.operation.clone(), attempt.cancellable.clone());
         let weak = Rc::downgrade(self);
         let mounted = volume.clone();
         volume.mount(
             gio::MountMountFlags::NONE,
             Some(&operation),
-            gio::Cancellable::NONE,
+            Some(&cancellable),
             move |result| {
+                let timed_out = attempt.finish();
                 let Some(window) = weak.upgrade() else {
                     return;
                 };
@@ -486,9 +492,11 @@ impl Window {
                             window.open_in(&mount.root(), new_tab);
                         }
                     }
-                    Err(error) => {
-                        window.report(&format!("Could not mount {}", mounted.name()), &error)
-                    }
+                    Err(error) => window.report(
+                        &format!("Could not mount {}", mounted.name()),
+                        &error,
+                        timed_out,
+                    ),
                 }
             },
         );
@@ -498,22 +506,27 @@ impl Window {
         let Some(location) = parse_location(address, &glib::home_dir(), None) else {
             return;
         };
-        let operation = gtk::MountOperation::new(Some(&self.window));
+        let attempt = Attempt::start(&self.window, MOUNT_TIMEOUT);
+        let (operation, cancellable) = (attempt.operation.clone(), attempt.cancellable.clone());
         let weak = Rc::downgrade(self);
         let target = location.clone();
         let address = address.to_string();
         location.mount_enclosing_volume(
             gio::MountMountFlags::NONE,
             Some(&operation),
-            gio::Cancellable::NONE,
+            Some(&cancellable),
             move |result| {
+                let timed_out = attempt.finish();
                 let Some(window) = weak.upgrade() else {
                     return;
                 };
                 match result {
-                    Err(error) if !error.matches(gio::IOErrorEnum::AlreadyMounted) => {
-                        window.report(&format!("Could not connect to {address}"), &error)
-                    }
+                    Err(error) if !error.matches(gio::IOErrorEnum::AlreadyMounted) => window
+                        .report(
+                            &format!("Could not connect to {address}"),
+                            &error,
+                            timed_out,
+                        ),
                     _ => window.open_in(&target, false),
                 }
             },
