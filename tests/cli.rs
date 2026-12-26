@@ -30,6 +30,10 @@ fn set_then_get_round_trips_through_the_file() {
     assert_eq!(stdout(&get), "\"grid\"\n");
     let written = std::fs::read_to_string(home.path().join("config/raf/config.toml")).unwrap();
     assert_eq!(written, "[view]\ndefault = \"grid\"\n");
+    let unset = raf(home.path(), &["config", "unset", "view.default"]);
+    assert_eq!(stdout(&unset), "view.default = \"list\"\n");
+    let left = std::fs::read_to_string(home.path().join("config/raf/config.toml")).unwrap();
+    assert_eq!(left, "");
 }
 
 #[test]

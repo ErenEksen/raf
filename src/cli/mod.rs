@@ -22,6 +22,7 @@ Usage:
   raf config check [FILE]       check the config file and list what is wrong
   raf config get KEY            print the value of a setting
   raf config set KEY VALUE      change a setting, keeping comments and layout
+  raf config unset KEY          remove a setting so its default applies
   raf config template           print a commented config with every default
   raf --version                 print the version";
 

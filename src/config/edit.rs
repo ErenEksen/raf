@@ -107,6 +107,43 @@ pub fn set(text: &str, key: &str, input: &str) -> Result<Edited, String> {
     })
 }
 
+pub fn unset(text: &str, key: &str) -> Result<String, String> {
+    let setting = known(key)?;
+    let mut document: DocumentMut = text
+        .parse()
+        .map_err(|_| "the config file has a syntax error; run `raf config check`".to_string())?;
+    let mut table = document.as_table_mut();
+    let mut owners: Vec<String> = Vec::new();
+    for name in setting.section().split('.').filter(|name| !name.is_empty()) {
+        match table.get_mut(name).and_then(Item::as_table_mut) {
+            Some(inner) => table = inner,
+            None => return Ok(text.to_string()),
+        }
+        owners.push(name.to_string());
+    }
+    if table.remove(setting.name()).is_none() {
+        return Ok(text.to_string());
+    }
+    while let Some(last) = owners.pop() {
+        let mut parent = document.as_table_mut();
+        for name in &owners {
+            parent = parent
+                .get_mut(name)
+                .and_then(Item::as_table_mut)
+                .ok_or_else(|| format!("{name} is not a table"))?;
+        }
+        let empty = parent
+            .get(&last)
+            .and_then(Item::as_table)
+            .is_some_and(Table::is_empty);
+        if !empty {
+            break;
+        }
+        parent.remove(&last);
+    }
+    Ok(document.to_string().trim_start_matches('\n').to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +158,21 @@ mod tests {
         assert_eq!(get("", "keys.reload").unwrap(), "[\"F5\", \"<Control>r\"]");
         assert_eq!(get("", "theme.dark.ground").unwrap(), "\"#0a0a0c\"");
         assert_eq!(get("", "theme.accent").unwrap(), "");
+    }
+
+    #[test]
+    fn unset_removes_the_key_and_tables_left_empty() {
+        let text = "appearance = \"dark\"\n\n[theme.dark]\naccent = \"#e5ae52\"\n";
+        assert_eq!(
+            unset(text, "theme.dark.accent").unwrap(),
+            "appearance = \"dark\"\n"
+        );
+        assert_eq!(
+            unset(text, "appearance").unwrap(),
+            "[theme.dark]\naccent = \"#e5ae52\"\n"
+        );
+        assert_eq!(unset(text, "view.default").unwrap(), text);
+        assert!(unset(text, "nonsense").is_err());
     }
 
     #[test]

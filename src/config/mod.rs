@@ -1,7 +1,8 @@
 pub mod check;
 pub mod edit;
 mod keys;
-mod settings;
+pub mod settings;
+pub mod store;
 pub mod template;
 mod theme;
 
