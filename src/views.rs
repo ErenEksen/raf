@@ -199,6 +199,9 @@ pub fn build_grid_view(runtime: &Rc<Runtime>) -> gtk::GridView {
         label.set_justify(gtk::Justification::Center);
         label.set_wrap(true);
         label.set_wrap_mode(pango::WrapMode::WordChar);
+        let attributes = pango::AttrList::new();
+        attributes.insert(pango::AttrInt::new_insert_hyphens(false));
+        label.set_attributes(Some(&attributes));
         label.set_lines(2);
         label.set_ellipsize(pango::EllipsizeMode::End);
         label.set_width_chars(12);
