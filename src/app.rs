@@ -1,7 +1,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::OsString;
 use std::ops::ControlFlow;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk::gdk;
@@ -47,6 +47,12 @@ fn wants_dark(appearance: Appearance, settings: &gtk::Settings) -> bool {
         Appearance::Auto => {
             settings.gtk_interface_color_scheme() == gtk::InterfaceColorScheme::Dark
         }
+    }
+}
+
+fn forget<T>(open: &mut Vec<Rc<T>>, closing: &Weak<T>) {
+    if let Some(closing) = closing.upgrade() {
+        open.retain(|kept| !Rc::ptr_eq(kept, &closing));
     }
 }
 
@@ -229,11 +235,7 @@ impl Service {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_| {
-                service.windows.borrow_mut().retain(|open| {
-                    closing
-                        .upgrade()
-                        .is_some_and(|closing| !Rc::ptr_eq(open, &closing))
-                });
+                forget(&mut service.windows.borrow_mut(), &closing);
                 service.runtime.folders.trim();
                 glib::Propagation::Proceed
             }
@@ -336,4 +338,30 @@ pub fn run(arguments: &[OsString]) -> glib::ExitCode {
         }
     });
     application.run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closing_one_window_keeps_the_others() {
+        let mut open = vec![Rc::new(1), Rc::new(2), Rc::new(3)];
+        let first = Rc::downgrade(&open[0]);
+        forget(&mut open, &first);
+        assert_eq!(open.iter().map(|kept| **kept).collect::<Vec<_>>(), [2, 3]);
+        assert!(first.upgrade().is_none());
+
+        let last = Rc::downgrade(&open[1]);
+        forget(&mut open, &last);
+        assert_eq!(open.iter().map(|kept| **kept).collect::<Vec<_>>(), [2]);
+    }
+
+    #[test]
+    fn a_window_that_is_already_gone_changes_nothing() {
+        let mut open = vec![Rc::new(1)];
+        let gone = Rc::downgrade(&Rc::new(9));
+        forget(&mut open, &gone);
+        assert_eq!(open.len(), 1);
+    }
 }
