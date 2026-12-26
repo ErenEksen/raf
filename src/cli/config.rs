@@ -87,7 +87,13 @@ fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
         ["check"] => check_file(&path, true),
         ["check", file] => check_file(Path::new(file), false),
         ["get", key] => {
-            println!("{}", edit::get(&read(&path)?, key)?);
+            let text = read(&path)?;
+            let palettes = Palettes::load(&palettes::directory());
+            let shown = match effective_colour(&text, key, &palettes) {
+                Some(colour) => colour,
+                None => edit::get(&text, key)?,
+            };
+            println!("{shown}");
             Ok(SUCCESS)
         }
         ["set", key, value @ ..] => set(&path, key, &value.join(" ")),
@@ -107,6 +113,26 @@ fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
     }
 }
 
+fn effective_colour(text: &str, key: &str, palettes: &Palettes) -> Option<String> {
+    let rest = key.strip_prefix("theme.")?;
+    let (dark, token) = match rest.split_once('.')? {
+        ("light", token) => (false, token),
+        ("dark", token) => (true, token),
+        _ => return None,
+    };
+    let (config, _) = config::Config::read_with(text, palettes);
+    let colours = if dark {
+        &config.theme.dark
+    } else {
+        &config.theme.light
+    };
+    colours
+        .colours
+        .iter()
+        .find(|(name, _)| *name == token)
+        .map(|(_, colour)| Value::Text(colour.clone()).shown())
+}
+
 pub fn run(arguments: &[OsString]) -> u8 {
     dispatch(arguments).unwrap_or_else(|problem| {
         eprintln!("raf: {problem}");
@@ -117,6 +143,29 @@ pub fn run(arguments: &[OsString]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colours_show_what_is_used_not_the_registry_default() {
+        let palettes = Palettes::built_in();
+        let nord = palettes.chosen("nord").colour(true, "ground").to_string();
+        assert_ne!(nord, palettes.chosen("graphite").colour(true, "ground"));
+        let text = "[theme]\npalette = \"nord\"\naccent = \"#112233\"\n[theme.light]\nground = \"#fefefe\"\n";
+        assert_eq!(
+            effective_colour(text, "theme.dark.ground", &palettes),
+            Some(format!("\"{nord}\""))
+        );
+        assert_eq!(
+            effective_colour(text, "theme.light.ground", &palettes).as_deref(),
+            Some("\"#fefefe\"")
+        );
+        assert_eq!(
+            effective_colour(text, "theme.dark.accent", &palettes).as_deref(),
+            Some("\"#112233\"")
+        );
+        assert_eq!(effective_colour(text, "theme.accent", &palettes), None);
+        assert_eq!(effective_colour(text, "theme.dark.nope", &palettes), None);
+        assert_eq!(effective_colour(text, "view.default", &palettes), None);
+    }
 
     #[test]
     fn check_report_lists_each_problem_with_the_path() {

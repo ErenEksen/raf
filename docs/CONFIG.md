@@ -18,7 +18,7 @@ error, Raf logs it, keeps the last good settings and waits for the next save.
 ```sh
 raf config template            # print a commented config with every key and its default
 raf config check [FILE]        # list problems; exits 1 if there is an error
-raf config get KEY             # print a value, for example: raf config get sort.by
+raf config get KEY             # print a value, for example: raf config get sort.by; theme.dark.* and theme.light.* print the colour in use, palette included
 raf config set KEY VALUE       # change a value and keep comments and layout
 raf config unset KEY           # remove a key so its default applies
 ```
