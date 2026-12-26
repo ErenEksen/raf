@@ -332,7 +332,7 @@ list.raf-sidebar-list > row.current image {
 }
 
 .raf-pref-page {
-  padding: 28px 32px 32px 32px;
+  padding: 16px 24px 24px 24px;
 }
 
 .raf-pref-header {
@@ -341,9 +341,8 @@ list.raf-sidebar-list > row.current image {
 
 .raf-pref-page-title {
   color: var(--raf-bright);
-  font-size: 1.55em;
+  font-size: 1.15em;
   font-weight: 500;
-  letter-spacing: -0.02em;
 }
 
 .raf-pref-page-summary {
@@ -355,19 +354,25 @@ list.raf-sidebar-list > row.current image {
   font-size: 0.82em;
   font-weight: 600;
   letter-spacing: 0.06em;
-  margin: 22px 0 8px 4px;
+  margin: 18px 0 0 0;
+  padding: 0 0 6px 4px;
+  border-bottom: 1px solid var(--raf-rule);
 }
 
 .raf-pref-card {
-  background-color: color-mix(in srgb, var(--raf-panel) 70%, var(--raf-ground));
-  border: 1px solid var(--raf-rule);
-  border-radius: calc(var(--raf-radius) * 2 + 4px);
+  background: none;
+  border: none;
+  border-radius: 0;
 }
 
 .raf-pref-row {
-  padding: 12px 16px;
-  min-height: 38px;
-  border-bottom: 1px solid color-mix(in srgb, var(--raf-rule) 70%, transparent);
+  padding: 7px 4px;
+  min-height: 32px;
+  border-bottom: 1px solid color-mix(in srgb, var(--raf-rule) 55%, transparent);
+}
+
+.raf-pref-row:hover {
+  background-color: var(--raf-hover);
 }
 
 .raf-pref-row:last-child {
@@ -375,8 +380,8 @@ list.raf-sidebar-list > row.current image {
 }
 
 .raf-pref-row.compact {
-  padding: 7px 16px;
-  min-height: 32px;
+  padding: 4px 4px;
+  min-height: 28px;
 }
 
 .raf-pref-title {
@@ -417,11 +422,11 @@ list.raf-sidebar-list > row.current image {
   color: var(--raf-text);
   caret-color: var(--raf-accent);
   border: 1px solid var(--raf-edge);
-  border-radius: calc(var(--raf-radius) + 2px);
+  border-radius: var(--raf-radius);
   box-shadow: none;
   outline: none;
-  min-height: 30px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0 8px;
   transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -466,7 +471,7 @@ list.raf-sidebar-list > row.current image {
 }
 
 .raf-preferences spinbutton > button:last-child {
-  border-radius: 0 calc(var(--raf-radius) + 1px) calc(var(--raf-radius) + 1px) 0;
+  border-radius: 0 var(--raf-radius) var(--raf-radius) 0;
 }
 
 .raf-preferences spinbutton > button:hover {
@@ -481,7 +486,7 @@ list.raf-sidebar-list > row.current image {
 .raf-preferences switch {
   background-color: var(--raf-edge);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--raf-radius);
   box-shadow: none;
   outline: none;
   padding: 3px;
@@ -506,11 +511,11 @@ list.raf-sidebar-list > row.current image {
   background-image: none;
   background-color: var(--raf-bright);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--raf-radius);
   min-width: 18px;
   min-height: 18px;
   margin: 0;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
 }
 
 .raf-preferences switch:checked > slider {
@@ -525,19 +530,19 @@ list.raf-sidebar-list > row.current image {
 
 .raf-segmented {
   background-color: var(--raf-ground);
-  border: 1px solid var(--raf-rule);
-  border-radius: calc(var(--raf-radius) + 3px);
-  padding: 2px;
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+  padding: 0;
 }
 
 .raf-segmented > button {
   background: none;
   border: 1px solid transparent;
-  border-radius: calc(var(--raf-radius) + 1px);
+  border-radius: var(--raf-radius);
   box-shadow: none;
   outline: none;
   color: var(--raf-dim);
-  font-weight: 500;
+  font-weight: normal;
   min-height: 26px;
   padding: 0 12px;
   transition: color 140ms, background-color 140ms;
@@ -547,9 +552,12 @@ list.raf-sidebar-list > row.current image {
   color: var(--raf-text);
 }
 
+.raf-segmented > button:hover {
+  background-color: var(--raf-hover);
+}
+
 .raf-segmented > button:checked {
   background-color: var(--raf-select-raised);
-  border-color: var(--raf-edge);
   color: var(--raf-bright);
 }
 
@@ -561,7 +569,7 @@ list.raf-sidebar-list > row.current image {
 .raf-preferences colordialogbutton > button {
   background: var(--raf-raised);
   border: 1px solid var(--raf-edge);
-  border-radius: calc(var(--raf-radius) + 2px);
+  border-radius: var(--raf-radius);
   box-shadow: none;
   min-width: 0;
   min-height: 0;
@@ -591,7 +599,7 @@ list.raf-sidebar-list > row.current image {
   box-shadow: none;
   outline: none;
   color: var(--raf-dim);
-  border-radius: 999px;
+  border-radius: var(--raf-radius);
   min-width: 26px;
   min-height: 26px;
   padding: 0;
@@ -617,11 +625,11 @@ list.raf-sidebar-list > row.current image {
 
 .raf-pref-button,
 .raf-pref-primary {
-  border-radius: calc(var(--raf-radius) + 2px);
+  border-radius: var(--raf-radius);
   box-shadow: none;
   outline: none;
   font-weight: 500;
-  min-height: 30px;
+  min-height: 28px;
   padding: 0 14px;
   transition: background-color 140ms, border-color 140ms;
 }
@@ -662,7 +670,9 @@ list.raf-sidebar-list > row.current image {
 }
 
 .raf-pref-editor-card scrolledwindow {
-  border-radius: calc(var(--raf-radius) * 2 + 3px);
+  background-color: var(--raf-raised);
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
 }
 
 textview.raf-pref-editor,
@@ -837,7 +847,7 @@ popover.raf-drop-menu button:hover {
 }
 
 flowbox.raf-pref-palettes {
-  padding: 12px;
+  padding: 8px 0;
 }
 
 flowbox.raf-pref-palettes > flowboxchild {
@@ -849,7 +859,7 @@ flowbox.raf-pref-palettes > flowboxchild {
 .raf-pref-palette {
   background: none;
   border: 1px solid transparent;
-  border-radius: calc(var(--raf-radius) * 2 + 2px);
+  border-radius: var(--raf-radius);
   box-shadow: none;
   outline: none;
   padding: 6px 6px 8px 6px;
@@ -883,7 +893,7 @@ flowbox.raf-pref-palettes > flowboxchild {
 }
 
 .raf-pref-palette-preview {
-  border-radius: 7px;
+  border-radius: var(--raf-radius);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--raf-rule) 80%, transparent);
 }
 
