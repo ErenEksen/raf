@@ -1,0 +1,246 @@
+use std::fmt::Write;
+
+pub struct Token {
+    pub name: &'static str,
+    pub light: &'static str,
+    pub dark: &'static str,
+    pub summary: &'static str,
+}
+
+const fn token(
+    name: &'static str,
+    light: &'static str,
+    dark: &'static str,
+    summary: &'static str,
+) -> Token {
+    Token {
+        name,
+        light,
+        dark,
+        summary,
+    }
+}
+
+pub const TOKENS: &[Token] = &[
+    token(
+        "ground",
+        "#f7f7f8",
+        "#0a0a0c",
+        "Background of the file list.",
+    ),
+    token(
+        "panel",
+        "#eeeef0",
+        "#0e0e10",
+        "Background of the toolbar, tab bar, column headers and status bar.",
+    ),
+    token(
+        "raised",
+        "#ffffff",
+        "#151618",
+        "Background of the location field and tooltips.",
+    ),
+    token(
+        "hover",
+        "#ebebee",
+        "#161618",
+        "Background under the pointer.",
+    ),
+    token(
+        "select",
+        "#e2e3e7",
+        "#1b1b1d",
+        "Background of selected entries.",
+    ),
+    token(
+        "select_raised",
+        "#d6d7dc",
+        "#2a2b2e",
+        "Background of selected entries in the focused view.",
+    ),
+    token("rule", "#dddee2", "#232427", "Lines between panels."),
+    token(
+        "edge",
+        "#cfd0d5",
+        "#26272a",
+        "Borders of fields and the scrollbar handle.",
+    ),
+    token("text", "#1c1d21", "#e6e7ea", "Text."),
+    token(
+        "bright",
+        "#0a0a0c",
+        "#f7f8f8",
+        "Text of selected entries and the active tab.",
+    ),
+    token(
+        "dim",
+        "#6b7079",
+        "#8a8f98",
+        "Secondary text: sizes, types, dates, the status bar.",
+    ),
+    token(
+        "accent",
+        "#b5791a",
+        "#e5ae52",
+        "Focus, the active tab and the caret.",
+    ),
+];
+
+pub fn parse_colour(text: &str) -> Result<String, String> {
+    let digits = text.trim().strip_prefix('#').unwrap_or_default();
+    let is_hex = digits.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if is_hex && matches!(digits.len(), 3 | 6 | 8) {
+        Ok(format!("#{}", digits.to_ascii_lowercase()))
+    } else {
+        Err(format!(
+            "\"{text}\" is not a colour; use \"#RRGGBB\" or \"#RRGGBBAA\""
+        ))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Palette {
+    pub colours: Vec<(&'static str, String)>,
+}
+
+impl Palette {
+    pub fn default_for(dark: bool) -> Self {
+        Self {
+            colours: TOKENS
+                .iter()
+                .map(|token| {
+                    let colour = if dark { token.dark } else { token.light };
+                    (token.name, colour.to_string())
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Theme {
+    pub light: Palette,
+    pub dark: Palette,
+    pub font_family: String,
+    pub font_size: i64,
+    pub radius: i64,
+    pub row_spacing: i64,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            light: Palette::default_for(false),
+            dark: Palette::default_for(true),
+            font_family: String::new(),
+            font_size: 0,
+            radius: 4,
+            row_spacing: 2,
+        }
+    }
+}
+
+fn css_string(text: &str) -> String {
+    let escaped: String = text
+        .chars()
+        .filter(|character| !character.is_control())
+        .flat_map(|character| match character {
+            '"' | '\\' => vec!['\\', character],
+            _ => vec![character],
+        })
+        .collect();
+    format!("\"{escaped}\"")
+}
+
+impl Theme {
+    pub fn css(&self, dark: bool) -> String {
+        let palette = if dark { &self.dark } else { &self.light };
+        let mut css = String::from(":root {\n");
+        for (name, colour) in &palette.colours {
+            let _ = writeln!(css, "  --raf-{}: {colour};", name.replace('_', "-"));
+        }
+        let _ = writeln!(css, "  --raf-radius: {}px;", self.radius);
+        let _ = writeln!(css, "  --raf-row-spacing: {}px;", self.row_spacing);
+        css.push_str("}\n");
+        if !self.font_family.is_empty() || self.font_size > 0 {
+            css.push_str("window.raf-window {\n");
+            if !self.font_family.is_empty() {
+                let _ = writeln!(css, "  font-family: {};", css_string(&self.font_family));
+            }
+            if self.font_size > 0 {
+                let _ = writeln!(css, "  font-size: {}pt;", self.font_size);
+            }
+            css.push_str("}\n");
+        }
+        css
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_are_validated_and_lowercased() {
+        assert_eq!(parse_colour("#E5AE52").unwrap(), "#e5ae52");
+        assert_eq!(parse_colour(" #abc ").unwrap(), "#abc");
+        assert_eq!(parse_colour("#11223344").unwrap(), "#11223344");
+        for wrong in ["e5ae52", "#12345", "#gggggg", "red", ""] {
+            assert!(parse_colour(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn default_tokens_are_valid_colours() {
+        for token in TOKENS {
+            assert_eq!(parse_colour(token.light).as_deref(), Ok(token.light));
+            assert_eq!(parse_colour(token.dark).as_deref(), Ok(token.dark));
+        }
+    }
+
+    #[test]
+    fn dark_defaults_match_the_graphite_palette() {
+        let dark = Palette::default_for(true);
+        let colour = |name: &str| {
+            dark.colours
+                .iter()
+                .find(|(token, _)| *token == name)
+                .map(|(_, colour)| colour.as_str())
+        };
+        assert_eq!(colour("ground"), Some("#0a0a0c"));
+        assert_eq!(colour("panel"), Some("#0e0e10"));
+        assert_eq!(colour("raised"), Some("#151618"));
+        assert_eq!(colour("select"), Some("#1b1b1d"));
+        assert_eq!(colour("select_raised"), Some("#2a2b2e"));
+        assert_eq!(colour("rule"), Some("#232427"));
+        assert_eq!(colour("edge"), Some("#26272a"));
+        assert_eq!(colour("text"), Some("#e6e7ea"));
+        assert_eq!(colour("bright"), Some("#f7f8f8"));
+        assert_eq!(colour("dim"), Some("#8a8f98"));
+        assert_eq!(colour("accent"), Some("#e5ae52"));
+    }
+
+    #[test]
+    fn css_declares_every_token_as_a_variable() {
+        let theme = Theme::default();
+        let dark = theme.css(true);
+        assert!(dark.contains("--raf-ground: #0a0a0c;"));
+        assert!(dark.contains("--raf-select-raised: #2a2b2e;"));
+        assert!(dark.contains("--raf-radius: 4px;"));
+        assert!(dark.contains("--raf-row-spacing: 2px;"));
+        assert!(!dark.contains("font-family"));
+        assert!(theme.css(false).contains("--raf-ground: #f7f7f8;"));
+    }
+
+    #[test]
+    fn fonts_are_only_set_when_configured() {
+        let theme = Theme {
+            font_family: "Inter \"Display\"".to_string(),
+            font_size: 11,
+            ..Theme::default()
+        };
+        let css = theme.css(true);
+        assert!(css.contains("font-family: \"Inter \\\"Display\\\"\";"));
+        assert!(css.contains("font-size: 11pt;"));
+    }
+}
