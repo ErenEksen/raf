@@ -6,6 +6,7 @@ pub mod template;
 use std::path::PathBuf;
 
 use crate::keys;
+use crate::renderer::Renderer;
 use crate::sorting::{SortKey, SortOrder, SortSpec};
 use crate::theme::{self, Palette, Theme};
 
@@ -53,6 +54,11 @@ pub struct WindowConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceConfig {
+    pub renderer: Renderer,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyBinding {
     pub action: &'static str,
     pub accelerators: Vec<String>,
@@ -65,6 +71,7 @@ pub struct Config {
     pub sort: SortConfig,
     pub cache: CacheConfig,
     pub window: WindowConfig,
+    pub service: ServiceConfig,
     pub keys: Vec<KeyBinding>,
     pub theme: Theme,
 }
@@ -162,6 +169,9 @@ impl Config {
             window: WindowConfig {
                 width: read.pixels("window.width"),
                 height: read.pixels("window.height"),
+            },
+            service: ServiceConfig {
+                renderer: Renderer::from_name(read.text("service.renderer")),
             },
             keys: keys::ACTIONS
                 .iter()

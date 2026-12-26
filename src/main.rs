@@ -17,6 +17,7 @@ mod location;
 mod messages;
 mod monitor;
 mod reload;
+mod renderer;
 mod runtime;
 mod sorting;
 mod styles;

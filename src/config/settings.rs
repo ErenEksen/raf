@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use crate::keys;
+use crate::renderer;
 use crate::theme;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +127,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         int(240, 4320),
         Preset::Int(640),
         "Height of a new window, in pixels.",
+    ),
+    (
+        "service.renderer",
+        Kind::Choice(renderer::NAMES),
+        Preset::Text("cairo"),
+        "Renderer GTK draws with: \"cairo\" on the CPU, \"gl\" or \"vulkan\" on the GPU; \"auto\" lets GTK choose. Read when the service starts; GSK_RENDERER in the environment wins.",
     ),
 ];
 
@@ -410,6 +417,7 @@ mod tests {
             "sort.by",
             "cache.max_entries",
             "window.width",
+            "service.renderer",
             "keys.new_tab",
             "theme.radius",
             "theme.accent",

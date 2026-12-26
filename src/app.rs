@@ -16,6 +16,7 @@ use crate::file_manager1;
 use crate::folders::FolderCache;
 use crate::launcher;
 use crate::reload::{self, Snapshot};
+use crate::renderer;
 use crate::runtime::Runtime;
 use crate::styles::Styles;
 use crate::timing;
@@ -195,6 +196,11 @@ impl Service {
     }
 
     fn apply_config(&self, previous: &Config, current: &Config) {
+        if previous.service != current.service {
+            eprintln!(
+                "raf: service.renderer changed; it takes effect when the service is restarted"
+            );
+        }
         self.apply_theme();
         self.apply_keys();
         self.runtime
@@ -292,6 +298,8 @@ fn handle_local_options(
         launcher::stop_running_service(APPLICATION_ID);
         return ControlFlow::Break(glib::ExitCode::SUCCESS);
     }
+    let text = std::fs::read_to_string(config::config_file()).unwrap_or_default();
+    renderer::restart_with(Config::read(&text).0.service.renderer);
     ControlFlow::Continue(())
 }
 

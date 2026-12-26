@@ -39,16 +39,23 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::rename(&draft, path).map_err(problem)
 }
 
+const RESTART_NOTE: &str =
+    "note: service.renderer is read when the service starts; restart it with: raf --quit";
+
 pub fn check_report(shown_path: &str, text: &str) -> (String, bool) {
-    let diagnostics = check::check(text).diagnostics;
-    if diagnostics.is_empty() {
-        return (format!("{shown_path}: ok"), true);
-    }
-    let lines: Vec<String> = diagnostics
+    let checked = check::check(text);
+    let mut lines: Vec<String> = checked
+        .diagnostics
         .iter()
         .map(|diagnostic| format!("{shown_path}: {diagnostic}"))
         .collect();
-    (lines.join("\n"), !has_errors(&diagnostics))
+    if lines.is_empty() {
+        lines.push(format!("{shown_path}: ok"));
+    }
+    if checked.values.contains_key("service.renderer") {
+        lines.push(format!("{shown_path}: {RESTART_NOTE}"));
+    }
+    (lines.join("\n"), !has_errors(&checked.diagnostics))
 }
 
 fn check_file(path: &Path) -> Result<u8, String> {
@@ -126,6 +133,22 @@ mod tests {
         assert_eq!(
             report,
             "config.toml: line 2: warning: unknown key view.zoom\nconfig.toml: line 3: error: view.default = \"tree\" is not one of \"list\" or \"grid\""
+        );
+        assert!(!passed);
+    }
+
+    #[test]
+    fn setting_the_renderer_adds_a_restart_note() {
+        let (report, passed) = check_report("c", "[service]\nrenderer = \"gl\"\n");
+        assert_eq!(
+            report,
+            "c: ok\nc: note: service.renderer is read when the service starts; restart it with: raf --quit"
+        );
+        assert!(passed);
+        let (report, passed) = check_report("c", "[service]\nrenderer = \"metal\"\n");
+        assert_eq!(
+            report,
+            "c: line 2: error: service.renderer = \"metal\" is not one of \"cairo\", \"gl\", \"vulkan\" or \"auto\""
         );
         assert!(!passed);
     }
