@@ -237,7 +237,7 @@ environment.systemPackages = [ inputs.raf.packages.${system}.default ];</pre></d
       </div>
       <div data-panel="run" hidden>
         <div class="code"><pre>nix run github:erencanucarr/raf</pre></div>
-        <div class="body"><p class="note">Runs Raf once without installing it. The first <code>raf</code> becomes the service; <code>raf --quit</code> stops it.</p></div>
+        <div class="body"><p class="note">Runs Raf once without installing it. The first <code>raf</code> becomes the service; <code>raf quit</code> stops it.</p></div>
       </div>
       <div data-panel="src" hidden>
         <div class="code"><pre>git clone https://github.com/erencanucarr/raf
@@ -265,7 +265,7 @@ install -Dm755 target/release/raf ~/.local/bin/raf</pre></div>
     <p class="sub">Run <code>raf</code>. The first one becomes the service and stays after its last window closes; every later <code>raf</code> only asks it for a window.</p>
     <div class="card"><div class="code"><pre>raf                 # a window on your home folder
 raf ~/Music /tmp    # one window, a tab per folder
-raf --quit          # stop the service</pre></div></div>
+raf quit            # stop the service</pre></div></div>
     <h3 id="first-moves">Getting around</h3>
     <div class="card"><table>
       <tr><td><kbd>Enter</kbd></td><td>open the folder, or the file with its default application</td></tr>
@@ -281,14 +281,17 @@ raf --quit          # stop the service</pre></div></div>
   <section id="service" data-related="install nix show-in-folder">
     <h2>Start with your session</h2>
     <p class="sub">With the service running from login, the first window opens as fast as every other.</p>
-    <div class="card"><div class="code"><pre>systemctl --user enable --now raf.service</pre></div></div>
+    <div class="card"><div class="code"><pre>raf service enable    # start with the session from now on
+raf service status    # where the unit is and whether it runs
+raf service disable   # back to starting on demand</pre></div></div>
+    <p><code>enable</code> stops a service that was started on demand and runs <code>systemctl --user enable --now raf.service</code>. Packages install the unit; with a source build <code>enable</code> writes one to <code>~/.config/systemd/user</code>, and <code>disable</code> removes it again. The unit starts with <code>graphical-session.target</code>; <code>enable</code> tells you when your session does not provide it.</p>
     <p>The Home Manager module does this for you with <a href="#nix"><code>programs.raf.service.enable</code></a>, on by default. With the D-Bus service files installed, the session bus also starts Raf by itself, for example when a browser asks to show a download in its folder.</p>
-    <p>Without either, the first <code>raf</code> you run becomes the service and stays in the terminal that started it.</p>
+    <p>Without either, the first <code>raf</code> you run becomes the service and stays in the terminal that started it. <code>raf daemon</code> starts it without a window, <code>raf ping</code> tells you whether it runs, and <code>raf quit</code> stops it.</p>
     <h3 id="service-memory">Memory</h3>
     <p>Raf draws with GTK's software renderer by default. The service then uses about 40 MB before its first window and 60 to 70 MB in use, and it does not grow: 200 windows opened and closed and 500 folder changes left it where it was.</p>
     <p>GTK's GPU renderers draw a 4K window in about half the time, and cost about 125 MB before the first window, 240 MB in use, and some GPU memory. To use one, set <a href="#cfg-service-renderer"><code>service.renderer</code></a> and restart the service:</p>
     <div class="card"><div class="code"><pre>raf config set service.renderer gl
-raf --quit</pre></div></div>
+raf quit</pre></div></div>
     <p>At 1920×1080 both draw a page of a 100 000-entry folder in about 2 ms. At 3840×2160 the software renderer needs 4.5 ms on average and 14 to 19 ms for its worst frame, which is at the limit of a 60 Hz screen; the GPU renderer needs 2.5 ms and 8 to 12 ms. <code>GSK_RENDERER</code> in the service's environment wins over the setting.</p>
   </section>
 
@@ -408,10 +411,21 @@ raf --quit</pre></div></div>
     <div class="card cmds"><table>
       <tr><td><code>raf</code></td><td>open a window on your home folder</td></tr>
       <tr><td><code>raf &lt;path&gt;…</code></td><td>open one window with a tab per folder; paths and URIs both work</td></tr>
-      <tr><td><code>raf --gapplication-service</code></td><td>start the service without a window</td></tr>
-      <tr><td><code>raf --quit</code></td><td>stop the service</td></tr>
+      <tr><td><code>raf daemon</code></td><td>run the service yourself; windows start it on demand</td></tr>
+      <tr><td><code>raf ping</code></td><td>check whether the service runs; exits 1 when it does not</td></tr>
+      <tr><td><code>raf quit</code></td><td>stop the service and wait until it has stopped</td></tr>
+      <tr><td><code>raf service enable</code></td><td>start the service with your session (also <code>disable</code>, <code>status</code>); see <a href="#service">Start with your session</a></td></tr>
       <tr><td><code>raf --version</code></td><td>print the version</td></tr>
     </table></div>
+    <p class="note">A folder named like a command, such as <code>daemon</code>, opens with <code>raf ./daemon</code>. The old flags <code>--gapplication-service</code> and <code>--quit</code> still work.</p>
+    <h3 id="cmd-log">The log</h3>
+    <div class="card cmds"><table>
+      <tr><td><code>raf log</code></td><td>show the last 50 lines the service logged (<code>-n N</code> for another number)</td></tr>
+      <tr><td><code>raf log --follow</code></td><td>keep printing new lines as they come</td></tr>
+      <tr><td><code>raf log --path</code></td><td>print where the log is: <code>~/.local/state/raf/raf.log</code></td></tr>
+      <tr><td><code>raf log --report</code></td><td>print a block for a bug report: version, GTK, distribution, desktop, renderer, the config check and the last 30 log lines</td></tr>
+    </table></div>
+    <p>Each line has a time, a level, a domain such as <code>folder</code> or <code>mount</code>, the ids it concerns and a message, so it can be searched and filtered: <code>time=… level=warn domain=folder folder=12 uri=file:///srv/media reason="Permission denied" msg="cannot list the folder"</code>. The log rotates at 1 MB, keeping one older file. The same lines go to standard error, so they are also in <code>journalctl --user -u raf.service</code> when Raf runs as a unit.</p>
     <h3 id="cmd-config">Configuration</h3>
     <div class="card cmds"><table>
       <tr><td><code>raf config template</code></td><td>print a commented config with every key and its default</td></tr>
@@ -527,7 +541,7 @@ accent = "#88c0c8"</pre></div>
     </div>
     <div class="cfg-group" id="cfg-service">
       <div class="cfg-head"><h3>Service</h3><span><code>[service]</code></span></div>
-      <div class="setting" id="cfg-service-renderer"><div class="k"><code>service.renderer</code><span class="def">default <code>"cairo"</code></span><span class="vals"><code>"cairo"</code> <code>"gl"</code> <code>"vulkan"</code> <code>"auto"</code></span></div><div class="d"><p>What GTK draws with. <code>"cairo"</code> draws on the CPU and uses the least memory; <code>"gl"</code> and <code>"vulkan"</code> draw on the GPU; <code>"auto"</code> lets GTK choose. Read when the service starts, so run <code>raf --quit</code> after a change. <code>GSK_RENDERER</code> in the environment wins. See <a href="#service-memory">Memory</a>.</p></div></div>
+      <div class="setting" id="cfg-service-renderer"><div class="k"><code>service.renderer</code><span class="def">default <code>"cairo"</code></span><span class="vals"><code>"cairo"</code> <code>"gl"</code> <code>"vulkan"</code> <code>"auto"</code></span></div><div class="d"><p>What GTK draws with. <code>"cairo"</code> draws on the CPU and uses the least memory; <code>"gl"</code> and <code>"vulkan"</code> draw on the GPU; <code>"auto"</code> lets GTK choose. Read when the service starts, so run <code>raf quit</code> after a change. <code>GSK_RENDERER</code> in the environment wins. See <a href="#service-memory">Memory</a>.</p></div></div>
     </div>
     <div class="cfg-group" id="cfg-sidebar">
       <div class="cfg-head"><h3>Sidebar</h3><span><code>[sidebar]</code></span></div>
@@ -634,7 +648,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <p>With the default renderer the service stays near 60 to 70 MB plus the folders in its cache. If it uses 200 MB or more, a GPU renderer is on: check <a href="#cfg-service-renderer"><code>service.renderer</code></a> and <code>GSK_RENDERER</code> in the service's environment; see <a href="#service-memory">Memory</a>. To keep fewer folders, lower <a href="#cfg-cache-max_folders"><code>cache.max_folders</code></a>.</p>
       </div></details>
       <details open class="qa" id="q-new"><summary>I updated Raf and nothing changed<svg><use href="#i-chev"/></svg></summary><div class="detail">
-        <p>The old service is still running. Run <code>raf --quit</code>, or <code>systemctl --user restart raf.service</code>.</p>
+        <p>The old service is still running. Run <code>raf quit</code>, or <code>systemctl --user restart raf.service</code>.</p>
       </div></details>
       <details open class="qa" id="q-copy"><summary>How do I copy or delete files?<svg><use href="#i-chev"/></svg></summary><div class="detail">
         <p>Not yet. Raf is at its first milestone and only browses. Copy, move, rename, trash and undo come next; see the <a href="#changelog">Changelog</a>.</p>
@@ -645,7 +659,8 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
   <section id="report" data-related="help changelog">
     <h2>Reporting a problem</h2>
     <p class="sub">Open an issue with what you did, what you expected and what happened.</p>
-    <p>Include <code>raf --version</code>, your distribution and desktop, and the service's log: <code>journalctl --user -u raf.service</code> when it runs as a unit, or the terminal output of the first <code>raf</code>. For a config problem, add the output of <code>raf config check</code>.</p>
+    <p>Run <code>raf log --report</code> and paste its block into the issue. It holds the version, GTK, your distribution and desktop, the renderer, the result of <code>raf config check</code> and the last 30 lines of the log. Read it before posting: log lines can name your folders.</p>
+    <div class="card"><div class="code"><pre>raf log --report</pre></div></div>
     <div class="row"><a class="btn" href="https://github.com/erencanucarr/raf/issues/new"><svg><use href="#i-bug"/></svg>Open an issue</a></div>
   </section>
 
@@ -670,6 +685,9 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
             <li><a href="#sidebar">A sidebar</a> with places, network locations and drives.</li>
             <li>Cairo is the default renderer, with <a href="#cfg-service-renderer"><code>service.renderer</code></a> to choose another.</li>
             <li>Closing a window no longer leaves the windows opened after it unresponsive.</li>
+            <li><code>raf daemon</code>, <code>raf ping</code>, <code>raf quit</code>, <a href="#service"><code>raf service enable</code></a> and <a href="#cmd-log"><code>raf log</code></a>, with a structured log and <code>raf log --report</code> for bug reports.</li>
+            <li>Closed windows and tabs no longer leave about 7 KB each behind.</li>
+            <li>Mounting a drive or connecting to a server gives up after 30 seconds without an answer.</li>
             <li><code>raf &lt;folder&gt;</code> takes the fast path to the running service again.</li>
           </ul></div>
         </div>

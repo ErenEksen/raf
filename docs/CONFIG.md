@@ -70,7 +70,7 @@ restart for it.
 | `"auto"` | Lets GTK choose, which on most desktops means a GPU renderer. |
 
 GTK reads the renderer once, before the service has a window, so a change applies the
-next time the service starts: `raf --quit`, or `systemctl --user restart raf.service`.
+next time the service starts: `raf quit`, or `systemctl --user restart raf.service`.
 On a live reload Raf logs that the change waits for a restart. `GSK_RENDERER` in the
 service's environment wins over the setting.
 

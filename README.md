@@ -59,10 +59,12 @@ in [docs/CONFIG.md](docs/CONFIG.md#home-manager).
 ```sh
 raf                 # open a window on your home folder
 raf ~/Music /tmp    # one window, one tab per folder
-raf --quit          # stop the service
+raf quit            # stop the service
+raf service enable  # start it with your session
 ```
 
-The first `raf` becomes the service and stays after its last window closes. Enter
+The first `raf` becomes the service and stays after its last window closes; `raf ping`
+tells you whether it runs and `raf log` shows what it reported. Enter
 opens, Backspace goes up, Ctrl+L edits the location, Ctrl+T opens a tab, and typing
 letters jumps to a name. Every key can be changed.
 
