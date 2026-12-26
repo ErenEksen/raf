@@ -1,7 +1,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::OsString;
-use std::rc::Rc;
-use std::time::Instant;
+use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
 use gtk::gdk;
 use gtk::gio;
@@ -13,14 +13,18 @@ use crate::diagnostics::timing;
 use crate::folder::entry_list::EntryListModel;
 use crate::folder::folders::{Folder, FolderEvent, LoadState, ObserverId};
 use crate::folder::sorting::SortSpec;
+use crate::operations::Report;
 use crate::service::runtime::Runtime;
+use crate::ui::dnd::{self, Destination, Site};
+use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
 use crate::ui::typeahead::Typeahead;
-use crate::ui::views;
+use crate::ui::views::{self, ViewHooks};
 
 const LIST_PAGE: &str = "list";
 const GRID_PAGE: &str = "grid";
 const MESSAGE_PAGE: &str = "message";
+const ARRIVAL_WAIT: Duration = Duration::from_secs(3);
 
 struct Subscription {
     folder: Rc<Folder>,
@@ -41,6 +45,8 @@ pub struct Tab {
     forward: RefCell<Vec<gio::File>>,
     view_mode: Cell<ViewMode>,
     pending_selection: RefCell<Vec<OsString>>,
+    arrivals_until: Cell<Option<Instant>>,
+    hooks: Rc<ViewHooks>,
     wants_focus: Cell<bool>,
     awaits_first_rows: Cell<bool>,
     typeahead: RefCell<Typeahead>,
@@ -59,7 +65,9 @@ impl Tab {
     ) -> Rc<Self> {
         let model = EntryListModel::new(spec, show_hidden);
         let selection = gtk::MultiSelection::new(Some(model.clone()));
-        let column_view = views::build_column_view(runtime, spec);
+        let this: Rc<RefCell<Weak<Tab>>> = Rc::default();
+        let hooks = Rc::new(Self::hooks(&this));
+        let column_view = views::build_column_view(runtime, spec, &hooks);
         let list_scroller = gtk::ScrolledWindow::new();
         list_scroller.set_child(Some(&column_view));
         let grid_scroller = gtk::ScrolledWindow::new();
@@ -91,16 +99,123 @@ impl Tab {
             forward: RefCell::default(),
             view_mode: Cell::new(ViewMode::List),
             pending_selection: RefCell::default(),
+            arrivals_until: Cell::new(None),
+            hooks,
             wants_focus: Cell::new(false),
             awaits_first_rows: Cell::new(false),
             typeahead: RefCell::default(),
             notice: RefCell::default(),
             changed: RefCell::default(),
         });
+        this.replace(Rc::downgrade(&tab));
         tab.connect_list_signals();
+        tab.accept_drops();
         tab.set_view_mode(view_mode);
         tab.show_folder(location, Vec::new());
         tab
+    }
+
+    fn hooks(this: &Rc<RefCell<Weak<Tab>>>) -> ViewHooks {
+        let tab = |this: &Rc<RefCell<Weak<Tab>>>| this.borrow().upgrade();
+        let dragging = Rc::clone(this);
+        let folders = Rc::clone(this);
+        let springing = Rc::clone(this);
+        let finishing = Rc::clone(this);
+        ViewHooks {
+            drag: Box::new(move |position| tab(&dragging)?.drag_files(position)),
+            folder_at: Box::new(move |position| tab(&folders)?.folder_at(position)),
+            spring: Box::new(move |folder| {
+                if let Some(tab) = tab(&springing) {
+                    tab.navigate(&folder);
+                }
+            }),
+            done: Rc::new(move |folder, report| {
+                if let Some(tab) = tab(&finishing) {
+                    tab.after_operation(folder, report);
+                }
+            }),
+        }
+    }
+
+    fn accept_drops(self: &Rc<Self>) {
+        for area in [
+            self.stack.child_by_name(LIST_PAGE),
+            Some(self.grid_scroller.clone().upcast()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let weak = Rc::downgrade(self);
+            area.add_controller(dnd::drop_target(
+                &self.runtime,
+                Site {
+                    resolve: Rc::new(move || {
+                        let tab = weak.upgrade()?;
+                        let failed = matches!(
+                            tab.folder().map(|folder| folder.state()),
+                            Some(LoadState::Failed(_))
+                        );
+                        (!failed).then(|| Destination::Folder(tab.location()))
+                    }),
+                    spring: None,
+                    done: Rc::clone(&self.hooks.done),
+                },
+            ));
+        }
+    }
+
+    fn drag_files(&self, position: u32) -> Option<(Vec<gio::File>, gio::Icon)> {
+        let dragged = self.model.entry_at(position)?;
+        if !self.selection.is_selected(position) {
+            self.selection.select_item(position, true);
+        }
+        let location = self.location();
+        let chosen = self.selection.selection();
+        let files = (0..chosen.size())
+            .filter_map(|index| self.model.entry_at(chosen.nth(index as u32)))
+            .map(|object| location.child(object.entry().file_name()))
+            .collect();
+        Some((files, icon_for(dragged.entry().content_type())))
+    }
+
+    fn folder_at(&self, position: u32) -> Option<gio::File> {
+        let object = self.model.entry_at(position)?;
+        let entry = object.entry();
+        entry
+            .is_directory()
+            .then(|| self.location().child(entry.file_name()))
+    }
+
+    pub fn after_operation(&self, folder: &gio::File, report: &Report) {
+        if folder.equal(&self.location()) {
+            let names: Vec<OsString> = report
+                .created
+                .iter()
+                .chain(report.moved.iter().map(|(_, to)| to))
+                .chain(report.restored.iter())
+                .filter(|file| file.parent().is_some_and(|parent| parent.equal(folder)))
+                .filter_map(|file| file.basename().map(OsString::from))
+                .collect();
+            if !names.is_empty() {
+                self.select_arrivals(names);
+            }
+        }
+        if let Some(first) = report.failures.first() {
+            let more = report.failures.len() - 1;
+            let notice = if more > 0 {
+                format!("{first} (and {more} more)")
+            } else {
+                first.clone()
+            };
+            self.show_notice(notice);
+        }
+    }
+
+    pub fn select_arrivals(&self, names: Vec<OsString>) {
+        self.selection.unselect_all();
+        self.pending_selection.replace(names);
+        self.arrivals_until.set(Some(Instant::now() + ARRIVAL_WAIT));
+        self.select_pending();
     }
 
     fn connect_list_signals(self: &Rc<Self>) {
@@ -141,7 +256,7 @@ impl Tab {
 
     fn grid_view(self: &Rc<Self>) -> &gtk::GridView {
         self.grid_view.get_or_init(|| {
-            let grid = views::build_grid_view(&self.runtime);
+            let grid = views::build_grid_view(&self.runtime, &self.hooks);
             grid.connect_activate(glib::clone!(
                 #[weak(rename_to = tab)]
                 self,
@@ -299,7 +414,11 @@ impl Tab {
             }
             FolderEvent::StateChanged => {
                 self.refresh_page();
-                if !self.is_loading() {
+                let awaiting = self
+                    .arrivals_until
+                    .get()
+                    .is_some_and(|until| Instant::now() < until);
+                if !self.is_loading() && !awaiting {
                     self.pending_selection.borrow_mut().clear();
                     self.mark_loaded();
                 }
@@ -351,7 +470,11 @@ impl Tab {
                 None => missing.push(file_name),
             }
         }
-        if self.is_loading() {
+        let awaiting = self
+            .arrivals_until
+            .get()
+            .is_some_and(|until| Instant::now() < until);
+        if self.is_loading() || awaiting {
             self.pending_selection.replace(missing);
         }
     }

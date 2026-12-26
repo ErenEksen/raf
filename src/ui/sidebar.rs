@@ -10,6 +10,7 @@ use crate::ui::location::display_location;
 
 pub type OpenPlace = Rc<dyn Fn(Target, bool)>;
 pub type ConnectServer = Rc<dyn Fn(String)>;
+pub type DropOnPlace = Rc<dyn Fn(&Target) -> gtk::DropTarget>;
 
 pub struct Sidebar {
     root: gtk::ScrolledWindow,
@@ -93,7 +94,12 @@ fn connect_button(connect: &ConnectServer) -> gtk::MenuButton {
 }
 
 impl Sidebar {
-    pub fn new(places: &Places, open: &OpenPlace, connect: &ConnectServer) -> Self {
+    pub fn new(
+        places: &Places,
+        open: &OpenPlace,
+        connect: &ConnectServer,
+        drops: &DropOnPlace,
+    ) -> Self {
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let current: Rc<RefCell<Option<gio::File>>> = Rc::default();
         let mut lists = Vec::new();
@@ -119,8 +125,13 @@ impl Sidebar {
             list.add_css_class("raf-sidebar-list");
             list.set_selection_mode(gtk::SelectionMode::None);
             let shown = Rc::clone(&current);
+            let drops = Rc::clone(drops);
             list.bind_model(Some(store), move |item| match place_of(item) {
-                Some(place) => row(&place, shown.borrow().as_ref()).upcast(),
+                Some(place) => {
+                    let made = row(&place, shown.borrow().as_ref());
+                    made.add_controller(drops(&place.target));
+                    made.upcast()
+                }
                 None => gtk::ListBoxRow::new().upcast(),
             });
             let on_open = Rc::clone(open);

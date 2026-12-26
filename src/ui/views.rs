@@ -4,10 +4,13 @@ use gtk::prelude::*;
 
 use std::rc::Rc;
 
+use gtk::gio;
+
 use crate::folder::entry::Entry;
 use crate::folder::entry_object::EntryObject;
 use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
 use crate::service::runtime::Runtime;
+use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::icons::icon_for;
 
 const NAME_COLUMN: &str = "name";
@@ -53,6 +56,59 @@ fn modified_text(entry: &Entry) -> String {
         .unwrap_or_default()
 }
 
+pub struct ViewHooks {
+    pub drag: Box<dyn Fn(u32) -> Option<dnd::Dragged>>,
+    pub folder_at: Box<dyn Fn(u32) -> Option<gio::File>>,
+    pub spring: Box<dyn Fn(gio::File)>,
+    pub done: dnd::Finished,
+}
+
+fn position_of(item: &glib::Object) -> Option<u32> {
+    let position = if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
+        cell.position()
+    } else {
+        item.downcast_ref::<gtk::ListItem>()?.position()
+    };
+    (position != gtk::INVALID_LIST_POSITION).then_some(position)
+}
+
+fn attach_dnd(
+    widget: &gtk::Widget,
+    item: &glib::Object,
+    runtime: &Rc<Runtime>,
+    hooks: &Rc<ViewHooks>,
+) {
+    let dragged = item.downgrade();
+    let drag_hooks = Rc::clone(hooks);
+    widget.add_controller(dnd::drag_source(move |_, _| {
+        let position = position_of(&dragged.upgrade()?)?;
+        (drag_hooks.drag)(position)
+    }));
+    let resolved = item.downgrade();
+    let resolve_hooks = Rc::clone(hooks);
+    let sprung = item.downgrade();
+    let spring_hooks = Rc::clone(hooks);
+    widget.add_controller(dnd::drop_target(
+        runtime,
+        Site {
+            resolve: Rc::new(move || {
+                let position = position_of(&resolved.upgrade()?)?;
+                (resolve_hooks.folder_at)(position).map(Destination::Folder)
+            }),
+            spring: Some(Rc::new(move || {
+                let folder = sprung
+                    .upgrade()
+                    .and_then(|item| position_of(&item))
+                    .and_then(|position| (spring_hooks.folder_at)(position));
+                if let Some(folder) = folder {
+                    (spring_hooks.spring)(folder);
+                }
+            })),
+            done: Rc::clone(&hooks.done),
+        },
+    ));
+}
+
 fn entry_of(item: &glib::Object) -> Option<EntryObject> {
     if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
         cell.item().and_downcast()
@@ -91,9 +147,11 @@ fn bind_icon_and_name(item: &glib::Object, icon_size: i32) {
     }
 }
 
-fn name_factory(runtime: &Rc<Runtime>) -> gtk::SignalListItemFactory {
+fn name_factory(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
+    let setup_runtime = Rc::clone(runtime);
+    let setup_hooks = Rc::clone(hooks);
+    factory.connect_setup(move |_, item| {
         let image = gtk::Image::new();
         let label = gtk::Label::new(None);
         label.set_xalign(0.0);
@@ -101,6 +159,7 @@ fn name_factory(runtime: &Rc<Runtime>) -> gtk::SignalListItemFactory {
         let cell = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         cell.append(&image);
         cell.append(&label);
+        attach_dnd(cell.upcast_ref(), item, &setup_runtime, &setup_hooks);
         set_child(item, &cell);
     });
     let runtime = Rc::clone(runtime);
@@ -110,13 +169,21 @@ fn name_factory(runtime: &Rc<Runtime>) -> gtk::SignalListItemFactory {
     factory
 }
 
-fn text_factory(xalign: f32, text: fn(&Entry) -> String) -> gtk::SignalListItemFactory {
+fn text_factory(
+    xalign: f32,
+    text: fn(&Entry) -> String,
+    runtime: &Rc<Runtime>,
+    hooks: &Rc<ViewHooks>,
+) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
+    let setup_runtime = Rc::clone(runtime);
+    let setup_hooks = Rc::clone(hooks);
     factory.connect_setup(move |_, item| {
         let label = gtk::Label::new(None);
         label.set_xalign(xalign);
         label.set_ellipsize(pango::EllipsizeMode::End);
         label.add_css_class("raf-secondary");
+        attach_dnd(label.upcast_ref(), item, &setup_runtime, &setup_hooks);
         set_child(item, &label);
     });
     factory.connect_bind(move |_, item| {
@@ -146,18 +213,32 @@ fn column(
     column
 }
 
-pub fn build_column_view(runtime: &Rc<Runtime>, spec: SortSpec) -> gtk::ColumnView {
+pub fn build_column_view(
+    runtime: &Rc<Runtime>,
+    spec: SortSpec,
+    hooks: &Rc<ViewHooks>,
+) -> gtk::ColumnView {
     let view = gtk::ColumnView::new(None::<gtk::MultiSelection>);
     view.add_css_class("raf-list");
     view.set_enable_rubberband(true);
     let columns = [
-        column("Name", NAME_COLUMN, name_factory(runtime), None),
-        column("Size", SIZE_COLUMN, text_factory(1.0, size_text), Some(100)),
-        column("Type", TYPE_COLUMN, text_factory(0.0, type_text), Some(180)),
+        column("Name", NAME_COLUMN, name_factory(runtime, hooks), None),
+        column(
+            "Size",
+            SIZE_COLUMN,
+            text_factory(1.0, size_text, runtime, hooks),
+            Some(100),
+        ),
+        column(
+            "Type",
+            TYPE_COLUMN,
+            text_factory(0.0, type_text, runtime, hooks),
+            Some(180),
+        ),
         column(
             "Modified",
             MODIFIED_COLUMN,
-            text_factory(0.0, modified_text),
+            text_factory(0.0, modified_text, runtime, hooks),
             Some(150),
         ),
     ];
@@ -191,9 +272,11 @@ pub fn chosen_sort(view: &gtk::ColumnView) -> Option<(SortKey, SortOrder)> {
     Some((key, order))
 }
 
-pub fn build_grid_view(runtime: &Rc<Runtime>) -> gtk::GridView {
+pub fn build_grid_view(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::GridView {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
+    let setup_runtime = Rc::clone(runtime);
+    let setup_hooks = Rc::clone(hooks);
+    factory.connect_setup(move |_, item| {
         let image = gtk::Image::new();
         let label = gtk::Label::new(None);
         label.set_justify(gtk::Justification::Center);
@@ -210,6 +293,7 @@ pub fn build_grid_view(runtime: &Rc<Runtime>) -> gtk::GridView {
         cell.add_css_class("raf-grid-item");
         cell.append(&image);
         cell.append(&label);
+        attach_dnd(cell.upcast_ref(), item, &setup_runtime, &setup_hooks);
         set_child(item, &cell);
     });
     let runtime = Rc::clone(runtime);

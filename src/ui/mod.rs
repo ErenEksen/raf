@@ -1,3 +1,5 @@
+mod conflict;
+mod dnd;
 mod icons;
 pub mod location;
 pub mod preferences;

@@ -2,6 +2,7 @@ mod cli;
 mod config;
 mod diagnostics;
 mod folder;
+mod operations;
 #[cfg(test)]
 mod perf;
 mod places;

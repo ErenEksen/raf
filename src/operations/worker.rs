@@ -1,0 +1,1154 @@
+use std::time::{Duration, Instant};
+
+use gtk::gio;
+use gtk::glib;
+use gtk::prelude::*;
+
+use super::plan::{self, Kind};
+
+const ATTRIBUTES: &str = "standard::name,standard::type,standard::size,time::modified";
+const REPORT_EVERY: Duration = Duration::from_millis(100);
+
+#[derive(Debug, Clone)]
+pub struct Request {
+    pub kind: Kind,
+    pub sources: Vec<gio::File>,
+    pub destination: Option<gio::File>,
+    pub returns: Vec<(gio::File, gio::File)>,
+    pub text: Option<(String, Vec<u8>)>,
+}
+
+impl Request {
+    pub fn new(kind: Kind, sources: Vec<gio::File>, destination: &gio::File) -> Self {
+        Self {
+            kind,
+            sources,
+            destination: Some(destination.clone()),
+            returns: Vec::new(),
+            text: None,
+        }
+    }
+
+    pub fn trash(sources: Vec<gio::File>) -> Self {
+        Self {
+            kind: Kind::Trash,
+            sources,
+            destination: None,
+            returns: Vec::new(),
+            text: None,
+        }
+    }
+
+    pub fn restore(originals: Vec<gio::File>) -> Self {
+        Self {
+            kind: Kind::Restore,
+            sources: originals,
+            destination: None,
+            returns: Vec::new(),
+            text: None,
+        }
+    }
+
+    pub fn put_back(returns: Vec<(gio::File, gio::File)>) -> Self {
+        Self {
+            kind: Kind::Return,
+            sources: returns.iter().map(|(from, _)| from.clone()).collect(),
+            destination: None,
+            returns,
+            text: None,
+        }
+    }
+
+    pub fn create(destination: &gio::File, name: &str, contents: Vec<u8>) -> Self {
+        Self {
+            kind: Kind::Create,
+            sources: Vec::new(),
+            destination: Some(destination.clone()),
+            returns: Vec::new(),
+            text: Some((name.to_string(), contents)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    Replace,
+    Skip,
+    KeepBoth,
+    Merge,
+    Cancel,
+}
+
+#[derive(Debug, Clone)]
+pub struct Conflict {
+    pub source: gio::File,
+    pub target: gio::File,
+    pub source_is_directory: bool,
+    pub target_is_directory: bool,
+    pub source_size: u64,
+    pub target_size: u64,
+    pub source_modified: i64,
+    pub target_modified: i64,
+}
+
+impl Conflict {
+    pub fn choices(&self) -> &'static [Choice] {
+        match (self.source_is_directory, self.target_is_directory) {
+            (true, true) => &[Choice::Skip, Choice::KeepBoth, Choice::Merge],
+            (false, false) => &[Choice::Skip, Choice::KeepBoth, Choice::Replace],
+            _ => &[Choice::Skip, Choice::KeepBoth],
+        }
+    }
+
+    fn is_between_folders(&self) -> bool {
+        self.source_is_directory && self.target_is_directory
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Answer {
+    pub choice: Choice,
+    pub for_all: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Progress {
+    pub files_done: u64,
+    pub files_total: u64,
+    pub bytes_done: u64,
+    pub bytes_total: u64,
+    pub current: String,
+}
+
+#[derive(Debug, Default)]
+pub struct Report {
+    pub created: Vec<gio::File>,
+    pub moved: Vec<(gio::File, gio::File)>,
+    pub trashed: Vec<gio::File>,
+    pub restored: Vec<gio::File>,
+    pub failures: Vec<String>,
+    pub cancelled: bool,
+}
+
+pub trait Host {
+    fn progress(&mut self, progress: &Progress);
+    fn ask(&mut self, conflict: Conflict) -> Answer;
+}
+
+struct Reporter<'h> {
+    host: &'h mut dyn Host,
+    progress: Progress,
+    file_base: u64,
+    last: Option<Instant>,
+}
+
+impl Reporter<'_> {
+    fn send(&mut self, force: bool) {
+        let due = self.last.is_none_or(|last| last.elapsed() >= REPORT_EVERY);
+        if force || due {
+            self.last = Some(Instant::now());
+            self.host.progress(&self.progress);
+        }
+    }
+
+    fn start_file(&mut self, name: String) {
+        self.file_base = self.progress.bytes_done;
+        self.progress.current = name;
+        self.send(false);
+    }
+
+    fn file_bytes(&mut self, copied: i64) {
+        self.progress.bytes_done = self.file_base + copied.max(0) as u64;
+        self.send(false);
+    }
+
+    fn finish_file(&mut self, size: u64) {
+        self.progress.bytes_done = self.file_base + size;
+        self.progress.files_done += 1;
+        self.send(false);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    New,
+    Replace,
+    Merge,
+}
+
+struct Entry {
+    file: gio::File,
+    name: String,
+    is_directory: bool,
+    size: u64,
+    modified: i64,
+}
+
+fn describe(file: &gio::File, info: &gio::FileInfo) -> Entry {
+    Entry {
+        file: file.clone(),
+        name: info.name().to_string_lossy().into_owned(),
+        is_directory: info.file_type() == gio::FileType::Directory,
+        size: info.size().max(0) as u64,
+        modified: info.attribute_uint64("time::modified") as i64,
+    }
+}
+
+fn failure(file: &gio::File, error: &glib::Error) -> String {
+    let name = file
+        .basename()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| file.uri().to_string());
+    format!("{name}: {}", error.message())
+}
+
+fn is_cancelled(error: &glib::Error) -> bool {
+    error.matches(gio::IOErrorEnum::Cancelled)
+}
+
+fn falls_back_to_copy(error: &glib::Error) -> bool {
+    error.matches(gio::IOErrorEnum::NotSupported)
+        || error.matches(gio::IOErrorEnum::WouldRecurse)
+        || error.matches(gio::IOErrorEnum::WouldMerge)
+}
+
+struct Run<'h> {
+    reporter: Reporter<'h>,
+    cancellable: gio::Cancellable,
+    file_rule: Option<Choice>,
+    folder_rule: Option<Choice>,
+    report: Report,
+}
+
+pub fn run(request: &Request, host: &mut dyn Host, cancellable: &gio::Cancellable) -> Report {
+    let mut work = Run {
+        reporter: Reporter {
+            host,
+            progress: Progress::default(),
+            file_base: 0,
+            last: None,
+        },
+        cancellable: cancellable.clone(),
+        file_rule: None,
+        folder_rule: None,
+        report: Report::default(),
+    };
+    work.execute(request);
+    work.reporter.send(true);
+    if cancellable.is_cancelled() {
+        work.report.cancelled = true;
+    }
+    work.report
+}
+
+impl Run<'_> {
+    fn info(&self, file: &gio::File) -> Result<gio::FileInfo, glib::Error> {
+        file.query_info(
+            ATTRIBUTES,
+            gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+            Some(&self.cancellable),
+        )
+    }
+
+    fn stopped(&self) -> bool {
+        self.cancellable.is_cancelled()
+    }
+
+    fn fail(&mut self, file: &gio::File, error: &glib::Error) {
+        if !is_cancelled(error) {
+            self.report.failures.push(failure(file, error));
+        }
+    }
+
+    fn execute(&mut self, request: &Request) {
+        match request.kind {
+            Kind::Trash => self.trash_all(&request.sources),
+            Kind::Restore => self.restore_all(&request.sources),
+            Kind::Return => self.return_all(&request.returns),
+            Kind::Create => {
+                if let (Some(folder), Some((name, contents))) =
+                    (&request.destination, &request.text)
+                {
+                    self.create(folder, name, contents);
+                }
+            }
+            Kind::Copy | Kind::Move | Kind::Link => {
+                let Some(folder) = request.destination.clone() else {
+                    return;
+                };
+                let mut entries = Vec::new();
+                for source in &request.sources {
+                    if request.kind != Kind::Link && plan::is_within(&folder, source) {
+                        self.report.failures.push(format!(
+                            "{}: a folder cannot go inside itself",
+                            source
+                                .basename()
+                                .map(|name| name.to_string_lossy().into_owned())
+                                .unwrap_or_default()
+                        ));
+                        continue;
+                    }
+                    match self.info(source) {
+                        Ok(info) => entries.push(describe(source, &info)),
+                        Err(error) => self.fail(source, &error),
+                    }
+                }
+                if request.kind != Kind::Link {
+                    self.measure(&entries);
+                } else {
+                    self.reporter.progress.files_total = entries.len() as u64;
+                }
+                for entry in entries {
+                    if self.stopped() {
+                        break;
+                    }
+                    match request.kind {
+                        Kind::Copy => {
+                            let created = self.copy_into(&entry, &folder);
+                            self.report.created.extend(created);
+                        }
+                        Kind::Move => self.move_into(&entry, &folder),
+                        _ => self.link_into(&entry, &folder),
+                    }
+                }
+            }
+        }
+    }
+
+    fn measure(&mut self, entries: &[Entry]) {
+        for entry in entries {
+            if self.stopped() {
+                return;
+            }
+            self.measure_entry(&entry.file, entry.is_directory, entry.size);
+        }
+        self.reporter.send(true);
+    }
+
+    fn measure_entry(&mut self, file: &gio::File, is_directory: bool, size: u64) {
+        if !is_directory {
+            self.reporter.progress.files_total += 1;
+            self.reporter.progress.bytes_total += size;
+            return;
+        }
+        let Ok(children) = self.children(file) else {
+            return;
+        };
+        for child in children {
+            self.measure_entry(&child.file, child.is_directory, child.size);
+        }
+    }
+
+    fn children(&self, folder: &gio::File) -> Result<Vec<Entry>, glib::Error> {
+        let enumerator = folder.enumerate_children(
+            ATTRIBUTES,
+            gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+            Some(&self.cancellable),
+        )?;
+        let mut entries = Vec::new();
+        while let Some(info) = enumerator.next_file(Some(&self.cancellable))? {
+            entries.push(describe(&folder.child(info.name()), &info));
+        }
+        Ok(entries)
+    }
+
+    fn resolve(&mut self, entry: &Entry, folder: &gio::File) -> Option<(gio::File, Mode)> {
+        let target = folder.child(&entry.name);
+        let Ok(existing) = self.info(&target) else {
+            return Some((target, Mode::New));
+        };
+        let existing = describe(&target, &existing);
+        let conflict = Conflict {
+            source: entry.file.clone(),
+            target: target.clone(),
+            source_is_directory: entry.is_directory,
+            target_is_directory: existing.is_directory,
+            source_size: entry.size,
+            target_size: existing.size,
+            source_modified: entry.modified,
+            target_modified: existing.modified,
+        };
+        let allowed = conflict.choices();
+        let rule = if conflict.is_between_folders() {
+            self.folder_rule
+        } else {
+            self.file_rule
+        };
+        let choice = match rule.filter(|choice| allowed.contains(choice)) {
+            Some(choice) => choice,
+            None => {
+                let answer = self.reporter.host.ask(conflict.clone());
+                if answer.for_all {
+                    if conflict.is_between_folders() {
+                        self.folder_rule = Some(answer.choice);
+                    } else {
+                        self.file_rule = Some(answer.choice);
+                    }
+                }
+                answer.choice
+            }
+        };
+        match choice {
+            Choice::Skip => None,
+            Choice::Cancel => {
+                self.cancellable.cancel();
+                None
+            }
+            Choice::Replace if allowed.contains(&Choice::Replace) => Some((target, Mode::Replace)),
+            Choice::Merge if allowed.contains(&Choice::Merge) => Some((target, Mode::Merge)),
+            _ => Some((
+                self.free_target(folder, &entry.name, entry.is_directory),
+                Mode::New,
+            )),
+        }
+    }
+
+    fn free_target(&self, folder: &gio::File, name: &str, is_directory: bool) -> gio::File {
+        let name = plan::free_name(name, is_directory, |candidate| {
+            folder
+                .child(candidate)
+                .query_exists(Some(&self.cancellable))
+        });
+        folder.child(name)
+    }
+
+    fn copy_into(&mut self, entry: &Entry, folder: &gio::File) -> Vec<gio::File> {
+        let resolved = if entry
+            .file
+            .parent()
+            .is_some_and(|parent| parent.equal(folder))
+        {
+            Some((
+                self.free_target(folder, &entry.name, entry.is_directory),
+                Mode::New,
+            ))
+        } else {
+            self.resolve(entry, folder)
+        };
+        let Some((target, mode)) = resolved else {
+            self.skip(entry);
+            return Vec::new();
+        };
+        self.copy_to(entry, &target, mode)
+    }
+
+    fn skip(&mut self, entry: &Entry) {
+        let mut sizes = (0, 0);
+        self.count(&entry.file, entry.is_directory, entry.size, &mut sizes);
+        self.reporter.progress.files_done += sizes.0;
+        self.reporter.progress.bytes_done += sizes.1;
+        self.reporter.send(false);
+    }
+
+    fn count(&self, file: &gio::File, is_directory: bool, size: u64, sizes: &mut (u64, u64)) {
+        if !is_directory {
+            sizes.0 += 1;
+            sizes.1 += size;
+            return;
+        }
+        for child in self.children(file).unwrap_or_default() {
+            self.count(&child.file, child.is_directory, child.size, sizes);
+        }
+    }
+
+    fn copy_to(&mut self, entry: &Entry, target: &gio::File, mode: Mode) -> Vec<gio::File> {
+        if entry.is_directory {
+            return self.copy_folder(entry, target, mode);
+        }
+        match self.copy_file(entry, target, mode == Mode::Replace) {
+            Ok(()) => vec![target.clone()],
+            Err(error) => {
+                self.fail(&entry.file, &error);
+                Vec::new()
+            }
+        }
+    }
+
+    fn partial_for(target: &gio::File) -> Option<gio::File> {
+        let parent = target.parent()?;
+        let name = target.basename()?;
+        Some(parent.child(plan::partial_name(&name.to_string_lossy())))
+    }
+
+    fn copy_file(
+        &mut self,
+        entry: &Entry,
+        target: &gio::File,
+        replace: bool,
+    ) -> Result<(), glib::Error> {
+        let partial = Self::partial_for(target).unwrap_or_else(|| target.clone());
+        self.reporter.start_file(entry.name.clone());
+        let cancellable = self.cancellable.clone();
+        let reporter = &mut self.reporter;
+        let copied = entry.file.copy(
+            &partial,
+            gio::FileCopyFlags::NOFOLLOW_SYMLINKS
+                | gio::FileCopyFlags::ALL_METADATA
+                | gio::FileCopyFlags::OVERWRITE,
+            Some(&cancellable),
+            Some(&mut |done, _| reporter.file_bytes(done)),
+        );
+        let placed = copied.and_then(|()| {
+            let mut flags =
+                gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE;
+            if replace {
+                flags |= gio::FileCopyFlags::OVERWRITE;
+            }
+            partial.move_(target, flags, None::<&gio::Cancellable>, None)
+        });
+        match placed {
+            Ok(()) => {
+                self.reporter.finish_file(entry.size);
+                Ok(())
+            }
+            Err(error) => {
+                let _ = partial.delete(None::<&gio::Cancellable>);
+                Err(error)
+            }
+        }
+    }
+
+    fn copy_folder(&mut self, entry: &Entry, target: &gio::File, mode: Mode) -> Vec<gio::File> {
+        if mode == Mode::Merge {
+            let mut created = Vec::new();
+            for child in self.children(&entry.file).unwrap_or_default() {
+                if self.stopped() {
+                    break;
+                }
+                created.extend(self.copy_into(&child, target));
+            }
+            return created;
+        }
+        let Some(partial) = Self::partial_for(target) else {
+            return Vec::new();
+        };
+        remove_tree(&partial);
+        if let Err(error) = partial.make_directory(Some(&self.cancellable)) {
+            self.fail(&entry.file, &error);
+            return Vec::new();
+        }
+        let children = match self.children(&entry.file) {
+            Ok(children) => children,
+            Err(error) => {
+                self.fail(&entry.file, &error);
+                remove_tree(&partial);
+                return Vec::new();
+            }
+        };
+        for child in children {
+            if self.stopped() {
+                break;
+            }
+            let inner = partial.child(&child.name);
+            self.copy_to(&child, &inner, Mode::New);
+        }
+        if self.stopped() {
+            remove_tree(&partial);
+            return Vec::new();
+        }
+        let _ = entry.file.copy_attributes(
+            &partial,
+            gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::ALL_METADATA,
+            None::<&gio::Cancellable>,
+        );
+        match partial.move_(
+            target,
+            gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE,
+            None::<&gio::Cancellable>,
+            None,
+        ) {
+            Ok(()) => vec![target.clone()],
+            Err(error) => {
+                self.fail(&entry.file, &error);
+                remove_tree(&partial);
+                Vec::new()
+            }
+        }
+    }
+
+    fn move_into(&mut self, entry: &Entry, folder: &gio::File) {
+        if entry
+            .file
+            .parent()
+            .is_some_and(|parent| parent.equal(folder))
+        {
+            self.skip(entry);
+            return;
+        }
+        let Some((target, mode)) = self.resolve(entry, folder) else {
+            self.skip(entry);
+            return;
+        };
+        if mode == Mode::Merge {
+            for child in self.children(&entry.file).unwrap_or_default() {
+                if self.stopped() {
+                    return;
+                }
+                self.move_into(&child, &target);
+            }
+            if self.children(&entry.file).is_ok_and(|left| left.is_empty()) {
+                let _ = entry.file.delete(None::<&gio::Cancellable>);
+            }
+            return;
+        }
+        let mut flags =
+            gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE;
+        if mode == Mode::Replace {
+            flags |= gio::FileCopyFlags::OVERWRITE;
+        }
+        self.reporter.start_file(entry.name.clone());
+        match entry
+            .file
+            .move_(&target, flags, Some(&self.cancellable), None)
+        {
+            Ok(()) => {
+                self.report.moved.push((entry.file.clone(), target.clone()));
+                let mut sizes = (0, 0);
+                self.count(&target, entry.is_directory, entry.size, &mut sizes);
+                self.reporter.progress.files_done += sizes.0;
+                self.reporter.progress.bytes_done = self.reporter.file_base + sizes.1;
+                self.reporter.send(false);
+            }
+            Err(error) if falls_back_to_copy(&error) => {
+                let failures_before = self.report.failures.len();
+                let copied = self.copy_to(entry, &target, mode);
+                let complete = self.report.failures.len() == failures_before && !self.stopped();
+                if complete && !copied.is_empty() {
+                    match delete_tree(&entry.file) {
+                        Ok(()) => self.report.moved.push((entry.file.clone(), target)),
+                        Err(error) => {
+                            self.fail(&entry.file, &error);
+                            self.report.created.extend(copied);
+                        }
+                    }
+                } else {
+                    self.report.created.extend(copied);
+                }
+            }
+            Err(error) => self.fail(&entry.file, &error),
+        }
+    }
+
+    fn link_into(&mut self, entry: &Entry, folder: &gio::File) {
+        let Some((target, mode)) = self.resolve(entry, folder) else {
+            return;
+        };
+        if mode == Mode::Replace
+            && let Err(error) = target.delete(Some(&self.cancellable))
+        {
+            self.fail(&target, &error);
+            return;
+        }
+        let value = entry
+            .file
+            .path()
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_else(|| entry.file.uri().to_string());
+        match target.make_symbolic_link(&value, Some(&self.cancellable)) {
+            Ok(()) => {
+                self.report.created.push(target);
+                self.reporter.progress.files_done += 1;
+                self.reporter.send(false);
+            }
+            Err(error) => self.fail(&entry.file, &error),
+        }
+    }
+
+    fn create(&mut self, folder: &gio::File, name: &str, contents: &[u8]) {
+        let target = self.free_target(folder, name, false);
+        let target = if folder.child(name).query_exists(Some(&self.cancellable)) {
+            target
+        } else {
+            folder.child(name)
+        };
+        let Some(partial) = Self::partial_for(&target) else {
+            return;
+        };
+        let written = partial
+            .replace_contents(
+                contents,
+                None,
+                false,
+                gio::FileCreateFlags::PRIVATE,
+                Some(&self.cancellable),
+            )
+            .and_then(|_| {
+                partial.move_(
+                    &target,
+                    gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE,
+                    None::<&gio::Cancellable>,
+                    None,
+                )
+            });
+        match written {
+            Ok(()) => self.report.created.push(target),
+            Err(error) => {
+                let _ = partial.delete(None::<&gio::Cancellable>);
+                self.fail(&target, &error);
+            }
+        }
+    }
+
+    fn trash_all(&mut self, sources: &[gio::File]) {
+        self.reporter.progress.files_total = sources.len() as u64;
+        for source in sources {
+            if self.stopped() {
+                break;
+            }
+            match source.trash(Some(&self.cancellable)) {
+                Ok(()) => self.report.trashed.push(source.clone()),
+                Err(error) => self.fail(source, &error),
+            }
+            self.reporter.progress.files_done += 1;
+            self.reporter.send(false);
+        }
+    }
+
+    fn trashed_item(&self, original: &gio::File) -> Option<gio::File> {
+        let wanted = original.path()?;
+        let trash = gio::File::for_uri("trash:///");
+        let enumerator = trash
+            .enumerate_children(
+                "standard::name,trash::orig-path,trash::deletion-date",
+                gio::FileQueryInfoFlags::NONE,
+                Some(&self.cancellable),
+            )
+            .ok()?;
+        let mut best: Option<(String, gio::File)> = None;
+        while let Ok(Some(info)) = enumerator.next_file(Some(&self.cancellable)) {
+            let Some(path) = info.attribute_byte_string("trash::orig-path") else {
+                continue;
+            };
+            if std::path::Path::new(path.as_str()) != wanted {
+                continue;
+            }
+            let when = info
+                .attribute_string("trash::deletion-date")
+                .map(|date| date.to_string())
+                .unwrap_or_default();
+            if best.as_ref().is_none_or(|(latest, _)| when > *latest) {
+                best = Some((when, trash.child(info.name())));
+            }
+        }
+        best.map(|(_, item)| item)
+    }
+
+    fn restore_all(&mut self, originals: &[gio::File]) {
+        self.reporter.progress.files_total = originals.len() as u64;
+        for original in originals {
+            if self.stopped() {
+                break;
+            }
+            let Some(item) = self.trashed_item(original) else {
+                self.report
+                    .failures
+                    .push(format!("{}: not in the trash", original.uri()));
+                continue;
+            };
+            let Some(folder) = original.parent() else {
+                continue;
+            };
+            let _ = folder.make_directory_with_parents(Some(&self.cancellable));
+            let entry = match self.info(&item) {
+                Ok(info) => Entry {
+                    name: original
+                        .basename()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    ..describe(&item, &info)
+                },
+                Err(error) => {
+                    self.fail(original, &error);
+                    continue;
+                }
+            };
+            let Some((target, mode)) = self.resolve(&entry, &folder) else {
+                continue;
+            };
+            let mut flags = gio::FileCopyFlags::NOFOLLOW_SYMLINKS;
+            if mode == Mode::Replace {
+                flags |= gio::FileCopyFlags::OVERWRITE;
+            }
+            match item.move_(&target, flags, Some(&self.cancellable), None) {
+                Ok(()) => self.report.restored.push(target),
+                Err(error) => self.fail(original, &error),
+            }
+            self.reporter.progress.files_done += 1;
+            self.reporter.send(false);
+        }
+    }
+
+    fn return_all(&mut self, returns: &[(gio::File, gio::File)]) {
+        self.reporter.progress.files_total = returns.len() as u64;
+        for (original, moved) in returns {
+            if self.stopped() {
+                break;
+            }
+            if let Some(folder) = original.parent() {
+                let _ = folder.make_directory_with_parents(Some(&self.cancellable));
+            }
+            match moved.move_(
+                original,
+                gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::ALL_METADATA,
+                Some(&self.cancellable),
+                None,
+            ) {
+                Ok(()) => self.report.moved.push((moved.clone(), original.clone())),
+                Err(error) => self.fail(moved, &error),
+            }
+            self.reporter.progress.files_done += 1;
+            self.reporter.send(false);
+        }
+    }
+}
+
+fn delete_tree(file: &gio::File) -> Result<(), glib::Error> {
+    let info = file.query_info(
+        "standard::type,standard::name",
+        gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+        None::<&gio::Cancellable>,
+    )?;
+    if info.file_type() == gio::FileType::Directory {
+        let enumerator = file.enumerate_children(
+            "standard::name",
+            gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+            None::<&gio::Cancellable>,
+        )?;
+        while let Some(child) = enumerator.next_file(None::<&gio::Cancellable>)? {
+            delete_tree(&file.child(child.name()))?;
+        }
+    }
+    file.delete(None::<&gio::Cancellable>)
+}
+
+fn remove_tree(file: &gio::File) {
+    if file.query_exists(None::<&gio::Cancellable>) {
+        let _ = delete_tree(file);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    struct Script {
+        answers: Vec<Answer>,
+        asked: Vec<Conflict>,
+        updates: usize,
+    }
+
+    impl Script {
+        fn new(answers: &[(Choice, bool)]) -> Self {
+            Self {
+                answers: answers
+                    .iter()
+                    .rev()
+                    .map(|(choice, for_all)| Answer {
+                        choice: *choice,
+                        for_all: *for_all,
+                    })
+                    .collect(),
+                asked: Vec::new(),
+                updates: 0,
+            }
+        }
+    }
+
+    impl Host for Script {
+        fn progress(&mut self, _: &Progress) {
+            self.updates += 1;
+        }
+
+        fn ask(&mut self, conflict: Conflict) -> Answer {
+            self.asked.push(conflict);
+            self.answers.pop().unwrap_or(Answer {
+                choice: Choice::Cancel,
+                for_all: false,
+            })
+        }
+    }
+
+    fn file(path: &Path) -> gio::File {
+        gio::File::for_path(path)
+    }
+
+    fn write(path: &Path, text: &str) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn names(folder: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn paths(files: &[gio::File]) -> Vec<std::path::PathBuf> {
+        files.iter().filter_map(|file| file.path()).collect()
+    }
+
+    fn go(request: Request, script: &mut Script) -> Report {
+        run(&request, script, &gio::Cancellable::new())
+    }
+
+    #[test]
+    fn copy_brings_files_and_folders_and_leaves_no_partials() {
+        let root = tempfile::tempdir().unwrap();
+        let from = root.path().join("from");
+        let to = root.path().join("to");
+        write(&from.join("a.txt"), "a");
+        write(&from.join("tree/deep/b.txt"), "bb");
+        fs::create_dir_all(&to).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Copy,
+                vec![file(&from.join("a.txt")), file(&from.join("tree"))],
+                &file(&to),
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(report.created.len(), 2);
+        assert_eq!(names(&to), ["a.txt", "tree"]);
+        assert_eq!(
+            fs::read_to_string(to.join("tree/deep/b.txt")).unwrap(),
+            "bb"
+        );
+        assert_eq!(names(&from), ["a.txt", "tree"]);
+        assert!(script.updates > 0);
+    }
+
+    #[test]
+    fn copying_into_the_same_folder_keeps_both() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("photo.jpg"), "x");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Copy,
+                vec![file(&root.path().join("photo.jpg"))],
+                &file(root.path()),
+            ),
+            &mut script,
+        );
+        assert!(script.asked.is_empty());
+        assert_eq!(report.created.len(), 1);
+        assert_eq!(names(root.path()), ["photo (1).jpg", "photo.jpg"]);
+    }
+
+    #[test]
+    fn conflicts_ask_and_apply_the_answer() {
+        let root = tempfile::tempdir().unwrap();
+        let from = root.path().join("from");
+        let to = root.path().join("to");
+        for name in ["one.txt", "two.txt", "three.txt"] {
+            write(&from.join(name), "new");
+            write(&to.join(name), "old");
+        }
+        let sources = ["one.txt", "two.txt", "three.txt"]
+            .map(|name| file(&from.join(name)))
+            .to_vec();
+        let mut script = Script::new(&[(Choice::Replace, false), (Choice::KeepBoth, true)]);
+        let report = go(Request::new(Kind::Copy, sources, &file(&to)), &mut script);
+        assert_eq!(script.asked.len(), 2);
+        assert_eq!(
+            script.asked[0].choices(),
+            [Choice::Skip, Choice::KeepBoth, Choice::Replace]
+        );
+        assert!(report.failures.is_empty());
+        assert_eq!(fs::read_to_string(to.join("one.txt")).unwrap(), "new");
+        assert_eq!(fs::read_to_string(to.join("two.txt")).unwrap(), "old");
+        assert_eq!(fs::read_to_string(to.join("two (1).txt")).unwrap(), "new");
+        assert_eq!(fs::read_to_string(to.join("three (1).txt")).unwrap(), "new");
+    }
+
+    #[test]
+    fn folders_merge_and_skip_keeps_what_is_there() {
+        let root = tempfile::tempdir().unwrap();
+        let from = root.path().join("from/photos");
+        let to = root.path().join("to");
+        write(&from.join("new.jpg"), "n");
+        write(&from.join("same.jpg"), "fresh");
+        write(&to.join("photos/old.jpg"), "o");
+        write(&to.join("photos/same.jpg"), "kept");
+        let mut script = Script::new(&[(Choice::Merge, false), (Choice::Skip, false)]);
+        let report = go(
+            Request::new(Kind::Copy, vec![file(&from)], &file(&to)),
+            &mut script,
+        );
+        assert_eq!(
+            script.asked[0].choices(),
+            [Choice::Skip, Choice::KeepBoth, Choice::Merge]
+        );
+        assert_eq!(
+            names(&to.join("photos")),
+            ["new.jpg", "old.jpg", "same.jpg"]
+        );
+        assert_eq!(
+            fs::read_to_string(to.join("photos/same.jpg")).unwrap(),
+            "kept"
+        );
+        assert_eq!(paths(&report.created), [to.join("photos/new.jpg")]);
+    }
+
+    #[test]
+    fn move_renames_and_records_where_things_went() {
+        let root = tempfile::tempdir().unwrap();
+        let projects = root.path().join("Projects");
+        write(&projects.join("a/readme.md"), "a");
+        fs::create_dir_all(projects.join("b")).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Move,
+                vec![file(&projects.join("a"))],
+                &file(&projects.join("b")),
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty());
+        assert_eq!(names(&projects), ["b"]);
+        assert_eq!(names(&projects.join("b/a")), ["readme.md"]);
+        let moved: Vec<_> = report
+            .moved
+            .iter()
+            .map(|(from, to)| (from.path().unwrap(), to.path().unwrap()))
+            .collect();
+        assert_eq!(moved, [(projects.join("a"), projects.join("b/a"))]);
+        let back = go(
+            Request::put_back(vec![(
+                file(&projects.join("a")),
+                file(&projects.join("b/a")),
+            )]),
+            &mut script,
+        );
+        assert!(back.failures.is_empty());
+        assert_eq!(names(&projects), ["a", "b"]);
+    }
+
+    #[test]
+    fn a_folder_never_goes_inside_itself() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("a/x/file.txt"), "x");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Copy,
+                vec![file(&root.path().join("a"))],
+                &file(&root.path().join("a/x")),
+            ),
+            &mut script,
+        );
+        assert_eq!(report.failures, ["a: a folder cannot go inside itself"]);
+        assert_eq!(names(&root.path().join("a/x")), ["file.txt"]);
+    }
+
+    #[test]
+    fn moving_within_the_same_folder_does_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("a.txt"), "a");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Move,
+                vec![file(&root.path().join("a.txt"))],
+                &file(root.path()),
+            ),
+            &mut script,
+        );
+        assert!(report.moved.is_empty() && report.failures.is_empty());
+        assert_eq!(names(root.path()), ["a.txt"]);
+    }
+
+    #[test]
+    fn links_point_at_the_source() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("data/file.txt"), "x");
+        fs::create_dir_all(root.path().join("links")).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(
+                Kind::Link,
+                vec![file(&root.path().join("data/file.txt"))],
+                &file(&root.path().join("links")),
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty());
+        let link = root.path().join("links/file.txt");
+        assert_eq!(
+            fs::read_link(&link).unwrap(),
+            root.path().join("data/file.txt")
+        );
+    }
+
+    #[test]
+    fn an_unreadable_file_fails_alone_and_cancel_leaves_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let from = root.path().join("from");
+        write(&from.join("ok.txt"), "ok");
+        write(&from.join("locked.txt"), "no");
+        fs::set_permissions(from.join("locked.txt"), fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = fs::read(from.join("locked.txt")).is_ok();
+        let to = root.path().join("to");
+        fs::create_dir_all(&to).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::new(Kind::Copy, vec![file(&from)], &file(&to)),
+            &mut script,
+        );
+        fs::set_permissions(from.join("locked.txt"), fs::Permissions::from_mode(0o644)).unwrap();
+        if !readable {
+            assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+            assert!(report.failures[0].starts_with("locked.txt"));
+        }
+        assert!(to.join("from/ok.txt").exists());
+        assert!(
+            names(&to.join("from"))
+                .iter()
+                .all(|name| !name.ends_with(".raf-partial"))
+        );
+
+        let elsewhere = root.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).unwrap();
+        let cancellable = gio::Cancellable::new();
+        cancellable.cancel();
+        let report = run(
+            &Request::new(Kind::Copy, vec![file(&from)], &file(&elsewhere)),
+            &mut script,
+            &cancellable,
+        );
+        assert!(report.cancelled);
+        assert!(names(&elsewhere).is_empty());
+    }
+
+    #[test]
+    fn created_text_gets_a_free_name() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("Dropped text.txt"), "old");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::create(&file(root.path()), "Dropped text.txt", b"hello".to_vec()),
+            &mut script,
+        );
+        assert_eq!(
+            paths(&report.created),
+            [root.path().join("Dropped text (1).txt")]
+        );
+        assert_eq!(
+            fs::read_to_string(root.path().join("Dropped text (1).txt")).unwrap(),
+            "hello"
+        );
+        assert_eq!(
+            names(root.path()),
+            ["Dropped text (1).txt", "Dropped text.txt"]
+        );
+    }
+}

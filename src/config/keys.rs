@@ -63,6 +63,12 @@ pub const ACTIONS: &[KeyAction] = &[
         "Go to the home folder.",
     ),
     key(
+        "undo",
+        "win.undo",
+        &["<Control>z"],
+        "Undo the last copy, move, link or trash.",
+    ),
+    key(
         "reload",
         "win.reload",
         &["F5", "<Control>r"],

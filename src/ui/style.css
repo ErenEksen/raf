@@ -705,3 +705,91 @@ textview.raf-pref-editor > text selection {
 .raf-confirm-buttons {
   margin-top: 22px;
 }
+
+.raf-drop-into {
+  background-color: color-mix(in srgb, var(--raf-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--raf-accent) 70%, transparent);
+  border-radius: var(--raf-radius);
+}
+
+scrolledwindow.raf-drop-into {
+  background-color: color-mix(in srgb, var(--raf-accent) 6%, transparent);
+  border-radius: 0;
+}
+
+.raf-drag-icon {
+  padding: 6px;
+}
+
+.raf-drag-count {
+  background-color: var(--raf-accent);
+  color: var(--raf-ground);
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 700;
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0 5px;
+}
+
+progressbar.raf-progress {
+  min-width: 140px;
+}
+
+progressbar.raf-progress > trough {
+  background-color: var(--raf-edge);
+  border: none;
+  border-radius: 999px;
+  min-height: 4px;
+}
+
+progressbar.raf-progress > trough > progress {
+  background-color: var(--raf-accent);
+  border: none;
+  border-radius: 999px;
+  min-height: 4px;
+}
+
+.raf-progress-stop {
+  color: var(--raf-dim);
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.raf-progress-stop:hover {
+  background-color: var(--raf-hover);
+  color: var(--raf-text);
+}
+
+popover.raf-drop-menu > contents {
+  background-color: var(--raf-raised);
+  border: 1px solid var(--raf-edge);
+  border-radius: calc(var(--raf-radius) + 4px);
+  padding: 4px;
+}
+
+popover.raf-drop-menu button {
+  color: var(--raf-text);
+  border-radius: var(--raf-radius);
+  padding: 5px 12px;
+  min-width: 140px;
+}
+
+popover.raf-drop-menu button:hover {
+  background-color: var(--raf-select);
+}
+
+.raf-conflict-facts {
+  margin-top: 14px;
+}
+
+.raf-conflict-value {
+  color: var(--raf-text);
+}
+
+.raf-conflict-all {
+  margin-top: 16px;
+  color: var(--raf-text);
+}

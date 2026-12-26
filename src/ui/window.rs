@@ -9,11 +9,13 @@ use gtk::prelude::*;
 
 use crate::config::{Config, ViewMode};
 use crate::diagnostics::timing;
+use crate::operations::{Job, Kind, Report};
 use crate::places::Target;
 use crate::places::mounting::{Attempt, MOUNT_TIMEOUT};
 use crate::service::runtime::Runtime;
+use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::location::{display_location, parse_location};
-use crate::ui::sidebar::{ConnectServer, OpenPlace, Sidebar};
+use crate::ui::sidebar::{ConnectServer, DropOnPlace, OpenPlace, Sidebar};
 use crate::ui::tab::Tab;
 
 struct Page {
@@ -30,10 +32,120 @@ pub struct Window {
     location: gtk::Entry,
     status: gtk::Label,
     spinner: gtk::Spinner,
+    progress: Progress,
+    watcher: RefCell<Option<Rc<dyn Fn()>>>,
     pages: RefCell<Vec<Page>>,
     shown_location: RefCell<Option<gio::File>>,
     id: u64,
     _live: crate::diagnostics::census::WindowCount,
+}
+
+struct Progress {
+    root: gtk::Box,
+    text: gtk::Label,
+    bar: gtk::ProgressBar,
+    stop: gtk::Button,
+}
+
+fn verb(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Copy => "Copying",
+        Kind::Move => "Moving",
+        Kind::Link => "Linking",
+        Kind::Trash => "Moving to the trash",
+        Kind::Restore => "Restoring",
+        Kind::Return => "Putting back",
+        Kind::Create => "Saving",
+    }
+}
+
+pub fn progress_text(
+    kind: Kind,
+    progress: &crate::operations::Progress,
+    rate: u64,
+    more: usize,
+) -> String {
+    let mut text = format!(
+        "{} {} of {}",
+        verb(kind),
+        (progress.files_done + 1).min(progress.files_total.max(1)),
+        progress.files_total.max(1)
+    );
+    if progress.bytes_total > 0 {
+        text.push_str(&format!(
+            " · {} of {}",
+            glib::format_size(progress.bytes_done),
+            glib::format_size(progress.bytes_total)
+        ));
+    }
+    if rate > 0 {
+        text.push_str(&format!(" · {}/s", glib::format_size(rate)));
+        let left = progress.bytes_total.saturating_sub(progress.bytes_done) / rate;
+        if left > 0 {
+            text.push_str(&format!(" · {}", time_left(left)));
+        }
+    }
+    if more > 0 {
+        text.push_str(&format!(" (+{more} more)"));
+    }
+    text
+}
+
+fn time_left(seconds: u64) -> String {
+    match seconds {
+        0..60 => format!("{seconds} s left"),
+        60..3600 => format!("{} min left", seconds.div_ceil(60)),
+        _ => format!("{} h {} min left", seconds / 3600, (seconds % 3600) / 60),
+    }
+}
+
+impl Progress {
+    fn new() -> Self {
+        let text = gtk::Label::new(None);
+        text.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        text.add_css_class("raf-secondary");
+        let bar = gtk::ProgressBar::new();
+        bar.add_css_class("raf-progress");
+        bar.set_valign(gtk::Align::Center);
+        let stop = gtk::Button::from_icon_name("process-stop-symbolic");
+        stop.set_has_frame(false);
+        stop.set_tooltip_text(Some("Stop"));
+        stop.add_css_class("raf-progress-stop");
+        let root = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        root.append(&text);
+        root.append(&bar);
+        root.append(&stop);
+        root.set_visible(false);
+        Self {
+            root,
+            text,
+            bar,
+            stop,
+        }
+    }
+
+    fn show(&self, jobs: &[Rc<Job>]) {
+        let Some(job) = jobs.first() else {
+            self.root.set_visible(false);
+            return;
+        };
+        let progress = job.progress();
+        self.text.set_text(&progress_text(
+            job.kind(),
+            &progress,
+            job.bytes_per_second(),
+            jobs.len() - 1,
+        ));
+        let fraction = if progress.bytes_total > 0 {
+            progress.bytes_done as f64 / progress.bytes_total as f64
+        } else if progress.files_total > 0 {
+            progress.files_done as f64 / progress.files_total as f64
+        } else {
+            0.0
+        };
+        self.bar.set_fraction(fraction.clamp(0.0, 1.0));
+        self.root.set_visible(true);
+    }
 }
 
 static NEXT_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -106,9 +218,11 @@ impl Window {
         status.set_xalign(0.0);
         status.set_hexpand(true);
         status.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        let progress = Progress::new();
         let statusbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         statusbar.add_css_class("raf-statusbar");
         statusbar.append(&status);
+        statusbar.append(&progress.root);
         statusbar.append(&spinner);
 
         let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -129,7 +243,31 @@ impl Window {
                     window.connect_to_server(&address);
                 }
             });
-            let sidebar = Sidebar::new(&runtime.places, &open, &connect);
+            let dropper = weak.clone();
+            let drop_runtime = Rc::clone(runtime);
+            let drops: DropOnPlace = Rc::new(move |target| {
+                let target = target.clone();
+                let finishing = dropper.clone();
+                dnd::drop_target(
+                    &drop_runtime,
+                    Site {
+                        resolve: Rc::new(move || match &target {
+                            Target::File(file) => Some(Destination::Folder(file.clone())),
+                            Target::Volume(volume) => Some(match volume.get_mount() {
+                                Some(mount) => Destination::Folder(mount.root()),
+                                None => Destination::Volume(volume.clone()),
+                            }),
+                        }),
+                        spring: None,
+                        done: Rc::new(move |folder, report| {
+                            if let Some(window) = finishing.upgrade() {
+                                window.after_operation(Some(folder), report);
+                            }
+                        }),
+                    },
+                )
+            });
+            let sidebar = Sidebar::new(&runtime.places, &open, &connect, &drops);
             sidebar.widget().set_visible(config.sidebar.show);
             sidebar.apply(&config.sidebar);
             let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
@@ -152,12 +290,15 @@ impl Window {
                 location,
                 status,
                 spinner,
+                progress,
+                watcher: RefCell::default(),
                 pages: RefCell::default(),
                 shown_location: RefCell::default(),
             }
         });
         this.install_actions();
         this.connect_signals();
+        this.watch_operations();
         this.add_tab(&runtime.home, Vec::new());
         this
     }
@@ -236,6 +377,7 @@ impl Window {
                 window.location.grab_focus();
             }),
             self.action("close-window", |window| window.window.close()),
+            self.action("undo", |window| window.undo()),
             self.action("toggle-sidebar", |window| {
                 let sidebar = window.sidebar.widget();
                 sidebar.set_visible(!sidebar.is_visible());
@@ -306,6 +448,97 @@ impl Window {
         }
     }
 
+    fn watch_operations(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let watcher: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(window) = weak.upgrade() {
+                window.show_operations();
+            }
+        });
+        self.runtime.operations.watch(&watcher);
+        self.watcher.replace(Some(watcher));
+        let operations = Rc::downgrade(&self.runtime.operations);
+        self.progress.stop.connect_clicked(move |_| {
+            if let Some(operations) = operations.upgrade() {
+                for job in operations.jobs() {
+                    job.cancel();
+                }
+            }
+        });
+        self.show_operations();
+    }
+
+    fn show_operations(&self) {
+        let jobs = self.runtime.operations.jobs();
+        self.progress.show(&jobs);
+        self.set_action_enabled("undo", self.runtime.operations.can_undo());
+    }
+
+    fn undo(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let started =
+            self.runtime
+                .operations
+                .undo(dnd::asker(self.window.upcast_ref()), move |report| {
+                    if let Some(window) = weak.upgrade() {
+                        window.after_operation(None, report);
+                    }
+                });
+        if !started {
+            self.status.set_text("Nothing to undo");
+        }
+    }
+
+    pub fn after_operation(&self, folder: Option<&gio::File>, report: &Report) {
+        if let Some(folder) = folder {
+            for page in self.pages.borrow().iter() {
+                if !page.tab.location().equal(folder) {
+                    continue;
+                }
+                page.tab.after_operation(folder, report);
+            }
+        }
+        if let Some(first) = report.failures.first() {
+            let more = report.failures.len() - 1;
+            let text = if more > 0 {
+                format!("{first} (and {more} more)")
+            } else {
+                first.clone()
+            };
+            self.status.set_text(&text);
+        } else if report.cancelled {
+            self.status.set_text("Stopped");
+        }
+    }
+
+    fn tab_drops(self: &Rc<Self>, tab: &Rc<Tab>) -> gtk::DropTarget {
+        let resolving = Rc::downgrade(tab);
+        let springing = Rc::downgrade(tab);
+        let finishing = Rc::downgrade(self);
+        let switcher = Rc::downgrade(self);
+        dnd::drop_target(
+            &self.runtime,
+            Site {
+                resolve: Rc::new(move || {
+                    resolving
+                        .upgrade()
+                        .map(|tab| Destination::Folder(tab.location()))
+                }),
+                spring: Some(Rc::new(move || {
+                    if let (Some(window), Some(tab)) = (switcher.upgrade(), springing.upgrade()) {
+                        let page = window.notebook.page_num(tab.widget());
+                        window.notebook.set_current_page(page);
+                    }
+                })),
+                done: Rc::new(move |folder, report| {
+                    if let Some(window) = finishing.upgrade() {
+                        window.after_operation(Some(folder), report);
+                    }
+                }),
+            },
+        )
+    }
+
     fn tab_label(self: &Rc<Self>, tab: &Rc<Tab>) -> (gtk::Box, gtk::Label) {
         let title = gtk::Label::new(Some(&tab.title()));
         title.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -328,6 +561,7 @@ impl Window {
         let label = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         label.append(&title);
         label.append(&close);
+        label.add_controller(self.tab_drops(tab));
         (label, title)
     }
 
@@ -594,5 +828,31 @@ impl Window {
         self.set_action_enabled("go-back", tab.can_go_back());
         self.set_action_enabled("go-forward", tab.can_go_forward());
         self.set_action_enabled("go-up", tab.can_go_up());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_reads_like_a_sentence() {
+        let progress = crate::operations::Progress {
+            files_done: 2,
+            files_total: 10,
+            bytes_done: 50_000_000,
+            bytes_total: 200_000_000,
+            current: String::new(),
+        };
+        assert_eq!(
+            progress_text(Kind::Copy, &progress, 10_000_000, 1),
+            "Copying 3 of 10 · 50.0\u{a0}MB of 200.0\u{a0}MB · 10.0\u{a0}MB/s · 15 s left (+1 more)"
+        );
+        assert_eq!(time_left(150), "3 min left");
+        assert_eq!(time_left(3700), "1 h 1 min left");
+        assert_eq!(
+            progress_text(Kind::Trash, &Default::default(), 0, 0),
+            "Moving to the trash 1 of 1"
+        );
     }
 }

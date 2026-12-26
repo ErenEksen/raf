@@ -88,6 +88,7 @@
     <a class="item tip" data-tip="List and grid views" href="#views"><svg><use href="#i-grid"/></svg><span class="label fades">List and grid views</span></a>
     <a class="item tip" data-tip="Tabs and navigation" href="#tabs"><svg><use href="#i-tabs"/></svg><span class="label fades">Tabs and navigation</span></a>
     <a class="item tip" data-tip="The sidebar" href="#sidebar"><svg><use href="#i-panel"/></svg><span class="label fades">The sidebar</span></a>
+    <a class="item tip" data-tip="Drag and drop" href="#drag"><svg><use href="#i-pointer"/></svg><span class="label fades">Drag and drop</span></a>
     <a class="item tip" data-tip="Show in folder" href="#show-in-folder"><svg><use href="#i-folder"/></svg><span class="label fades">Show in folder</span></a>
     <a class="item tip" data-tip="How it stays fast" href="#speed"><svg><use href="#i-bolt"/></svg><span class="label fades">How it stays fast</span></a>
     </div></div>
@@ -172,12 +173,13 @@
         </div>
       </div>
       <div class="cat wide" id="features">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>6 articles</span></b><span>What Raf does, one article each.</span></div></div>
+        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>7 articles</span></b><span>What Raf does, one article each.</span></div></div>
         <div class="cat-list">
           <a href="#views">List and grid views</a>
           <a href="#tabs">Tabs and navigation</a>
           <a href="#sidebar">The sidebar</a>
           <a href="#preferences">Preferences</a>
+          <a href="#drag">Drag and drop</a>
           <a href="#show-in-folder">Show in folder</a>
           <a href="#speed">How it stays fast</a>
         </div>
@@ -207,7 +209,7 @@
         </div>
       </div>
     </div>
-    <p class="over-note">Raf is at its first milestone: it browses folders. It does not copy, move, rename or delete anything yet. <a href="#changelog">What is planned</a></p>
+    <p class="over-note">Raf is in beta. It browses, and it copies, moves and links by drag and drop with undo. Rename and delete come next. <a href="#changelog">What is planned</a></p>
   </section>
 
   <section id="install" data-related="first-window service nix">
@@ -357,6 +359,27 @@ network = false</pre></div></div>
     <p>When Home Manager writes the file, the window shows the settings read-only and points you at <code>programs.raf.settings</code>. When the file has an error, it says so and Raf keeps the settings it had.</p>
   </section>
 
+  <section id="drag" data-related="shortcuts sidebar tabs">
+    <h2>Drag and drop</h2>
+    <p class="sub">Drag files onto a folder, a tab, a sidebar place or the trash. Drag them out to other programs, or in from them.</p>
+    <p>Drag one file, or the whole selection: the icon shows how many. Drop on a folder to put them inside, on the empty part of the view to put them in the folder you are looking at, on a tab to put them in that tab's folder, or on a place or drive in the sidebar. A drive that is not mounted yet is mounted first. Dropping on Trash moves them to the trash.</p>
+    <div class="card"><table>
+      <tr><th>While dropping</th><th>What happens</th></tr>
+      <tr><td>nothing held</td><td>move on the same drive, copy to another drive</td></tr>
+      <tr><td><kbd>Ctrl</kbd></td><td>copy</td></tr>
+      <tr><td><kbd>Shift</kbd></td><td>move</td></tr>
+      <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd></td><td>make a link</td></tr>
+      <tr><td>right mouse button</td><td>a menu asks: Move here, Copy here, Link here or Cancel</td></tr>
+    </table></div>
+    <p>Hold a dragged file over a folder for a moment and it opens, so you can go deeper without letting go. Over a tab, the tab comes to the front. A folder can go anywhere except inside itself or one of its own subfolders; Raf refuses that drop while you hover.</p>
+    <h3 id="drag-conflicts">When a name is taken</h3>
+    <p>Raf asks, showing the size and date of both: <b>Replace</b>, <b>Skip</b> or <b>Keep both</b>, which adds a number such as <code>report (2).pdf</code>. Two folders can also <b>Merge</b>, which goes through them file by file. Tick <b>Do this for every conflict</b> to stop being asked for the rest of the operation.</p>
+    <h3 id="drag-safety">Nothing half-finished</h3>
+    <p>A copy is written to a hidden <code>.name.raf-partial</code> next to the target and renamed when it is complete, so a cancelled or failed copy leaves no broken file. A move to another drive copies first and deletes the original only after the copy is whole. The status bar shows progress, speed and time left, with a button to stop.</p>
+    <p><kbd>Ctrl</kbd> <kbd>Z</kbd> undoes the last operation: a copy goes to the trash, a move or a link goes back, a file sent to the trash comes back out.</p>
+    <p>A link dragged from a browser is downloaded into the folder. Dragged text becomes <code>Dropped text.txt</code>.</p>
+  </section>
+
   <section id="show-in-folder" data-related="service install">
     <h2>Show in folder</h2>
     <p class="sub">Raf answers <code>org.freedesktop.FileManager1</code>, so "Show in folder" in browsers, download managers and other apps opens Raf with the file selected.</p>
@@ -476,6 +499,7 @@ network = false</pre></div></div>
         <tr><td><kbd>Alt</kbd> <kbd>→</kbd></td><td>forward</td></tr>
         <tr><td><kbd>Alt</kbd> <kbd>↑</kbd></td><td>parent folder</td></tr>
         <tr><td><kbd>Alt</kbd> <kbd>Home</kbd></td><td>home folder</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>undo the last file operation</td></tr>
         <tr><td><kbd>F5</kbd></td><td>reload</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>edit the location</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>H</kbd></td><td>show or hide hidden files</td></tr>
@@ -598,6 +622,7 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>forward</code></td><td><code>&lt;Alt&gt;Right</code></td></tr>
         <tr><td><code>up</code></td><td><code>&lt;Alt&gt;Up</code></td></tr>
         <tr><td><code>home</code></td><td><code>&lt;Alt&gt;Home</code></td></tr>
+        <tr><td><code>undo</code></td><td><code>&lt;Control&gt;z</code></td></tr>
         <tr><td><code>reload</code></td><td><code>F5</code>, <code>&lt;Control&gt;r</code></td></tr>
         <tr><td><code>edit_location</code></td><td><code>&lt;Control&gt;l</code></td></tr>
         <tr><td><code>toggle_hidden</code></td><td><code>&lt;Control&gt;h</code></td></tr>
@@ -684,7 +709,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <p>The old service is still running. Run <code>raf quit</code>, or <code>systemctl --user restart raf.service</code>.</p>
       </div></details>
       <details open class="qa" id="q-copy"><summary>How do I copy or delete files?<svg><use href="#i-chev"/></svg></summary><div class="detail">
-        <p>Not yet. Raf is at its first milestone and only browses. Copy, move, rename, trash and undo come next; see the <a href="#changelog">Changelog</a>.</p>
+        <p>Copy, move, link and trash by <a href="#drag">drag and drop</a>, with <kbd>Ctrl</kbd> <kbd>Z</kbd> to undo. Rename, delete and copy and paste come next; see the <a href="#changelog">Changelog</a>.</p>
       </div></details>
     </div>
   </section>
@@ -706,7 +731,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Next</h4><span class="meta">planned</span></div>
           <div class="body"><ul>
-          <li>Copy, move, rename, trash and undo, with progress; thumbnails; remote mounts.</li>
+          <li>Rename, delete, copy and paste; thumbnails; split view; remote mounts.</li>
         </ul></div>
         </div>
       </li>
@@ -715,6 +740,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li><a href="#drag">Drag and drop</a>: copy, move, link and trash onto folders, tabs and the sidebar, with a conflict dialog, progress, undo and atomic copies.</li>
             <li><a href="#sidebar">A sidebar</a> with places, network locations and drives; every entry can be hidden.</li>
             <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it, with a <a href="#preferences-config">Config page</a> for editing the file as text.</li>
             <li><code>raf config unset</code>.</li>

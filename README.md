@@ -16,8 +16,8 @@
 </div>
 
 > [!NOTE]
-> Raf is in **beta** and at its first milestone: it browses, it does not copy, move,
-> rename or delete anything yet.
+> Raf is in **beta**: it browses, and it copies, moves and links by drag and drop with
+> undo. Rename and delete are not there yet.
 
 Raf stays in memory as a small service and keeps one window built and hidden. `raf`
 only asks that service for a window over D-Bus, so it is on screen in about 25 ms.

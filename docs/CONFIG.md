@@ -137,6 +137,7 @@ toggle_hidden = []
 | `forward` | `<Alt>Right` |
 | `up` | `<Alt>Up` |
 | `home` | `<Alt>Home` |
+| `undo` | `<Control>z` |
 | `reload` | `F5`, `<Control>r` |
 | `edit_location` | `<Control>l` |
 | `toggle_hidden` | `<Control>h` |
