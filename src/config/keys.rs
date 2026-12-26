@@ -81,6 +81,12 @@ pub const ACTIONS: &[KeyAction] = &[
         "Show or hide hidden files.",
     ),
     key(
+        "preferences",
+        "app.preferences",
+        &["<Control>comma"],
+        "Open the preferences window.",
+    ),
+    key(
         "toggle_sidebar",
         "win.toggle-sidebar",
         &["F9"],

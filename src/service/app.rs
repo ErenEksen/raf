@@ -20,6 +20,7 @@ use crate::service::launcher;
 use crate::service::reload::{self, Snapshot};
 use crate::service::renderer;
 use crate::service::runtime::Runtime;
+use crate::ui::preferences;
 use crate::ui::styles::Styles;
 use crate::ui::window::Window;
 
@@ -35,6 +36,7 @@ struct Service {
     forces_colour_scheme: Cell<bool>,
     windows: RefCell<Vec<Rc<Window>>>,
     spare: RefCell<Option<Rc<Window>>>,
+    preferences: preferences::Shared,
 }
 
 fn report(snapshot: &Snapshot) {
@@ -95,6 +97,7 @@ impl Service {
             forces_colour_scheme: Cell::new(false),
             windows: RefCell::default(),
             spare: RefCell::default(),
+            preferences: Rc::default(),
         });
         if let Some(styles) = &service.styles {
             styles.set_user_styles(&snapshot.user_styles);
@@ -133,7 +136,21 @@ impl Service {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|application: &gtk::Application, _, _| application.quit())
             .build();
-        self.application.add_action_entries([new_window, quit]);
+        let open_preferences = gio::ActionEntry::builder("preferences")
+            .activate(glib::clone!(
+                #[weak(rename_to = service)]
+                self,
+                move |application: &gtk::Application, _, _| {
+                    preferences::present(
+                        &service.preferences,
+                        config::config_file(),
+                        application.active_window().as_ref(),
+                    );
+                }
+            ))
+            .build();
+        self.application
+            .add_action_entries([new_window, quit, open_preferences]);
         if census::is_requested() {
             let report = gio::ActionEntry::builder("census")
                 .activate(|_: &gtk::Application, _, _| {
@@ -208,6 +225,9 @@ impl Service {
 
     fn apply_snapshot(&self, snapshot: Snapshot) {
         report(&snapshot);
+        if let Some(open) = self.preferences.borrow().as_ref() {
+            open.refresh();
+        }
         if let Some(styles) = &self.styles {
             styles.set_user_styles(&snapshot.user_styles);
         }

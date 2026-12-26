@@ -87,6 +87,11 @@ impl Window {
             "win.view-grid",
         ));
         toolbar.append(&tool_button("list-add-symbolic", "New tab", "win.new-tab"));
+        toolbar.append(&tool_button(
+            "emblem-system-symbolic",
+            "Preferences",
+            "app.preferences",
+        ));
 
         let notebook = gtk::Notebook::new();
         notebook.add_css_class("raf-tabs");

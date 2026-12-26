@@ -172,11 +172,12 @@
         </div>
       </div>
       <div class="cat wide" id="features">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>5 articles</span></b><span>What Raf does, one article each.</span></div></div>
+        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>6 articles</span></b><span>What Raf does, one article each.</span></div></div>
         <div class="cat-list">
           <a href="#views">List and grid views</a>
           <a href="#tabs">Tabs and navigation</a>
           <a href="#sidebar">The sidebar</a>
+          <a href="#preferences">Preferences</a>
           <a href="#show-in-folder">Show in folder</a>
           <a href="#speed">How it stays fast</a>
         </div>
@@ -346,6 +347,14 @@ public = false
 network = false</pre></div></div>
   </section>
 
+  <section id="preferences" data-related="config config-edit sidebar">
+    <h2>Preferences</h2>
+    <p class="sub">Every setting in one window. <kbd>Ctrl</kbd> <kbd>,</kbd> or the gear button opens it.</p>
+    <p>The pages are View, Sidebar, Appearance, Colours, Shortcuts and Advanced. A change is written to <code>~/.config/raf/config.toml</code> the moment you make it, through the same path as <a href="#config-edit"><code>raf config set</code></a>: your comments and layout stay, and only that key changes. Every open window picks it up at once.</p>
+    <p>The file stays the only source of truth. Edit it by hand while the window is open and the window follows. A setting you have changed shows an undo arrow; it removes the key from the file so the default applies again, the same as <code>raf config unset</code>.</p>
+    <p>When Home Manager writes the file, the window shows the settings read-only and points you at <code>programs.raf.settings</code>. When the file has an error, it says so and Raf keeps the settings it had.</p>
+  </section>
+
   <section id="show-in-folder" data-related="service install">
     <h2>Show in folder</h2>
     <p class="sub">Raf answers <code>org.freedesktop.FileManager1</code>, so "Show in folder" in browsers, download managers and other apps opens Raf with the file selected.</p>
@@ -469,6 +478,7 @@ network = false</pre></div></div>
         <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>edit the location</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>H</kbd></td><td>show or hide hidden files</td></tr>
         <tr><td><kbd>F9</kbd></td><td>show or hide the sidebar</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>,</kbd></td><td>preferences</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>1</kbd></td><td>list view</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>2</kbd></td><td>grid view</td></tr>
       </table></div>
@@ -589,6 +599,7 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>reload</code></td><td><code>F5</code>, <code>&lt;Control&gt;r</code></td></tr>
         <tr><td><code>edit_location</code></td><td><code>&lt;Control&gt;l</code></td></tr>
         <tr><td><code>toggle_hidden</code></td><td><code>&lt;Control&gt;h</code></td></tr>
+        <tr><td><code>preferences</code></td><td><code>&lt;Control&gt;comma</code></td></tr>
         <tr><td><code>toggle_sidebar</code></td><td><code>F9</code></td></tr>
         <tr><td><code>list_view</code></td><td><code>&lt;Control&gt;1</code></td></tr>
         <tr><td><code>grid_view</code></td><td><code>&lt;Control&gt;2</code></td></tr>
@@ -605,8 +616,9 @@ toggle_hidden = []</pre></div></div>
     <p>Every key is in it, commented, with its default. Uncomment what you want to change.</p>
     <h3 id="edit-set">Change one key</h3>
     <div class="card"><div class="code"><pre>raf config set view.default grid
-raf config get sort.by</pre></div></div>
-    <p><code>set</code> keeps the rest of the file as it is, adds a missing table, and refuses a value that <code>check</code> would call an error.</p>
+raf config get sort.by
+raf config unset view.default</pre></div></div>
+    <p><code>set</code> keeps the rest of the file as it is, adds a missing table, and refuses a value that <code>check</code> would call an error. <code>unset</code> removes a key so its default applies again. <a href="#preferences">Preferences</a> writes the file the same way.</p>
     <h3 id="edit-check">Check it</h3>
     <div class="card"><div class="code"><pre>raf config check</pre></div></div>
     <div class="card"><div class="code"><pre>config.toml: line 2: warning: unknown key view.show_hiden; did you mean view.show_hidden?
@@ -701,7 +713,9 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
-            <li><a href="#sidebar">A sidebar</a> with places, network locations and drives.</li>
+            <li><a href="#sidebar">A sidebar</a> with places, network locations and drives; every entry can be hidden.</li>
+            <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it.</li>
+            <li><code>raf config unset</code>.</li>
             <li>Cairo is the default renderer, with <a href="#cfg-service-renderer"><code>service.renderer</code></a> to choose another.</li>
             <li>Closing a window no longer leaves the windows opened after it unresponsive.</li>
             <li><code>raf daemon</code>, <code>raf ping</code>, <code>raf quit</code>, <a href="#service"><code>raf service enable</code></a> and <a href="#cmd-log"><code>raf log</code></a>, with a structured log and <code>raf log --report</code> for bug reports.</li>

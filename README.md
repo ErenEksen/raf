@@ -83,6 +83,8 @@ raf config set view.default grid                  # change one key, keep your co
 raf config check                                  # list what is wrong
 ```
 
+Or press <kbd>Ctrl</kbd>+<kbd>,</kbd> for the preferences window, which writes the same file.
+
 `~/.config/raf/style.css` is loaded after the theme for anything the tokens don't
 cover. The full reference is [docs/CONFIG.md](docs/CONFIG.md).
 

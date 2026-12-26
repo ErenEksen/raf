@@ -19,6 +19,7 @@ raf config template            # print a commented config with every key and its
 raf config check [FILE]        # list problems; exits 1 if there is an error
 raf config get KEY             # print a value, for example: raf config get sort.by
 raf config set KEY VALUE       # change a value and keep comments and layout
+raf config unset KEY           # remove a key so its default applies
 ```
 
 `check` reports two kinds of problems. A **warning** is an unknown key or a number
@@ -34,6 +35,10 @@ config.toml: line 9: error: view.default = "tree" is not one of "list" or "grid"
 
 `set` refuses a value that `check` would call an error, and refuses to write a file
 that Home Manager manages.
+
+The preferences window (<kbd>Ctrl</kbd>+<kbd>,</kbd>) writes the file through the same
+path as `set` and `unset`, and follows it when it changes on disk. It is read-only when
+Home Manager manages the file.
 
 When the file sets `service.renderer`, `check` adds a note that the service has to
 restart for it.
@@ -133,6 +138,7 @@ toggle_hidden = []
 | `reload` | `F5`, `<Control>r` |
 | `edit_location` | `<Control>l` |
 | `toggle_hidden` | `<Control>h` |
+| `preferences` | `<Control>comma` |
 | `toggle_sidebar` | `F9` |
 | `list_view` | `<Control>1` |
 | `grid_view` | `<Control>2` |

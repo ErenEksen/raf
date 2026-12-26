@@ -1,0 +1,873 @@
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::{Rc, Weak};
+use std::time::Duration;
+
+use gtk::gdk;
+use gtk::glib;
+use gtk::prelude::*;
+
+use crate::config::check;
+use crate::config::settings::{self, Kind, Setting, Value};
+use crate::config::store;
+
+const SPIN_DELAY: Duration = Duration::from_millis(400);
+
+struct Group {
+    title: &'static str,
+    keys: &'static [&'static str],
+    compact: bool,
+}
+
+struct PageSpec {
+    id: &'static str,
+    title: &'static str,
+    icon: &'static str,
+    summary: &'static str,
+    holds: fn(&str) -> bool,
+    groups: &'static [Group],
+}
+
+const fn group(title: &'static str, keys: &'static [&'static str]) -> Group {
+    Group {
+        title,
+        keys,
+        compact: false,
+    }
+}
+
+const fn compact(title: &'static str, keys: &'static [&'static str]) -> Group {
+    Group {
+        title,
+        keys,
+        compact: true,
+    }
+}
+
+const PAGES: &[PageSpec] = &[
+    PageSpec {
+        id: "view",
+        title: "View",
+        icon: "view-list-symbolic",
+        summary: "How folders are laid out and sorted.",
+        holds: |key| key.starts_with("view.") || key.starts_with("sort."),
+        groups: &[
+            group(
+                "Layout",
+                &["view.default", "view.show_hidden", "view.folders_first"],
+            ),
+            group("Icons", &["view.list_icon_size", "view.grid_icon_size"]),
+            group("Sorting", &["sort.by", "sort.order"]),
+        ],
+    },
+    PageSpec {
+        id: "sidebar",
+        title: "Sidebar",
+        icon: "sidebar-show-symbolic",
+        summary: "What the sidebar shows, and how wide it is.",
+        holds: |key| key.starts_with("sidebar."),
+        groups: &[
+            group("Sidebar", &["sidebar.show", "sidebar.width"]),
+            compact(
+                "Places",
+                &[
+                    "sidebar.home",
+                    "sidebar.desktop",
+                    "sidebar.downloads",
+                    "sidebar.documents",
+                    "sidebar.music",
+                    "sidebar.pictures",
+                    "sidebar.videos",
+                    "sidebar.templates",
+                    "sidebar.public",
+                    "sidebar.bookmarks",
+                    "sidebar.trash",
+                ],
+            ),
+            compact("Sections", &["sidebar.network", "sidebar.devices"]),
+        ],
+    },
+    PageSpec {
+        id: "appearance",
+        title: "Appearance",
+        icon: "preferences-desktop-appearance-symbolic",
+        summary: "Theme, type and shape.",
+        holds: |key| {
+            matches!(
+                key,
+                "appearance"
+                    | "theme.font_family"
+                    | "theme.font_size"
+                    | "theme.radius"
+                    | "theme.row_spacing"
+            )
+        },
+        groups: &[
+            group("Theme", &["appearance"]),
+            group("Text", &["theme.font_family", "theme.font_size"]),
+            group("Shape", &["theme.radius", "theme.row_spacing"]),
+        ],
+    },
+    PageSpec {
+        id: "colours",
+        title: "Colours",
+        icon: "color-select-symbolic",
+        summary: "The palette for each theme. Changes show at once.",
+        holds: |key| key.starts_with("theme.dark.") || key.starts_with("theme.light."),
+        groups: &[],
+    },
+    PageSpec {
+        id: "keys",
+        title: "Shortcuts",
+        icon: "preferences-desktop-keyboard-shortcuts-symbolic",
+        summary: "Separate several shortcuts with commas, like F5, <Control>r.",
+        holds: |key| key.starts_with("keys."),
+        groups: &[
+            compact(
+                "Windows and tabs",
+                &[
+                    "keys.new_window",
+                    "keys.close_window",
+                    "keys.new_tab",
+                    "keys.close_tab",
+                    "keys.next_tab",
+                    "keys.previous_tab",
+                ],
+            ),
+            compact(
+                "Moving around",
+                &[
+                    "keys.back",
+                    "keys.forward",
+                    "keys.up",
+                    "keys.home",
+                    "keys.reload",
+                    "keys.edit_location",
+                ],
+            ),
+            compact(
+                "View",
+                &[
+                    "keys.list_view",
+                    "keys.grid_view",
+                    "keys.toggle_hidden",
+                    "keys.toggle_sidebar",
+                    "keys.preferences",
+                ],
+            ),
+        ],
+    },
+    PageSpec {
+        id: "advanced",
+        title: "Advanced",
+        icon: "preferences-other-symbolic",
+        summary: "Window size, caching and drawing.",
+        holds: |key| {
+            key.starts_with("window.") || key.starts_with("cache.") || key.starts_with("service.")
+        },
+        groups: &[
+            group("New windows", &["window.width", "window.height"]),
+            group("Cache", &["cache.max_folders", "cache.max_entries"]),
+            group("Drawing", &["service.renderer"]),
+        ],
+    },
+];
+
+const TITLES: &[(&str, &str)] = &[
+    ("appearance", "Theme"),
+    ("view.default", "Default view"),
+    ("view.list_icon_size", "List icons"),
+    ("view.grid_icon_size", "Grid icons"),
+    ("sort.by", "Sort by"),
+    ("sort.order", "Order"),
+    ("sidebar.show", "Show the sidebar"),
+    ("theme.font_family", "Font"),
+    ("theme.radius", "Corner radius"),
+    ("cache.max_folders", "Cached folders"),
+    ("cache.max_entries", "Cached entries"),
+    ("service.renderer", "Renderer"),
+];
+
+const ICONS: &[(&str, &str)] = &[
+    ("sidebar.home", "user-home-symbolic"),
+    ("sidebar.desktop", "user-desktop-symbolic"),
+    ("sidebar.downloads", "folder-download-symbolic"),
+    ("sidebar.templates", "folder-templates-symbolic"),
+    ("sidebar.public", "folder-publicshare-symbolic"),
+    ("sidebar.documents", "folder-documents-symbolic"),
+    ("sidebar.music", "folder-music-symbolic"),
+    ("sidebar.pictures", "folder-pictures-symbolic"),
+    ("sidebar.videos", "folder-videos-symbolic"),
+    ("sidebar.bookmarks", "user-bookmarks-symbolic"),
+    ("sidebar.trash", "user-trash-symbolic"),
+    ("sidebar.network", "network-workgroup-symbolic"),
+    ("sidebar.devices", "drive-harddisk-symbolic"),
+];
+
+#[cfg(test)]
+fn page_of(key: &str) -> Option<&'static str> {
+    PAGES
+        .iter()
+        .find(|page| (page.holds)(key))
+        .map(|page| page.id)
+}
+
+fn capitalised(words: &str) -> String {
+    let mut letters = words.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
+}
+
+pub fn title_of(setting: &Setting) -> String {
+    if let Some((_, title)) = TITLES.iter().find(|(key, _)| *key == setting.key) {
+        return title.to_string();
+    }
+    capitalised(&setting.name().replace('_', " "))
+}
+
+pub fn choice_label(choice: &str) -> String {
+    match choice {
+        "gl" => "GL".to_string(),
+        other => capitalised(other),
+    }
+}
+
+pub fn colour_text(rgba: &gdk::RGBA) -> String {
+    let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let mut text = format!(
+        "#{:02x}{:02x}{:02x}",
+        byte(rgba.red()),
+        byte(rgba.green()),
+        byte(rgba.blue())
+    );
+    if byte(rgba.alpha()) != 255 {
+        text.push_str(&format!("{:02x}", byte(rgba.alpha())));
+    }
+    text
+}
+
+pub fn input_of(value: &Value) -> String {
+    match value {
+        Value::Bool(flag) => flag.to_string(),
+        Value::Int(number) => number.to_string(),
+        Value::Text(text) => text.clone(),
+        Value::List(items) => items.join(", "),
+    }
+}
+
+enum Control {
+    Switch(gtk::Switch),
+    Spin(gtk::SpinButton),
+    Segments(Vec<gtk::ToggleButton>, &'static [&'static str]),
+    Entry(gtk::Entry),
+    Colour(gtk::ColorDialogButton, gtk::Label),
+}
+
+struct Row {
+    setting: &'static Setting,
+    control: Control,
+    reset: gtk::Button,
+    line: gtk::Box,
+    pending: Cell<Option<glib::SourceId>>,
+}
+
+pub struct Preferences {
+    window: gtk::Window,
+    path: PathBuf,
+    rows: RefCell<Vec<Rc<Row>>>,
+    banner: gtk::Label,
+    message: gtk::Label,
+    status: gtk::Box,
+    pages: gtk::Stack,
+    updating: Cell<bool>,
+}
+
+fn control_for(setting: &Setting) -> Control {
+    match setting.kind {
+        Kind::Bool => Control::Switch(gtk::Switch::new()),
+        Kind::Int { min, max } => {
+            let spin = gtk::SpinButton::with_range(min as f64, max as f64, 1.0);
+            spin.set_numeric(true);
+            spin.set_width_chars(if max > 9999 { 7 } else { 4 });
+            Control::Spin(spin)
+        }
+        Kind::Choice(choices) => {
+            let mut buttons: Vec<gtk::ToggleButton> = Vec::new();
+            for choice in choices {
+                let button = gtk::ToggleButton::with_label(&choice_label(choice));
+                if let Some(first) = buttons.first() {
+                    button.set_group(Some(first));
+                }
+                buttons.push(button);
+            }
+            Control::Segments(buttons, choices)
+        }
+        Kind::Text | Kind::Keys => {
+            let entry = gtk::Entry::new();
+            entry.set_width_chars(if setting.kind == Kind::Keys { 32 } else { 22 });
+            if setting.kind == Kind::Keys {
+                entry.add_css_class("raf-pref-keys");
+            } else {
+                entry.set_placeholder_text(Some("Desktop font"));
+            }
+            Control::Entry(entry)
+        }
+        Kind::Colour => {
+            let hex = gtk::Label::new(None);
+            hex.add_css_class("raf-pref-hex");
+            Control::Colour(
+                gtk::ColorDialogButton::new(Some(gtk::ColorDialog::new())),
+                hex,
+            )
+        }
+    }
+}
+
+impl Control {
+    fn widget(&self) -> gtk::Widget {
+        match self {
+            Self::Switch(switch) => switch.clone().upcast(),
+            Self::Spin(spin) => spin.clone().upcast(),
+            Self::Segments(buttons, _) => {
+                let frame = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+                frame.add_css_class("raf-segmented");
+                for button in buttons {
+                    frame.append(button);
+                }
+                frame.upcast()
+            }
+            Self::Entry(entry) => entry.clone().upcast(),
+            Self::Colour(button, hex) => {
+                let pair = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+                pair.append(hex);
+                pair.append(button);
+                pair.upcast()
+            }
+        }
+    }
+
+    fn show(&self, value: Option<&Value>) {
+        match (self, value) {
+            (Self::Switch(switch), Some(Value::Bool(flag))) => switch.set_active(*flag),
+            (Self::Spin(spin), Some(Value::Int(number))) => spin.set_value(*number as f64),
+            (Self::Segments(buttons, choices), Some(Value::Text(text))) => {
+                if let Some(index) = choices.iter().position(|choice| choice == text) {
+                    buttons[index].set_active(true);
+                }
+            }
+            (Self::Entry(entry), Some(value)) => entry.set_text(&input_of(value)),
+            (Self::Entry(entry), None) => entry.set_text(""),
+            (Self::Colour(button, hex), Some(Value::Text(text))) => {
+                if let Ok(rgba) = gdk::RGBA::parse(text.as_str()) {
+                    button.set_rgba(&rgba);
+                }
+                hex.set_text(text);
+            }
+            _ => {}
+        }
+    }
+
+    fn input(&self) -> String {
+        match self {
+            Self::Switch(switch) => switch.is_active().to_string(),
+            Self::Spin(spin) => (spin.value().round() as i64).to_string(),
+            Self::Segments(buttons, choices) => buttons
+                .iter()
+                .position(|button| button.is_active())
+                .and_then(|index| choices.get(index))
+                .map_or_else(String::new, |choice| choice.to_string()),
+            Self::Entry(entry) => entry.text().to_string(),
+            Self::Colour(button, _) => colour_text(&button.rgba()),
+        }
+    }
+}
+
+fn label(text: &str, class: &str) -> gtk::Label {
+    let label = gtk::Label::new(Some(text));
+    label.set_xalign(0.0);
+    label.add_css_class(class);
+    label
+}
+
+fn card() -> gtk::Box {
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    card.add_css_class("raf-pref-card");
+    card
+}
+
+impl Preferences {
+    pub fn new(path: PathBuf) -> Rc<Self> {
+        let window = gtk::Window::new();
+        window.set_title(Some("Raf Preferences"));
+        window.add_css_class("raf-window");
+        window.add_css_class("raf-preferences");
+        window.set_default_size(880, 640);
+
+        let pages = gtk::Stack::new();
+        pages.set_vexpand(true);
+        pages.set_hexpand(true);
+        pages.set_transition_type(gtk::StackTransitionType::Crossfade);
+        pages.set_transition_duration(140);
+
+        let banner = label("", "raf-pref-banner");
+        banner.set_wrap(true);
+        banner.set_visible(false);
+
+        let message = label("", "raf-pref-message");
+        message.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        message.set_hexpand(true);
+        let status = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        status.add_css_class("raf-statusbar");
+        status.append(&message);
+        status.set_visible(false);
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.append(&banner);
+        content.append(&pages);
+        content.append(&status);
+
+        let navigation = gtk::ListBox::new();
+        navigation.add_css_class("raf-sidebar-list");
+        navigation.set_selection_mode(gtk::SelectionMode::Single);
+        let heading = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        heading.add_css_class("raf-sidebar-heading");
+        heading.append(&gtk::Label::new(Some("Preferences")));
+        let where_label = label(&path.display().to_string(), "raf-pref-path");
+        where_label.set_ellipsize(gtk::pango::EllipsizeMode::Start);
+        where_label.set_tooltip_text(Some(&path.display().to_string()));
+        let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        column.append(&heading);
+        column.append(&navigation);
+        let spacer = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        spacer.set_vexpand(true);
+        column.append(&spacer);
+        column.append(&where_label);
+        let side = gtk::ScrolledWindow::new();
+        side.add_css_class("raf-sidebar");
+        side.set_hscrollbar_policy(gtk::PolicyType::Never);
+        side.set_child(Some(&column));
+
+        let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+        paned.add_css_class("raf-paned");
+        paned.set_start_child(Some(&side));
+        paned.set_end_child(Some(&content));
+        paned.set_resize_start_child(false);
+        paned.set_shrink_start_child(false);
+        paned.set_position(196);
+        window.set_child(Some(&paned));
+
+        let this = Rc::new(Self {
+            window,
+            path,
+            rows: RefCell::default(),
+            banner,
+            message,
+            status,
+            pages,
+            updating: Cell::new(false),
+        });
+        this.build_pages(&navigation);
+        this.refresh();
+        this
+    }
+
+    pub fn widget(&self) -> &gtk::Window {
+        &self.window
+    }
+
+    fn build_pages(self: &Rc<Self>, navigation: &gtk::ListBox) {
+        for page in PAGES {
+            let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            body.add_css_class("raf-pref-page");
+            let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+            header.add_css_class("raf-pref-header");
+            let words = gtk::Box::new(gtk::Orientation::Vertical, 4);
+            words.set_hexpand(true);
+            words.append(&label(page.title, "raf-pref-page-title"));
+            words.append(&label(page.summary, "raf-pref-page-summary"));
+            header.append(&words);
+            body.append(&header);
+
+            if page.id == "colours" {
+                self.build_colours(&body, &header);
+            } else {
+                self.build_groups(page, &body);
+            }
+
+            let clamp = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            clamp.set_halign(gtk::Align::Fill);
+            clamp.append(&body);
+            let scroller = gtk::ScrolledWindow::new();
+            scroller.set_hscrollbar_policy(gtk::PolicyType::Never);
+            scroller.set_child(Some(&clamp));
+            self.pages.add_named(&scroller, Some(page.id));
+
+            let entry = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            entry.append(&gtk::Image::from_icon_name(page.icon));
+            entry.append(&gtk::Label::new(Some(page.title)));
+            let row = gtk::ListBoxRow::new();
+            row.set_child(Some(&entry));
+            row.set_widget_name(page.id);
+            navigation.append(&row);
+        }
+        let pages = self.pages.clone();
+        navigation.connect_row_selected(move |list, selected| {
+            let mut child = list.first_child();
+            while let Some(widget) = child {
+                widget.remove_css_class("current");
+                child = widget.next_sibling();
+            }
+            if let Some(row) = selected {
+                row.add_css_class("current");
+                pages.set_visible_child_name(&row.widget_name());
+            }
+        });
+        navigation.select_row(navigation.row_at_index(0).as_ref());
+    }
+
+    fn build_groups(self: &Rc<Self>, page: &PageSpec, body: &gtk::Box) {
+        let mut placed: Vec<&str> = Vec::new();
+        for spec in page.groups {
+            let members: Vec<&'static Setting> = spec
+                .keys
+                .iter()
+                .filter_map(|key| settings::find(key))
+                .collect();
+            if members.is_empty() {
+                continue;
+            }
+            placed.extend(members.iter().map(|setting| setting.key.as_str()));
+            self.append_group(body, spec.title, &members, spec.compact);
+        }
+        let rest: Vec<&'static Setting> = settings::all()
+            .iter()
+            .filter(|setting| setting.default.is_some())
+            .filter(|setting| (page.holds)(&setting.key))
+            .filter(|setting| !placed.contains(&setting.key.as_str()))
+            .collect();
+        if !rest.is_empty() {
+            let title = if page.id == "keys" { "Tabs" } else { "More" };
+            self.append_group(body, title, &rest, true);
+        }
+    }
+
+    fn build_colours(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {
+        let variants = gtk::Stack::new();
+        variants.set_transition_type(gtk::StackTransitionType::Crossfade);
+        variants.set_transition_duration(140);
+        let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        switcher.add_css_class("raf-segmented");
+        switcher.set_valign(gtk::Align::Center);
+        let mut first: Option<gtk::ToggleButton> = None;
+        for (variant, title) in [("dark", "Dark"), ("light", "Light")] {
+            let members: Vec<&'static Setting> = settings::all()
+                .iter()
+                .filter(|setting| setting.section() == format!("theme.{variant}"))
+                .collect();
+            let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            self.append_group(&holder, &format!("{title} palette"), &members, true);
+            variants.add_named(&holder, Some(variant));
+
+            let button = gtk::ToggleButton::with_label(title);
+            if let Some(leader) = &first {
+                button.set_group(Some(leader));
+            } else {
+                button.set_active(true);
+                first = Some(button.clone());
+            }
+            let stack = variants.clone();
+            button.connect_toggled(move |button| {
+                if button.is_active() {
+                    stack.set_visible_child_name(variant);
+                }
+            });
+            switcher.append(&button);
+        }
+        header.append(&switcher);
+        body.append(&variants);
+    }
+
+    fn append_group(
+        self: &Rc<Self>,
+        body: &gtk::Box,
+        title: &str,
+        members: &[&'static Setting],
+        compact: bool,
+    ) {
+        body.append(&label(title, "raf-pref-group"));
+        let surface = card();
+        for setting in members {
+            surface.append(&self.build_row(setting, compact));
+        }
+        body.append(&surface);
+    }
+
+    fn build_row(self: &Rc<Self>, setting: &'static Setting, compact: bool) -> gtk::Box {
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        line.add_css_class("raf-pref-row");
+        line.set_tooltip_text(Some(&setting.key));
+        if compact {
+            line.add_css_class("compact");
+        }
+        if let Some((_, icon)) = ICONS.iter().find(|(key, _)| *key == setting.key) {
+            let image = gtk::Image::from_icon_name(icon);
+            image.add_css_class("raf-pref-icon");
+            line.append(&image);
+        }
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        text.set_hexpand(true);
+        text.set_valign(gtk::Align::Center);
+        text.append(&label(&title_of(setting), "raf-pref-title"));
+        if !compact {
+            let summary = label(&setting.summary, "raf-pref-summary");
+            summary.set_wrap(true);
+            text.append(&summary);
+        }
+        line.append(&text);
+
+        let reset = gtk::Button::from_icon_name("edit-undo-symbolic");
+        reset.set_tooltip_text(Some("Use the default"));
+        reset.set_valign(gtk::Align::Center);
+        reset.add_css_class("raf-pref-reset");
+        line.append(&reset);
+
+        let control = control_for(setting);
+        let widget = control.widget();
+        widget.set_valign(gtk::Align::Center);
+        line.append(&widget);
+
+        let row = Rc::new(Row {
+            setting,
+            control,
+            reset: reset.clone(),
+            line: line.clone(),
+            pending: Cell::new(None),
+        });
+        self.connect_row(&row);
+        let weak = Rc::downgrade(self);
+        let key = setting.key.clone();
+        reset.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                let outcome = store::unset(&preferences.path, &key);
+                preferences.finish(
+                    &key,
+                    outcome.map(|()| Some(format!("{key} now uses its default"))),
+                );
+            }
+        });
+        self.rows.borrow_mut().push(row);
+        line
+    }
+
+    fn connect_row(self: &Rc<Self>, row: &Rc<Row>) {
+        let weak = Rc::downgrade(self);
+        let target = Rc::downgrade(row);
+        let commit = move || {
+            if let (Some(preferences), Some(row)) = (weak.upgrade(), target.upgrade()) {
+                preferences.commit(&row);
+            }
+        };
+        match &row.control {
+            Control::Switch(switch) => {
+                switch.connect_active_notify(move |_| commit());
+            }
+            Control::Segments(buttons, _) => {
+                for button in buttons {
+                    let chosen = commit.clone();
+                    button.connect_toggled(move |button| {
+                        if button.is_active() {
+                            chosen();
+                        }
+                    });
+                }
+            }
+            Control::Colour(button, _) => {
+                button.connect_rgba_notify(move |_| commit());
+            }
+            Control::Entry(entry) => {
+                let on_enter = commit.clone();
+                entry.connect_activate(move |_| on_enter());
+                let focus = gtk::EventControllerFocus::new();
+                focus.connect_leave(move |_| commit());
+                entry.add_controller(focus);
+            }
+            Control::Spin(spin) => {
+                let delayed = Rc::downgrade(row);
+                spin.connect_value_changed(move |_| {
+                    let Some(row) = delayed.upgrade() else {
+                        return;
+                    };
+                    if let Some(id) = row.pending.take() {
+                        id.remove();
+                    }
+                    let later = commit.clone();
+                    let waiting = Rc::downgrade(&row);
+                    let id = glib::timeout_add_local_once(SPIN_DELAY, move || {
+                        if let Some(row) = waiting.upgrade() {
+                            row.pending.take();
+                        }
+                        later();
+                    });
+                    row.pending.set(Some(id));
+                });
+            }
+        }
+    }
+
+    fn commit(&self, row: &Row) {
+        if self.updating.get() {
+            return;
+        }
+        let input = row.control.input();
+        let text = store::read(&self.path).unwrap_or_default();
+        let current = check::check(&text)
+            .values
+            .get(&row.setting.key)
+            .or(row.setting.default.as_ref())
+            .map(input_of);
+        if current.as_deref() == Some(input.as_str()) {
+            return;
+        }
+        let outcome = store::set(&self.path, &row.setting.key, &input).map(|written| written.note);
+        self.finish(&row.setting.key, outcome);
+    }
+
+    fn finish(&self, key: &str, outcome: Result<Option<String>, String>) {
+        self.status.set_visible(true);
+        match outcome {
+            Ok(note) => {
+                let text = note.unwrap_or_else(|| format!("Saved {key}"));
+                self.message.set_text(&text);
+                self.message.remove_css_class("raf-pref-error");
+            }
+            Err(problem) => {
+                self.message.set_text(&problem);
+                self.message.add_css_class("raf-pref-error");
+            }
+        }
+        self.refresh();
+    }
+
+    pub fn refresh(&self) {
+        let managed = store::is_managed(&self.path);
+        let text = store::read(&self.path).unwrap_or_default();
+        let checked = check::check(&text);
+        let broken = check::has_errors(&checked.diagnostics);
+        if managed {
+            self.banner.set_text(
+                "This config is written by Home Manager, so it is shown read-only. Change programs.raf.settings instead.",
+            );
+        } else if broken {
+            self.banner.set_text(
+                "config.toml has errors, so Raf keeps the last good settings. Run raf config check to see them.",
+            );
+        }
+        self.banner.set_visible(managed || broken);
+        self.pages.set_sensitive(!managed);
+
+        self.updating.set(true);
+        for row in self.rows.borrow().iter() {
+            let set_in_file = checked.values.get(&row.setting.key);
+            row.control
+                .show(set_in_file.or(row.setting.default.as_ref()));
+            row.reset
+                .set_opacity(if set_in_file.is_some() { 1.0 } else { 0.0 });
+            row.reset.set_can_target(set_in_file.is_some());
+            row.reset.set_can_focus(set_in_file.is_some());
+            if set_in_file.is_some() {
+                row.line.add_css_class("changed");
+            } else {
+                row.line.remove_css_class("changed");
+            }
+        }
+        self.updating.set(false);
+    }
+}
+
+pub type Shared = Rc<RefCell<Option<Rc<Preferences>>>>;
+
+pub fn present(shared: &Shared, path: PathBuf, parent: Option<&gtk::Window>) {
+    let existing = shared.borrow().clone();
+    let preferences = existing.unwrap_or_else(|| {
+        let created = Preferences::new(path);
+        let holder: Weak<RefCell<Option<Rc<Preferences>>>> = Rc::downgrade(shared);
+        created.widget().connect_close_request(move |_| {
+            if let Some(holder) = holder.upgrade() {
+                holder.replace(None);
+            }
+            glib::Propagation::Proceed
+        });
+        shared.replace(Some(Rc::clone(&created)));
+        created
+    });
+    preferences.widget().set_transient_for(parent);
+    preferences.widget().present();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_setting_with_a_default_has_a_page() {
+        for setting in settings::all() {
+            if setting.default.is_some() {
+                assert!(page_of(&setting.key).is_some(), "{}", setting.key);
+            }
+        }
+        assert_eq!(page_of("theme.accent"), None);
+        assert_eq!(page_of("sidebar.trash"), Some("sidebar"));
+        assert_eq!(page_of("theme.dark.accent"), Some("colours"));
+    }
+
+    #[test]
+    fn grouped_keys_exist_and_sit_on_their_page() {
+        for page in PAGES {
+            for spec in page.groups {
+                for key in spec.keys {
+                    if key.starts_with("keys.") && settings::find(key).is_none() {
+                        continue;
+                    }
+                    assert!(settings::find(key).is_some(), "{key}");
+                    assert_eq!(page_of(key), Some(page.id), "{key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn values_turn_back_into_the_input_set_reads() {
+        assert_eq!(input_of(&Value::Bool(true)), "true");
+        assert_eq!(input_of(&Value::Int(48)), "48");
+        assert_eq!(
+            input_of(&Value::List(vec!["F5".into(), "<Control>r".into()])),
+            "F5, <Control>r"
+        );
+    }
+
+    #[test]
+    fn colours_are_written_as_hex() {
+        assert_eq!(colour_text(&gdk::RGBA::new(1.0, 0.5, 0.0, 1.0)), "#ff8000");
+        assert_eq!(
+            colour_text(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.5)),
+            "#00000080"
+        );
+    }
+
+    #[test]
+    fn titles_and_choices_read_as_words() {
+        assert_eq!(
+            title_of(settings::find("view.show_hidden").unwrap()),
+            "Show hidden"
+        );
+        assert_eq!(
+            title_of(settings::find("view.default").unwrap()),
+            "Default view"
+        );
+        assert_eq!(title_of(settings::find("keys.tab_2").unwrap()), "Tab 2");
+        assert_eq!(choice_label("gl"), "GL");
+        assert_eq!(choice_label("descending"), "Descending");
+    }
+}

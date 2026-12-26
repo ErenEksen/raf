@@ -331,3 +331,288 @@ list.raf-sidebar-list > row.current image {
   background-color: var(--raf-mounted);
   opacity: 1;
 }
+
+.raf-pref-page {
+  padding: 28px 32px 32px 32px;
+}
+
+.raf-pref-header {
+  margin-bottom: 8px;
+}
+
+.raf-pref-page-title {
+  color: var(--raf-bright);
+  font-size: 1.55em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.raf-pref-page-summary {
+  color: var(--raf-dim);
+}
+
+.raf-pref-group {
+  color: var(--raf-dim);
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 22px 0 8px 4px;
+}
+
+.raf-pref-card {
+  background-color: color-mix(in srgb, var(--raf-panel) 70%, var(--raf-ground));
+  border: 1px solid var(--raf-rule);
+  border-radius: calc(var(--raf-radius) * 2 + 4px);
+}
+
+.raf-pref-row {
+  padding: 12px 16px;
+  min-height: 38px;
+  border-bottom: 1px solid color-mix(in srgb, var(--raf-rule) 70%, transparent);
+}
+
+.raf-pref-row:last-child {
+  border-bottom: none;
+}
+
+.raf-pref-row.compact {
+  padding: 7px 16px;
+  min-height: 32px;
+}
+
+.raf-pref-title {
+  color: var(--raf-text);
+  font-weight: 500;
+}
+
+.raf-pref-row.changed .raf-pref-title {
+  color: var(--raf-bright);
+}
+
+.raf-pref-summary {
+  color: var(--raf-dim);
+  font-size: 0.92em;
+}
+
+.raf-pref-icon {
+  color: var(--raf-dim);
+}
+
+.raf-pref-path {
+  color: var(--raf-dim);
+  font-size: 0.85em;
+  padding: 10px 14px;
+  opacity: 0.8;
+}
+
+.raf-pref-banner {
+  background-color: color-mix(in srgb, var(--raf-accent) 12%, var(--raf-panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--raf-accent) 35%, var(--raf-rule));
+  color: var(--raf-text);
+  padding: 10px 32px;
+}
+
+.raf-preferences entry,
+.raf-preferences spinbutton {
+  background-color: var(--raf-raised);
+  color: var(--raf-text);
+  caret-color: var(--raf-accent);
+  border: 1px solid var(--raf-edge);
+  border-radius: calc(var(--raf-radius) + 2px);
+  box-shadow: none;
+  outline: none;
+  min-height: 30px;
+  padding: 0 10px;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.raf-preferences entry:hover,
+.raf-preferences spinbutton:hover {
+  border-color: color-mix(in srgb, var(--raf-dim) 55%, var(--raf-edge));
+}
+
+.raf-preferences entry:focus-within,
+.raf-preferences spinbutton:focus-within {
+  border-color: var(--raf-accent);
+}
+
+.raf-preferences entry selection,
+.raf-preferences spinbutton selection {
+  background-color: var(--raf-select-raised);
+  color: var(--raf-bright);
+}
+
+.raf-preferences entry.raf-pref-keys {
+  font-family: monospace;
+  font-size: 0.92em;
+}
+
+.raf-preferences spinbutton {
+  padding: 0 0 0 10px;
+}
+
+.raf-preferences spinbutton > text {
+  min-width: 36px;
+}
+
+.raf-preferences spinbutton > button {
+  background: none;
+  border: none;
+  border-left: 1px solid var(--raf-edge);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--raf-dim);
+  min-width: 26px;
+  padding: 0;
+}
+
+.raf-preferences spinbutton > button:last-child {
+  border-radius: 0 calc(var(--raf-radius) + 1px) calc(var(--raf-radius) + 1px) 0;
+}
+
+.raf-preferences spinbutton > button:hover {
+  background-color: var(--raf-hover);
+  color: var(--raf-text);
+}
+
+.raf-preferences spinbutton > button:disabled {
+  opacity: 0.35;
+}
+
+.raf-preferences switch {
+  background-color: var(--raf-edge);
+  border: none;
+  border-radius: 999px;
+  box-shadow: none;
+  outline: none;
+  padding: 3px;
+  min-width: 36px;
+  min-height: 18px;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.raf-preferences switch:hover {
+  background-color: color-mix(in srgb, var(--raf-dim) 40%, var(--raf-edge));
+}
+
+.raf-preferences switch:checked {
+  background-color: var(--raf-accent);
+}
+
+.raf-preferences switch image {
+  opacity: 0;
+}
+
+.raf-preferences switch > slider {
+  background-image: none;
+  background-color: var(--raf-bright);
+  border: none;
+  border-radius: 999px;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.raf-preferences switch:checked > slider {
+  background-image: none;
+  background-color: #ffffff;
+}
+
+.raf-preferences switch:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--raf-accent) 72%, transparent);
+  outline-offset: 2px;
+}
+
+.raf-segmented {
+  background-color: var(--raf-ground);
+  border: 1px solid var(--raf-rule);
+  border-radius: calc(var(--raf-radius) + 3px);
+  padding: 2px;
+}
+
+.raf-segmented > button {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: calc(var(--raf-radius) + 1px);
+  box-shadow: none;
+  outline: none;
+  color: var(--raf-dim);
+  font-weight: 500;
+  min-height: 26px;
+  padding: 0 12px;
+  transition: color 140ms, background-color 140ms;
+}
+
+.raf-segmented > button:hover {
+  color: var(--raf-text);
+}
+
+.raf-segmented > button:checked {
+  background-color: var(--raf-select-raised);
+  border-color: var(--raf-edge);
+  color: var(--raf-bright);
+}
+
+.raf-segmented > button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--raf-accent) 72%, transparent);
+  outline-offset: -1px;
+}
+
+.raf-preferences colordialogbutton > button {
+  background: var(--raf-raised);
+  border: 1px solid var(--raf-edge);
+  border-radius: calc(var(--raf-radius) + 2px);
+  box-shadow: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 3px;
+}
+
+.raf-preferences colordialogbutton > button:hover {
+  border-color: color-mix(in srgb, var(--raf-dim) 55%, var(--raf-edge));
+}
+
+.raf-preferences colordialogbutton swatch {
+  min-width: 40px;
+  min-height: 20px;
+  border-radius: var(--raf-radius);
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25);
+}
+
+.raf-pref-hex {
+  color: var(--raf-dim);
+  font-family: monospace;
+  font-size: 0.9em;
+}
+
+.raf-pref-reset {
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--raf-dim);
+  border-radius: 999px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  transition: opacity 140ms;
+}
+
+.raf-pref-reset:hover {
+  background-color: var(--raf-hover);
+  color: var(--raf-text);
+}
+
+.raf-pref-message {
+  color: var(--raf-dim);
+}
+
+.raf-pref-error {
+  color: #e2715a;
+}
+
+.raf-preferences stack:disabled {
+  opacity: 0.55;
+}
