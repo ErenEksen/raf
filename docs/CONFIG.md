@@ -1,0 +1,182 @@
+# Configuration
+
+Raf reads two files, both optional:
+
+| File | Purpose |
+|---|---|
+| `~/.config/raf/config.toml` | Settings, keys and theme tokens |
+| `~/.config/raf/style.css` | Your own GTK CSS, loaded after the theme |
+
+`$XDG_CONFIG_HOME` is honoured. The running service watches both files and applies a
+change within a moment of saving it; nothing needs a restart. If `config.toml` has an
+error, Raf logs it, keeps the last good settings and waits for the next save.
+
+## The `raf config` command
+
+```sh
+raf config template            # print a commented config with every key and its default
+raf config check [FILE]        # list problems; exits 1 if there is an error
+raf config get KEY             # print a value, for example: raf config get sort.by
+raf config set KEY VALUE       # change a value and keep comments and layout
+```
+
+`check` reports two kinds of problems. A **warning** is an unknown key or a number
+outside its range; the number is clamped and the rest of the file applies. An
+**error** is a value of the wrong type, an unknown choice, a bad colour or a bad key
+name, or a TOML syntax error.
+
+```
+config.toml: line 2: warning: unknown key view.show_hiden; did you mean view.show_hidden?
+config.toml: line 5: warning: view.list_icon_size = 999 is outside 12 to 64; using 64
+config.toml: line 9: error: view.default = "tree" is not one of "list" or "grid"
+```
+
+`set` refuses a value that `check` would call an error, and refuses to write a file
+that Home Manager manages.
+
+## Settings
+
+| Key | Values | Default | |
+|---|---|---|---|
+| `appearance` | `"auto"`, `"light"`, `"dark"` | `"auto"` | `auto` follows the desktop |
+| `view.default` | `"list"`, `"grid"` | `"list"` | View that new tabs start in |
+| `view.show_hidden` | boolean | `false` | Show hidden files |
+| `view.folders_first` | boolean | `true` | List folders before files |
+| `view.list_icon_size` | 12 to 64 | `16` | Pixels |
+| `view.grid_icon_size` | 24 to 256 | `48` | Pixels |
+| `sort.by` | `"name"`, `"size"`, `"modified"`, `"type"` | `"name"` | |
+| `sort.order` | `"ascending"`, `"descending"` | `"ascending"` | |
+| `cache.max_folders` | 1 to 512 | `24` | Folder listings kept in memory |
+| `cache.max_entries` | 1000 to 5000000 | `120000` | Entries kept in memory across those folders |
+| `window.width` | 320 to 7680 | `960` | Size of a new window |
+| `window.height` | 240 to 4320 | `640` | |
+
+## Keys
+
+Each action takes one key or a list of keys; `[]` unbinds it. A key is written as
+modifiers in angle brackets followed by a key name: `"<Control>t"`,
+`"<Control><Shift>Tab"`, `"<Alt>Left"`, `"F5"`. The modifiers are `<Control>`,
+`<Shift>`, `<Alt>`, `<Super>` and `<Meta>`; `<Ctrl>` and `<Primary>` are accepted for
+Control. A key without Control, Alt or Super must be a function key, because plain letters jump
+to a name in the list.
+
+```toml
+[keys]
+reload = "F5"
+new_tab = ["<Control>t", "<Control><Shift>n"]
+toggle_hidden = []
+```
+
+| Action | Default |
+|---|---|
+| `new_window` | `<Control>n` |
+| `close_window` | `<Control>q` |
+| `new_tab` | `<Control>t` |
+| `close_tab` | `<Control>w` |
+| `next_tab` | `<Control>Tab`, `<Control>Page_Down` |
+| `previous_tab` | `<Control><Shift>Tab`, `<Control>Page_Up` |
+| `back` | `<Alt>Left` |
+| `forward` | `<Alt>Right` |
+| `up` | `<Alt>Up` |
+| `home` | `<Alt>Home` |
+| `reload` | `F5`, `<Control>r` |
+| `edit_location` | `<Control>l` |
+| `toggle_hidden` | `<Control>h` |
+| `list_view` | `<Control>1` |
+| `grid_view` | `<Control>2` |
+| `tab_1` to `tab_9` | `<Alt>1` to `<Alt>9` |
+
+Enter, Backspace, the arrow keys and type-to-jump belong to the list itself and are
+not configurable.
+
+## Theme
+
+`[theme]` holds what both appearances share. `[theme.light]` and `[theme.dark]` hold
+the colours of each. A colour set in `[theme]` applies to both unless the appearance
+table sets it too. Colours are `"#RRGGBB"` or `"#RRGGBBAA"`.
+
+```toml
+[theme]
+font_family = "Inter"
+radius = 6
+accent = "#88c0c8"
+
+[theme.dark]
+ground = "#000000"
+```
+
+| Key | Values | Default | |
+|---|---|---|---|
+| `theme.font_family` | text | `""` | Empty keeps the desktop font |
+| `theme.font_size` | 0 to 48 | `0` | Points; 0 keeps the desktop size |
+| `theme.radius` | 0 to 24 | `4` | Corner radius in pixels |
+| `theme.row_spacing` | 0 to 24 | `2` | Space above and below each list row, in pixels |
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `ground` | `#f7f7f8` | `#0a0a0c` | Background of the file list |
+| `panel` | `#eeeef0` | `#0e0e10` | Toolbar, tab bar, column headers, status bar |
+| `raised` | `#ffffff` | `#151618` | Location field, tooltips |
+| `hover` | `#ebebee` | `#161618` | Background under the pointer |
+| `select` | `#e2e3e7` | `#1b1b1d` | Selected entries |
+| `select_raised` | `#d6d7dc` | `#2a2b2e` | Selected entries in the focused view |
+| `rule` | `#dddee2` | `#232427` | Lines between panels |
+| `edge` | `#cfd0d5` | `#26272a` | Field borders, scrollbar handle |
+| `text` | `#1c1d21` | `#e6e7ea` | Text |
+| `bright` | `#0a0a0c` | `#f7f8f8` | Text of selected entries and the active tab |
+| `dim` | `#6b7079` | `#8a8f98` | Sizes, types, dates, the status bar |
+| `accent` | `#b5791a` | `#e5ae52` | Focus, the active tab, the caret |
+
+## style.css
+
+Each token becomes a CSS variable on `:root`: `--raf-ground`, `--raf-select-raised`
+and so on, plus `--raf-radius` and `--raf-row-spacing`. `style.css` is loaded after
+them at user priority, so it can use the variables and override any rule.
+
+```css
+.raf-statusbar { font-weight: bold; }
+columnview.raf-list > listview > row:selected { background-color: var(--raf-accent); }
+```
+
+Raf's classes: `raf-window`, `raf-toolbar`, `raf-location`, `raf-tabs`, `raf-list`,
+`raf-grid`, `raf-grid-item`, `raf-secondary`, `raf-statusbar`, `raf-message`.
+
+## Home Manager
+
+```nix
+{
+  imports = [ inputs.raf.homeManagerModules.default ];
+
+  programs.raf = {
+    enable = true;
+    settings = {
+      appearance = "dark";
+      view.default = "grid";
+      keys.reload = [ "F5" ];
+      theme.dark.accent = "#88c0c8";
+    };
+    style = ''
+      .raf-toolbar { padding: 8px; }
+    '';
+  };
+}
+```
+
+| Option | Default | |
+|---|---|---|
+| `programs.raf.enable` | `false` | Install Raf |
+| `programs.raf.package` | the flake's package | |
+| `programs.raf.settings` | `{ }` | Written to `raf/config.toml`; any key from this page |
+| `programs.raf.style` | `null` | CSS text written to `raf/style.css` |
+| `programs.raf.service.enable` | `true` | Install the systemd user unit and the D-Bus service files |
+
+With `service.enable`, Raf starts with the graphical session and the session bus can
+start it for `org.freedesktop.FileManager1`. Without it, the first `raf` command
+becomes the service.
+
+## Service environment
+
+| Variable | |
+|---|---|
+| `GSK_RENDERER=cairo` | Use GTK's software renderer. The service then uses about 55 MB instead of 150 to 210 MB with a GPU renderer. |
+| `RAF_TIMING_LOG=/some/file` | Append timing marks such as `window-first-frame <unix time in ns>` to that file. |

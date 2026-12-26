@@ -1,110 +1,85 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/raf-light.svg">
+  <img src="assets/logo/raf-dark.svg" width="104" alt="Raf logo">
+</picture>
+
 # Raf
 
-Raf is a file manager for Linux, written in Rust with GTK 4 (no libadwaita).
-It runs as a resident service: the first start stays in memory, and every later
-`raf` call only asks that process for a window over D-Bus. The design and the
-milestones are in [docs/PRD.md](docs/PRD.md).
+**A file manager for Linux that is already running when you ask for it.**
 
-Status: milestone M1, "browse fast". It lists folders in a list or grid view,
-has tabs and keyboard navigation, opens files with their default application and
-answers `org.freedesktop.FileManager1`. It does not copy, move, rename or delete
-anything yet.
+[Install](#install) · [Get started](#get-started) · [Configuration](docs/CONFIG.md) · [Design](docs/PRD.md)
 
-## Build
+<img src="docs/screenshots/list.png" alt="Raf showing a folder in the list view with three tabs">
 
-The toolchain comes from the Nix flake.
+</div>
 
-```sh
-nix develop -c cargo build --release
-nix develop -c cargo test
-nix develop -c cargo clippy --all-targets -- -D warnings
-nix build
-```
+> [!NOTE]
+> Raf is in **beta** and at its first milestone: it browses, it does not copy, move,
+> rename or delete anything yet.
 
-`nix build` produces `result/bin/raf` and installs:
+Raf stays in memory as a small service and keeps one window built and hidden. `raf`
+only asks that service for a window over D-Bus, so it is on screen in about 25 ms.
+Folders are listed on worker threads and kept in a RAM cache that file monitors keep
+current, so going back to a folder shows it at once.
 
-- `share/applications/dev.erencan.Raf.desktop`
-- `share/dbus-1/services/dev.erencan.Raf.service`
-- `share/dbus-1/services/org.freedesktop.FileManager1.service`
-- `lib/systemd/user/raf.service`
+## Features
 
-## Run
+- **Opens at once**: a resident service with a spare window and a thin launcher.
+- **List and grid views** that stay smooth in folders with 100 000 entries.
+- **Tabs** and full **keyboard navigation**, with type-to-jump.
+- **Opens files** with their default application.
+- **"Show in folder"** from browsers and other apps, through `org.freedesktop.FileManager1`.
+- **Configurable**: one TOML file for views, sorting, keys and colours, applied the moment you save it.
+- **Light and dark**, themed with colour tokens and your own GTK CSS.
+- **GTK 4 without libadwaita**, written in Rust.
 
-```sh
-raf                          # open a window on the home folder
-raf ~/Music /tmp             # open one window with a tab per folder
-raf --gapplication-service   # start the service without a window
-raf --quit                   # stop the service
-```
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/grid.png" alt="Grid view"><p align="center"><sub>Grid view</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/list-light.png" alt="List view with the light colours"><p align="center"><sub>Light colours</sub></p></td>
+  </tr>
+</table>
 
-The first `raf` process becomes the service and keeps running after its last
-window closes. To have it ready from login, enable the user unit:
+## Install
 
-```sh
-systemctl --user enable --now raf.service
-```
-
-With the D-Bus service files installed, the session bus also starts the service
-on demand, for example when a browser calls "Show in folder".
-
-GTK picks the renderer. Its GPU renderers cost memory: see "Memory" below.
-
-## Keys
-
-| Key | Action |
+| | |
 |---|---|
-| Enter | Open the folder, or the file with its default application |
-| Backspace, Alt+Up | Parent folder |
-| Alt+Left, Alt+Right | Back, forward |
-| Alt+Home | Home folder |
-| Type letters | Jump to the first entry that starts with them |
-| Ctrl+L | Edit the location (`~`, absolute, relative paths and URIs) |
-| F5, Ctrl+R | Reload |
-| Ctrl+H | Show or hide hidden files |
-| Ctrl+1, Ctrl+2 | List view, grid view |
-| Ctrl+T, Ctrl+W | New tab, close tab |
-| Ctrl+Tab, Ctrl+Shift+Tab, Alt+1…9 | Switch tabs |
-| Ctrl+N, Ctrl+Q | New window, close window |
+| **Nix flake** | `inputs.raf.url = "github:erencanucarr/raf";`, then add `inputs.raf.packages.${system}.default` to your packages, or try it with `nix run github:erencanucarr/raf` |
+| **Home Manager** | import `inputs.raf.homeManagerModules.default` and set `programs.raf.enable = true;` |
+| **From source** | `nix develop -c cargo build --release` in a checkout; the binary is `target/release/raf` |
+
+The Home Manager module also installs the systemd user unit and the D-Bus service
+files, so Raf starts with your session and answers "Show in folder". Its options are
+in [docs/CONFIG.md](docs/CONFIG.md#home-manager).
+
+## Get started
+
+```sh
+raf                 # open a window on your home folder
+raf ~/Music /tmp    # one window, one tab per folder
+raf --quit          # stop the service
+```
+
+The first `raf` becomes the service and stays after its last window closes. Enter
+opens, Backspace goes up, Ctrl+L edits the location, Ctrl+T opens a tab, and typing
+letters jumps to a name. Every key can be changed.
 
 ## Configuration
 
-`~/.config/raf/config.toml` is read when the service starts. Every key is
-optional; the values below are the defaults.
+Raf reads `~/.config/raf/config.toml` and applies it as soon as you save it. Every key
+is optional.
 
-```toml
-[view]
-default = "list"        # "list" or "grid"
-show_hidden = false
-folders_first = true
-list_icon_size = 16
-grid_icon_size = 48
-
-[sort]
-by = "name"             # "name", "size", "modified" or "type"
-order = "ascending"     # "ascending" or "descending"
-
-[cache]
-max_folders = 24        # folder listings kept in memory
-max_entries = 120000    # total entries kept in memory across those folders
-
-[window]
-width = 960
-height = 640
+```sh
+raf config template > ~/.config/raf/config.toml   # every key, commented, with its default
+raf config set view.default grid                  # change one key, keep your comments
+raf config check                                  # list what is wrong
 ```
 
-`~/.config/raf/style.css` is loaded as GTK CSS at user priority. Raf adds these
-classes: `raf-toolbar`, `raf-location`, `raf-tabs`, `raf-list`, `raf-grid`,
-`raf-grid-item`, `raf-statusbar`, `raf-message`.
+`~/.config/raf/style.css` is loaded after the theme for anything the tokens don't
+cover. The full reference is [docs/CONFIG.md](docs/CONFIG.md).
 
-## Memory
+## License
 
-The service keeps one hidden window ready so that the next open is fast. That
-window already holds a GTK renderer. With GTK's default GPU renderer the
-service uses roughly 150 to 210 MB of resident memory; with the software
-renderer it stays near 55 MB. To choose the software renderer, set
-`GSK_RENDERER=cairo` in the environment of the service.
-
-## Measuring
-
-Set `RAF_TIMING_LOG=/some/file` in the environment of the service. It then
-appends lines such as `window-first-frame <unix time in ns>` to that file.
+No licence has been chosen yet.
