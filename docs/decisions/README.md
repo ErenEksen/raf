@@ -14,3 +14,4 @@ Short notes on why Raf is built the way it is. One file per decision, numbered i
 | [0008](0008-dependencies.md) | Few dependencies |
 | [0009](0009-notebook-tab-labels.md) | Give the notebook its tab labels after inserting the page |
 | [0010](0010-domains.md) | Organize the code by domain, with private modules |
+| [0011](0011-safe-change.md) | Safe change and data safety for a desktop program |

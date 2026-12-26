@@ -68,6 +68,10 @@ tells you whether it runs and `raf log` shows what it reported. Enter
 opens, Backspace goes up, Ctrl+L edits the location, Ctrl+T opens a tab, and typing
 letters jumps to a name. Every key can be changed.
 
+## Developing
+
+One command runs every check: `nix flake check`. See [docs/DEVELOPING.md](docs/DEVELOPING.md) for tests, profiling and the [decision notes](docs/decisions/README.md).
+
 ## Configuration
 
 Raf reads `~/.config/raf/config.toml` and applies it as soon as you save it. Every key
