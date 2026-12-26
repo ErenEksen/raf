@@ -265,7 +265,6 @@ scrolledwindow.raf-sidebar > viewport {
   font-size: 0.82em;
   font-weight: 600;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .raf-sidebar-heading button {
@@ -356,7 +355,6 @@ list.raf-sidebar-list > row.current image {
   font-size: 0.82em;
   font-weight: 600;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
   margin: 22px 0 8px 4px;
 }
 
@@ -697,12 +695,6 @@ textview.raf-pref-editor > text selection {
   font-size: 1.2em;
   font-weight: 500;
   letter-spacing: -0.01em;
-}
-
-.raf-confirm-title-second {
-  color: var(--raf-text);
-  font-size: 1.05em;
-  margin-top: 2px;
 }
 
 .raf-confirm-detail {

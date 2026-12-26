@@ -106,7 +106,7 @@ impl Sidebar {
         for (section, title, store, can_connect) in sections {
             let heading = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             heading.add_css_class("raf-sidebar-heading");
-            let label = gtk::Label::new(Some(title));
+            let label = gtk::Label::new(Some(&title.to_uppercase()));
             label.set_xalign(0.0);
             label.set_hexpand(true);
             heading.append(&label);

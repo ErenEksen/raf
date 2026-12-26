@@ -453,7 +453,7 @@ impl Preferences {
         navigation.set_selection_mode(gtk::SelectionMode::Single);
         let heading = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         heading.add_css_class("raf-sidebar-heading");
-        heading.append(&gtk::Label::new(Some("Preferences")));
+        heading.append(&gtk::Label::new(Some("PREFERENCES")));
         let where_label = label(&path.display().to_string(), "raf-pref-path");
         where_label.set_ellipsize(gtk::pango::EllipsizeMode::Start);
         where_label.set_tooltip_text(Some(&path.display().to_string()));
@@ -799,7 +799,7 @@ impl Preferences {
         members: &[&'static Setting],
         compact: bool,
     ) {
-        body.append(&label(title, "raf-pref-group"));
+        body.append(&label(&title.to_uppercase(), "raf-pref-group"));
         let surface = card();
         for setting in members {
             surface.append(&self.build_row(setting, compact));
@@ -982,6 +982,37 @@ impl Preferences {
 
 pub type Shared = Rc<RefCell<Option<Rc<Preferences>>>>;
 
+#[derive(Debug, PartialEq, Eq)]
+struct ConfirmText {
+    title: &'static str,
+    detail: &'static str,
+    yes: &'static str,
+    no: &'static str,
+}
+
+const ENGLISH: ConfirmText = ConfirmText {
+    title: "Apply this configuration?",
+    detail: "Raf saves config.toml and restarts, then opens your folders again.",
+    yes: "Yes",
+    no: "No",
+};
+
+const TURKISH: ConfirmText = ConfirmText {
+    title: "Bu yapılandırma uygulansın mı?",
+    detail: "Raf config.toml dosyasını kaydeder, yeniden başlar ve klasörlerinizi tekrar açar.",
+    yes: "Evet",
+    no: "Hayır",
+};
+
+impl ConfirmText {
+    fn for_languages<S: AsRef<str>>(languages: &[S]) -> &'static Self {
+        match languages.first().map(AsRef::as_ref) {
+            Some(language) if language == "tr" || language.starts_with("tr_") => &TURKISH,
+            _ => &ENGLISH,
+        }
+    }
+}
+
 fn confirm(parent: &gtk::Window, answer: impl Fn(bool) + 'static) {
     let dialog = gtk::Window::new();
     dialog.set_modal(true);
@@ -994,22 +1025,16 @@ fn confirm(parent: &gtk::Window, answer: impl Fn(bool) + 'static) {
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
     content.add_css_class("raf-confirm-body");
-    content.append(&label("Apply this configuration?", "raf-confirm-title"));
-    content.append(&label(
-        "Bu yapılandırma uygulansın mı?",
-        "raf-confirm-title-second",
-    ));
-    let detail = label(
-        "Raf saves config.toml and restarts, then opens your folders again.\nRaf config.toml dosyasını kaydeder, yeniden başlar ve klasörlerinizi tekrar açar.",
-        "raf-confirm-detail",
-    );
+    let words = ConfirmText::for_languages(&glib::language_names());
+    content.append(&label(words.title, "raf-confirm-title"));
+    let detail = label(words.detail, "raf-confirm-detail");
     detail.set_wrap(true);
     detail.set_max_width_chars(52);
     content.append(&detail);
 
-    let no = gtk::Button::with_label("No / Hayır");
+    let no = gtk::Button::with_label(words.no);
     no.add_css_class("raf-pref-button");
-    let yes = gtk::Button::with_label("Yes / Evet");
+    let yes = gtk::Button::with_label(words.yes);
     yes.add_css_class("raf-pref-primary");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
@@ -1111,6 +1136,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_question_follows_the_language() {
+        assert_eq!(
+            ConfirmText::for_languages(&["tr_TR.UTF-8", "tr", "C"]),
+            &TURKISH
+        );
+        assert_eq!(ConfirmText::for_languages(&["tr"]), &TURKISH);
+        assert_eq!(ConfirmText::for_languages(&["en_US.UTF-8", "C"]), &ENGLISH);
+        assert_eq!(ConfirmText::for_languages(&["trk"]), &ENGLISH);
+        assert_eq!(ConfirmText::for_languages::<&str>(&[]), &ENGLISH);
     }
 
     #[test]
