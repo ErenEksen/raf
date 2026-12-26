@@ -82,4 +82,4 @@ cover. The full reference is [docs/CONFIG.md](docs/CONFIG.md).
 
 ## License
 
-No licence has been chosen yet.
+Raf is free software under the [GNU General Public License v3.0 or later](LICENSE).

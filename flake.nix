@@ -40,6 +40,7 @@
           meta = {
             description = "Fast desktop-integrated Linux file manager";
             homepage = "https://github.com/erencanucarr/raf";
+            license = pkgs.lib.licenses.gpl3Plus;
             mainProgram = "raf";
             platforms = [ system ];
           };
