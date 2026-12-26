@@ -60,7 +60,11 @@ fn log_diagnostics(file: &str, diagnostics: &[config::check::Diagnostic]) {
 
 fn report(snapshot: &Snapshot) {
     log_diagnostics("config.toml", &snapshot.diagnostics);
-    for palette in snapshot.palettes.iter() {
+    report_palettes(&snapshot.palettes);
+}
+
+fn report_palettes(palettes: &Palettes) {
+    for palette in palettes.iter() {
         if let Origin::Custom(path) = &palette.origin {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             log_diagnostics(&format!("palettes/{name}"), &palette.diagnostics);
@@ -260,7 +264,10 @@ impl Service {
     }
 
     fn apply_snapshot(&self, snapshot: Snapshot) {
-        report(&snapshot);
+        log_diagnostics("config.toml", &snapshot.diagnostics);
+        if **self.palettes.borrow() != snapshot.palettes {
+            report_palettes(&snapshot.palettes);
+        }
         let palettes = Rc::new(snapshot.palettes.clone());
         self.palettes.replace(Rc::clone(&palettes));
         if let Some(open) = self.preferences.borrow().as_ref() {

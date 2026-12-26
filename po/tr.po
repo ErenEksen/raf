@@ -857,3 +857,6 @@ msgstr "Parolayla…"
 #, python-brace-format
 msgid "{first} and the others next to it"
 msgstr "{first} ve diğerleri yanına"
+
+msgid "The palette {palette} has errors, so Raf keeps the previous colours. Run raf config check to see them."
+msgstr "{palette} paletinde hata var, Raf önceki renklerle devam ediyor. Hataları görmek için raf config check komutunu çalıştırın."

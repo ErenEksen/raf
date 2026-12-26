@@ -1367,6 +1367,12 @@ impl Preferences {
         let text = store::read(&self.path).unwrap_or_default();
         let checked = check::check(&text);
         let broken = check::has_errors(&checked.diagnostics);
+        let palette = chosen_palette(&checked.values);
+        let palette_broken = self
+            .palettes
+            .borrow()
+            .find(&palette)
+            .is_some_and(|found| found.has_errors());
         if managed {
             self.banner.set_text(tr(
                 "This config is written by Home Manager, so it is shown read-only. Change programs.raf.settings instead.",
@@ -1375,8 +1381,13 @@ impl Preferences {
             self.banner.set_text(tr(
                 "config.toml has errors, so Raf keeps the last good settings. Run raf config check to see them.",
             ));
+        } else if palette_broken {
+            self.banner.set_text(&fill(
+                tr("The palette {palette} has errors, so Raf keeps the previous colours. Run raf config check to see them."),
+                &[("palette", &palette)],
+            ));
         }
-        self.banner.set_visible(managed || broken);
+        self.banner.set_visible(managed || broken || palette_broken);
         self.pages.set_sensitive(!managed);
         self.editor.view.set_editable(!managed);
         self.load_editor(false);
