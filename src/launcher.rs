@@ -61,6 +61,10 @@ fn call_running_service(
         .map(|_| ())
 }
 
+fn open_parameters(locations: Vec<String>, platform_data: PlatformData) -> glib::Variant {
+    (locations, platform_data).to_variant()
+}
+
 pub fn show_in_running_service(application_id: &str, arguments: &[OsString]) -> bool {
     let Some(locations) = locations_to_open(arguments) else {
         return false;
@@ -68,8 +72,11 @@ pub fn show_in_running_service(application_id: &str, arguments: &[OsString]) -> 
     let outcome = if locations.is_empty() {
         call_running_service(application_id, "Activate", (platform_data(),).to_variant())
     } else {
-        let parameters = (locations, String::new(), platform_data()).to_variant();
-        call_running_service(application_id, "Open", parameters)
+        call_running_service(
+            application_id,
+            "Open",
+            open_parameters(locations, platform_data()),
+        )
     };
     outcome.is_ok()
 }
@@ -105,6 +112,14 @@ mod tests {
         let locations = locations_to_open(&arguments(&["some/folder"])).unwrap();
         let expected = gio::File::for_path(std::env::current_dir().unwrap().join("some/folder"));
         assert_eq!(locations, [expected.uri().to_string()]);
+    }
+
+    #[test]
+    fn open_sends_the_locations_and_the_platform_data() {
+        let parameters = open_parameters(vec!["file:///tmp".to_string()], PlatformData::new());
+        assert_eq!(parameters.type_().as_str(), "(asa{sv})");
+        let (locations, _) = parameters.get::<(Vec<String>, PlatformData)>().unwrap();
+        assert_eq!(locations, ["file:///tmp"]);
     }
 
     #[test]
