@@ -11,6 +11,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::SidebarConfig;
+use crate::locale::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mounted {
@@ -333,6 +334,10 @@ impl Places {
         }
     }
 
+    pub fn relabel(&self) {
+        self.rebuild();
+    }
+
     pub fn set_sidebar(&self, sidebar: &SidebarConfig) {
         if *self.sidebar.borrow() == *sidebar {
             return;
@@ -346,7 +351,7 @@ impl Places {
         let mut places = Vec::new();
         if sidebar.shows("home") {
             places.push(Place::folder(
-                "Home",
+                tr("Home"),
                 "user-home-symbolic",
                 self.home.clone(),
             ));
@@ -385,7 +390,7 @@ impl Places {
         }
         if sidebar.shows("trash") {
             places.push(Place::folder(
-                "Trash",
+                tr("Trash"),
                 "user-trash-symbolic",
                 gio::File::for_uri("trash:///"),
             ));

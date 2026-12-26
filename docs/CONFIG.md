@@ -62,6 +62,7 @@ restart for it.
 | Key | Values | Default | |
 |---|---|---|---|
 | `appearance` | `"auto"`, `"light"`, `"dark"` | `"auto"` | `auto` follows the desktop |
+| `language` | `"auto"`, `"en"`, `"tr"` | `"auto"` | Language of the windows; `auto` follows the system. |
 | `view.default` | `"list"`, `"grid"` | `"list"` | View that new tabs start in |
 | `view.show_hidden` | boolean | `false` | Show hidden files |
 | `view.folders_first` | boolean | `true` | List folders before files |
@@ -120,6 +121,14 @@ Measured on one desktop (Ryzen 7 7800X3D, RTX 3060), paging through a folder of
 Neither renderer grew during that run. At 3840×2160 `cairo` is close to the 16 ms a
 60 Hz frame allows, so if paging stutters on a 4K or high refresh rate screen, set
 `renderer = "gl"`.
+
+## Language
+
+`language` picks the language of the windows. `"auto"` takes the first language of
+the system (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`) that Raf has a translation
+for, and English when there is none. A change applies at once to every open window.
+The command line, the log and `raf config template` stay in English. Raf ships
+English and Turkish.
 
 ## Keys
 

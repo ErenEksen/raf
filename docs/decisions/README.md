@@ -16,3 +16,4 @@ Short notes on why Raf is built the way it is. One file per decision, numbered i
 | [0010](0010-domains.md) | Organize the code by domain, with private modules |
 | [0011](0011-safe-change.md) | Safe change and data safety for a desktop program |
 | [0012](0012-palettes.md) | Palettes are token files, built in and in the config folder |
+| [0013](0013-translations.md) | Translations are gettext files read by Raf itself |

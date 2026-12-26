@@ -7,6 +7,7 @@ use std::rc::Rc;
 use crate::folder::entry::Entry;
 use crate::folder::entry_object::EntryObject;
 use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
+use crate::locale::{noop, tr};
 use crate::service::runtime::Runtime;
 use crate::ui::icons::icon_for;
 
@@ -129,13 +130,21 @@ fn text_factory(xalign: f32, text: fn(&Entry) -> String) -> gtk::SignalListItemF
     factory
 }
 
+fn english_title(id: &str) -> &'static str {
+    match id {
+        NAME_COLUMN => noop("Name"),
+        SIZE_COLUMN => noop("Size"),
+        TYPE_COLUMN => noop("Type"),
+        _ => noop("Modified"),
+    }
+}
+
 fn column(
-    title: &str,
     id: &str,
     factory: gtk::SignalListItemFactory,
     fixed_width: Option<i32>,
 ) -> gtk::ColumnViewColumn {
-    let column = gtk::ColumnViewColumn::new(Some(title), Some(factory));
+    let column = gtk::ColumnViewColumn::new(Some(tr(english_title(id))), Some(factory));
     column.set_id(Some(id));
     column.set_resizable(true);
     column.set_sorter(Some(&gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)));
@@ -151,21 +160,24 @@ pub fn build_column_view(runtime: &Rc<Runtime>, spec: SortSpec) -> gtk::ColumnVi
     view.add_css_class("raf-list");
     view.set_enable_rubberband(true);
     let columns = [
-        column("Name", NAME_COLUMN, name_factory(runtime), None),
-        column("Size", SIZE_COLUMN, text_factory(1.0, size_text), Some(100)),
-        column("Type", TYPE_COLUMN, text_factory(0.0, type_text), Some(180)),
-        column(
-            "Modified",
-            MODIFIED_COLUMN,
-            text_factory(0.0, modified_text),
-            Some(150),
-        ),
+        column(NAME_COLUMN, name_factory(runtime), None),
+        column(SIZE_COLUMN, text_factory(1.0, size_text), Some(100)),
+        column(TYPE_COLUMN, text_factory(0.0, type_text), Some(180)),
+        column(MODIFIED_COLUMN, text_factory(0.0, modified_text), Some(150)),
     ];
     for column in &columns {
         view.append_column(column);
     }
     show_sort(&view, spec);
     view
+}
+
+pub fn retranslate(view: &gtk::ColumnView) {
+    for column in view.columns().iter::<gtk::ColumnViewColumn>().flatten() {
+        if let Some(id) = column.id() {
+            column.set_title(Some(tr(english_title(&id))));
+        }
+    }
 }
 
 pub fn show_sort(view: &gtk::ColumnView, spec: SortSpec) {

@@ -1,0 +1,664 @@
+# Turkish translation of Raf's interface.
+msgid ""
+msgstr ""
+"Project-Id-Version: raf\n"
+"Report-Msgid-Bugs-To: https://github.com/erencanucarr/raf/issues\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: src/folder/folders.rs
+msgid "This folder no longer exists."
+msgstr "Bu klasör artık yok."
+
+#: src/places/mod.rs src/config/settings.rs
+msgid "Home"
+msgstr "Ev"
+
+#: src/places/mod.rs src/config/settings.rs
+msgid "Trash"
+msgstr "Çöp"
+
+#: src/ui/preferences.rs
+msgid "View"
+msgstr "Görünüm"
+
+#: src/ui/preferences.rs
+msgid "How folders are laid out and sorted."
+msgstr "Klasörlerin nasıl dizileceği ve sıralanacağı."
+
+#: src/ui/preferences.rs
+msgid "Layout"
+msgstr "Yerleşim"
+
+#: src/ui/preferences.rs
+msgid "Icons"
+msgstr "Simgeler"
+
+#: src/ui/preferences.rs
+msgid "Sorting"
+msgstr "Sıralama"
+
+#: src/ui/preferences.rs
+msgid "Sidebar"
+msgstr "Kenar çubuğu"
+
+#: src/ui/preferences.rs
+msgid "What the sidebar shows, and how wide it is."
+msgstr "Kenar çubuğunda neyin görüneceği ve ne kadar geniş olacağı."
+
+#: src/ui/preferences.rs src/ui/sidebar.rs
+msgid "Places"
+msgstr "Yerler"
+
+#: src/ui/preferences.rs
+msgid "Sections"
+msgstr "Bölümler"
+
+#: src/ui/preferences.rs
+msgid "Appearance"
+msgstr "Görünüş"
+
+#: src/ui/preferences.rs
+msgid "Theme, type and shape."
+msgstr "Tema, yazı ve biçim."
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Theme"
+msgstr "Tema"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Language"
+msgstr "Dil"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Text"
+msgstr "Yazı"
+
+#: src/ui/preferences.rs
+msgid "Shape"
+msgstr "Biçim"
+
+#: src/ui/preferences.rs
+msgid "Colours"
+msgstr "Renkler"
+
+#: src/ui/preferences.rs
+msgid "Pick a palette, then change any colour on top of it. Changes show at once."
+msgstr "Bir palet seçin, sonra istediğiniz rengi onun üzerinde değiştirin. Değişiklikler hemen görünür."
+
+#: src/ui/preferences.rs
+msgid "Shortcuts"
+msgstr "Kısayollar"
+
+#: src/ui/preferences.rs
+msgid "Separate several shortcuts with commas, like F5, <Control>r."
+msgstr "Birden çok kısayolu virgülle ayırın, örneğin F5, <Control>r."
+
+#: src/ui/preferences.rs
+msgid "Windows and tabs"
+msgstr "Pencereler ve sekmeler"
+
+#: src/ui/preferences.rs
+msgid "Moving around"
+msgstr "Gezinme"
+
+#: src/ui/preferences.rs
+msgid "Advanced"
+msgstr "Gelişmiş"
+
+#: src/ui/preferences.rs
+msgid "Window size, caching and drawing."
+msgstr "Pencere boyutu, önbellek ve çizim."
+
+#: src/ui/preferences.rs
+msgid "New windows"
+msgstr "Yeni pencereler"
+
+#: src/ui/preferences.rs
+msgid "Cache"
+msgstr "Önbellek"
+
+#: src/ui/preferences.rs
+msgid "Drawing"
+msgstr "Çizim"
+
+#: src/ui/preferences.rs
+msgid "Config"
+msgstr "Yapılandırma"
+
+#: src/ui/preferences.rs
+msgid "Edit config.toml as text. Saving checks it, then restarts Raf to apply it."
+msgstr "config.toml dosyasını metin olarak düzenleyin. Kaydettiğinizde dosya denetlenir, uygulanması için Raf yeniden başlatılır."
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Default view"
+msgstr "Varsayılan görünüm"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "List icons"
+msgstr "Liste simgeleri"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Grid icons"
+msgstr "Izgara simgeleri"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Sort by"
+msgstr "Sıralama ölçütü"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Order"
+msgstr "Yön"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Show the sidebar"
+msgstr "Kenar çubuğunu göster"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Font"
+msgstr "Yazı tipi"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Corner radius"
+msgstr "Köşe yuvarlaklığı"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Cached folders"
+msgstr "Önbellekteki klasörler"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Cached entries"
+msgstr "Önbellekteki öğeler"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Renderer"
+msgstr "Çizim motoru"
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "Tab {number}"
+msgstr "{number}. sekme"
+
+#: src/ui/preferences.rs
+msgid "Desktop font"
+msgstr "Masaüstü yazı tipi"
+
+#: src/ui/preferences.rs
+msgid "Raf Preferences"
+msgstr "Raf Tercihleri"
+
+#: src/ui/preferences.rs src/ui/window.rs src/config/settings.rs
+msgid "Preferences"
+msgstr "Tercihler"
+
+#: src/ui/preferences.rs
+msgid "Save"
+msgstr "Kaydet"
+
+#: src/ui/preferences.rs
+msgid "Tabs"
+msgstr "Sekmeler"
+
+#: src/ui/preferences.rs
+msgid "More"
+msgstr "Diğer"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Dark"
+msgstr "Koyu"
+
+#: src/ui/preferences.rs
+msgid "Dark colours"
+msgstr "Koyu renkler"
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Light"
+msgstr "Açık"
+
+#: src/ui/preferences.rs
+msgid "Light colours"
+msgstr "Açık renkler"
+
+#: src/ui/preferences.rs
+msgid "Palette"
+msgstr "Palet"
+
+#: src/ui/preferences.rs
+msgid "Your own palettes"
+msgstr "Kendi paletleriniz"
+
+#: src/ui/preferences.rs
+msgid "A .toml file in the palettes folder shows up here as soon as it is saved. raf palette template prints one to start from."
+msgstr "Palet klasörüne kaydettiğiniz .toml dosyası hemen burada görünür. Başlamak için raf palette template size hazır bir dosya verir."
+
+#: src/ui/preferences.rs
+msgid "Open folder"
+msgstr "Klasörü aç"
+
+#: src/ui/preferences.rs
+msgid "Revert"
+msgstr "Geri al"
+
+#: src/ui/preferences.rs
+msgid "Throw away your edits and load the file again"
+msgstr "Değişikliklerinizi atıp dosyayı yeniden yükler"
+
+#: src/ui/preferences.rs
+msgid "No problems found."
+msgstr "Sorun bulunmadı."
+
+#: src/ui/preferences.rs
+msgid "Fix the errors before saving"
+msgstr "Kaydetmeden önce hataları düzeltin"
+
+#: src/ui/preferences.rs
+msgid "Use the default"
+msgstr "Varsayılanı kullan"
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "{key} now uses its default"
+msgstr "{key} artık varsayılan değerini kullanıyor"
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "Saved {key}"
+msgstr "{key} kaydedildi"
+
+#: src/ui/preferences.rs
+msgid "This config is written by Home Manager, so it is shown read-only. Change programs.raf.settings instead."
+msgstr "Bu yapılandırmayı Home Manager yazıyor, bu yüzden salt okunur gösteriliyor. Değişiklikleri programs.raf.settings içinde yapın."
+
+#: src/ui/preferences.rs
+msgid "config.toml has errors, so Raf keeps the last good settings. Run raf config check to see them."
+msgstr "config.toml dosyasında hata var, Raf son geçerli ayarlarla devam ediyor. Hataları görmek için raf config check komutunu çalıştırın."
+
+#: src/ui/preferences.rs
+msgid "Has errors"
+msgstr "Hatalı"
+
+#: src/ui/preferences.rs
+msgid "Your own"
+msgstr "Sizin"
+
+#: src/ui/preferences.rs
+msgid "Built in"
+msgstr "Yerleşik"
+
+#: src/ui/preferences.rs
+msgid "Apply the configuration"
+msgstr "Yapılandırmayı uygula"
+
+#: src/ui/preferences.rs
+msgid "Apply this configuration?"
+msgstr "Bu yapılandırma uygulansın mı?"
+
+#: src/ui/preferences.rs
+msgid "Raf saves config.toml and restarts, then opens your folders again."
+msgstr "Raf config.toml dosyasını kaydeder, yeniden başlar ve klasörlerinizi tekrar açar."
+
+#: src/ui/preferences.rs
+msgid "No"
+msgstr "Hayır"
+
+#: src/ui/preferences.rs
+msgid "Yes"
+msgstr "Evet"
+
+#: src/ui/sidebar.rs
+#, python-brace-format
+msgid "{name} is not mounted"
+msgstr "{name} bağlı değil"
+
+#: src/ui/sidebar.rs
+msgid "Connect to a server"
+msgstr "Sunucuya bağlan"
+
+#: src/ui/sidebar.rs src/config/settings.rs
+msgid "Network"
+msgstr "Ağ"
+
+#: src/ui/sidebar.rs src/config/settings.rs
+msgid "Devices"
+msgstr "Aygıtlar"
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "Loading… {count} item"
+msgid_plural "Loading… {count} items"
+msgstr[0] "Yükleniyor… {count} öğe"
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "{selected} of {count} item selected"
+msgid_plural "{selected} of {count} items selected"
+msgstr[0] "{count} öğeden {selected} tanesi seçili"
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "{count} item"
+msgid_plural "{count} items"
+msgstr[0] "{count} öğe"
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "Could not open {name}: {reason}"
+msgstr "{name} açılamadı: {reason}"
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Name"
+msgstr "Ad"
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Size"
+msgstr "Boyut"
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Type"
+msgstr "Tür"
+
+#: src/ui/views.rs src/config/settings.rs
+msgid "Modified"
+msgstr "Değiştirilme"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Back"
+msgstr "Geri"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Forward"
+msgstr "İleri"
+
+#: src/ui/window.rs
+msgid "Parent folder"
+msgstr "Üst klasör"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Reload"
+msgstr "Yenile"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "List view"
+msgstr "Liste görünümü"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Grid view"
+msgstr "Izgara görünümü"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "New tab"
+msgstr "Yeni sekme"
+
+#: src/ui/window.rs src/config/settings.rs
+msgid "Close tab"
+msgstr "Sekmeyi kapat"
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "no answer after {seconds} s"
+msgstr "{seconds} saniyedir yanıt yok"
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Could not mount {name}"
+msgstr "{name} bağlanamadı"
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Could not connect to {address}"
+msgstr "{address} adresine bağlanılamadı"
+
+#: src/config/settings.rs
+msgid "Light or dark colours; \"auto\" follows the desktop."
+msgstr "Açık ya da koyu renkler. Otomatik, masaüstünün seçimini izler."
+
+#: src/config/settings.rs
+msgid "Auto"
+msgstr "Otomatik"
+
+#: src/config/settings.rs
+msgid "Language of the windows; \"auto\" follows the system. The command line and the log stay in English."
+msgstr "Pencerelerin dili. Otomatik, sistemin dilini izler. Komut satırı ve günlük İngilizce kalır."
+
+#: src/config/settings.rs
+msgid "View that new tabs start in."
+msgstr "Yeni sekmelerin açıldığı görünüm."
+
+#: src/config/settings.rs
+msgid "List"
+msgstr "Liste"
+
+#: src/config/settings.rs
+msgid "Grid"
+msgstr "Izgara"
+
+#: src/config/settings.rs
+msgid "Show hidden"
+msgstr "Gizlileri göster"
+
+#: src/config/settings.rs
+msgid "Show hidden files."
+msgstr "Gizli dosyaları gösterir."
+
+#: src/config/settings.rs
+msgid "Folders first"
+msgstr "Önce klasörler"
+
+#: src/config/settings.rs
+msgid "List folders before files."
+msgstr "Klasörleri dosyalardan önce listeler."
+
+#: src/config/settings.rs
+msgid "Icon size in the list view, in pixels."
+msgstr "Liste görünümündeki simge boyutu, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Icon size in the grid view, in pixels."
+msgstr "Izgara görünümündeki simge boyutu, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Column that entries are sorted by."
+msgstr "Öğelerin sıralandığı sütun."
+
+#: src/config/settings.rs
+msgid "Sort direction."
+msgstr "Sıralama yönü."
+
+#: src/config/settings.rs
+msgid "Ascending"
+msgstr "Artan"
+
+#: src/config/settings.rs
+msgid "Descending"
+msgstr "Azalan"
+
+#: src/config/settings.rs
+msgid "Folder listings kept in memory."
+msgstr "Bellekte tutulan klasör listesi sayısı."
+
+#: src/config/settings.rs
+msgid "Entries kept in memory across those folders."
+msgstr "Bu klasörlerin hepsinde bellekte tutulan öğe sayısı."
+
+#: src/config/settings.rs
+msgid "Width"
+msgstr "Genişlik"
+
+#: src/config/settings.rs
+msgid "Width of a new window, in pixels."
+msgstr "Yeni bir pencerenin genişliği, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Height"
+msgstr "Yükseklik"
+
+#: src/config/settings.rs
+msgid "Height of a new window, in pixels."
+msgstr "Yeni bir pencerenin yüksekliği, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Show the sidebar with places, network locations and devices."
+msgstr "Yerleri, ağ konumlarını ve aygıtları gösteren kenar çubuğunu gösterir."
+
+#: src/config/settings.rs
+msgid "Width of the sidebar, in pixels."
+msgstr "Kenar çubuğunun genişliği, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Desktop"
+msgstr "Masaüstü"
+
+#: src/config/settings.rs
+msgid "Downloads"
+msgstr "İndirilenler"
+
+#: src/config/settings.rs
+msgid "Templates"
+msgstr "Şablonlar"
+
+#: src/config/settings.rs
+msgid "Public"
+msgstr "Genel"
+
+#: src/config/settings.rs
+msgid "Documents"
+msgstr "Belgeler"
+
+#: src/config/settings.rs
+msgid "Music"
+msgstr "Müzik"
+
+#: src/config/settings.rs
+msgid "Pictures"
+msgstr "Resimler"
+
+#: src/config/settings.rs
+msgid "Videos"
+msgstr "Videolar"
+
+#: src/config/settings.rs
+msgid "Bookmarks"
+msgstr "Yer imleri"
+
+#: src/config/settings.rs
+msgid "Renderer GTK draws with: \"cairo\" on the CPU, \"gl\" or \"vulkan\" on the GPU; \"auto\" lets GTK choose. Read when the service starts; GSK_RENDERER in the environment wins."
+msgstr "GTK'nın çizerken kullandığı motor: Cairo işlemcide, GL ya da Vulkan ekran kartında çizer; Otomatik seçimi GTK'ya bırakır. Hizmet başlarken okunur; ortamdaki GSK_RENDERER bu ayarın önüne geçer."
+
+#: src/config/settings.rs
+msgid "Cairo"
+msgstr "Cairo"
+
+#: src/config/settings.rs
+msgid "GL"
+msgstr "GL"
+
+#: src/config/settings.rs
+msgid "Vulkan"
+msgstr "Vulkan"
+
+#: src/config/settings.rs
+msgid "New window"
+msgstr "Yeni pencere"
+
+#: src/config/settings.rs
+msgid "Close window"
+msgstr "Pencereyi kapat"
+
+#: src/config/settings.rs
+msgid "Next tab"
+msgstr "Sonraki sekme"
+
+#: src/config/settings.rs
+msgid "Previous tab"
+msgstr "Önceki sekme"
+
+#: src/config/settings.rs
+msgid "Up"
+msgstr "Yukarı"
+
+#: src/config/settings.rs
+msgid "Edit location"
+msgstr "Konumu düzenle"
+
+#: src/config/settings.rs
+msgid "Toggle hidden"
+msgstr "Gizlileri aç/kapat"
+
+#: src/config/settings.rs
+msgid "Toggle sidebar"
+msgstr "Kenar çubuğunu aç/kapat"
+
+#: src/config/settings.rs
+msgid "Font family; empty keeps the desktop font."
+msgstr "Yazı tipi ailesi; boş bırakılırsa masaüstünün yazı tipi kullanılır."
+
+#: src/config/settings.rs
+msgid "Font size"
+msgstr "Yazı boyutu"
+
+#: src/config/settings.rs
+msgid "Font size in points; 0 keeps the desktop size."
+msgstr "Punto cinsinden yazı boyutu; 0 masaüstünün boyutunu korur."
+
+#: src/config/settings.rs
+msgid "Corner radius of buttons, fields and selections, in pixels."
+msgstr "Düğmelerin, alanların ve seçimlerin köşe yuvarlaklığı, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Row spacing"
+msgstr "Satır aralığı"
+
+#: src/config/settings.rs
+msgid "Space above and below each list row, in pixels."
+msgstr "Her liste satırının üstünde ve altında kalan boşluk, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Ground"
+msgstr "Zemin"
+
+#: src/config/settings.rs
+msgid "Panel"
+msgstr "Panel"
+
+#: src/config/settings.rs
+msgid "Raised"
+msgstr "Yükseltilmiş"
+
+#: src/config/settings.rs
+msgid "Hover"
+msgstr "Üzerine gelme"
+
+#: src/config/settings.rs
+msgid "Select"
+msgstr "Seçim"
+
+#: src/config/settings.rs
+msgid "Select raised"
+msgstr "Odaktaki seçim"
+
+#: src/config/settings.rs
+msgid "Rule"
+msgstr "Ayırıcı çizgi"
+
+#: src/config/settings.rs
+msgid "Edge"
+msgstr "Kenarlık"
+
+#: src/config/settings.rs
+msgid "Bright"
+msgstr "Parlak"
+
+#: src/config/settings.rs
+msgid "Dim"
+msgstr "Soluk"
+
+#: src/config/settings.rs
+msgid "Accent"
+msgstr "Vurgu"
+
+#: src/config/settings.rs
+msgid "Mounted"
+msgstr "Bağlı"

@@ -2,6 +2,7 @@ mod cli;
 mod config;
 mod diagnostics;
 mod folder;
+mod locale;
 mod places;
 mod service;
 mod ui;

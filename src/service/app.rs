@@ -16,6 +16,7 @@ use crate::diagnostics::census;
 use crate::diagnostics::log;
 use crate::diagnostics::timing;
 use crate::folder::folders::FolderCache;
+use crate::locale;
 use crate::service::file_manager1;
 use crate::service::launcher;
 use crate::service::reload::{self, Snapshot};
@@ -90,6 +91,7 @@ impl Service {
         let directory = config::config_directory();
         let snapshot = reload::snapshot(&directory);
         report(&snapshot);
+        locale::set_language(&snapshot.config.language);
 
         let (sender, messages) = async_channel::unbounded();
         let cache = &snapshot.config.cache;
@@ -291,6 +293,11 @@ impl Service {
     }
 
     fn apply_config(&self, previous: &Config, current: &Config) {
+        if previous.language != current.language {
+            locale::set_language(&current.language);
+            self.runtime.places.relabel();
+            preferences::rebuild(&self.preferences, &self.application);
+        }
         if previous.service != current.service {
             log::info(
                 "renderer",

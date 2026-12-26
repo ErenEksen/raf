@@ -100,6 +100,7 @@ pub struct KeyBinding {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub appearance: Appearance,
+    pub language: String,
     pub view: ViewConfig,
     pub sort: SortConfig,
     pub cache: CacheConfig,
@@ -186,6 +187,7 @@ impl Config {
                 "dark" => Appearance::Dark,
                 _ => Appearance::Auto,
             },
+            language: read.text("language").to_string(),
             view: ViewConfig {
                 default: match read.text("view.default") {
                     "grid" => ViewMode::Grid,
@@ -284,6 +286,7 @@ mod tests {
         assert!(diagnostics.is_empty());
         assert_eq!(config, Config::default());
         assert_eq!(config.appearance, Appearance::Auto);
+        assert_eq!(config.language, "auto");
         assert_eq!(config.view.default, ViewMode::List);
         assert!(!config.view.show_hidden);
         assert_eq!(config.sort_spec(), SortSpec::default());

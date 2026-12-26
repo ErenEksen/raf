@@ -2,6 +2,7 @@ use std::sync::LazyLock;
 
 use crate::config::keys;
 use crate::config::theme;
+use crate::locale;
 use crate::service::renderer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         Kind::Choice(APPEARANCES),
         Preset::Text("auto"),
         "Light or dark colours; \"auto\" follows the desktop.",
+    ),
+    (
+        "language",
+        Kind::Choice(locale::CHOICES),
+        Preset::Text("auto"),
+        "Language of the windows; \"auto\" follows the system. The command line and the log stay in English.",
     ),
     (
         "view.default",
@@ -517,6 +524,7 @@ mod tests {
             "keys.new_tab",
             "theme.radius",
             "theme.palette",
+            "language",
             "theme.accent",
             "theme.light.accent",
             "theme.dark.ground",

@@ -354,7 +354,7 @@ network = false</pre></div></div>
     <p>Colours starts with the <a href="#theme-palettes">palettes</a>, built in and your own, each with a small preview of its dark and light colours; a click picks one. <b>Open folder</b> opens <code>~/.config/raf/palettes</code>, where a palette file you save shows up at once. The colours below the palettes change single tokens on top of it.</p>
     <p>The file stays the only source of truth. Edit it by hand while the window is open and the window follows. A setting you have changed shows an undo arrow; it removes the key from the file so the default applies again, the same as <code>raf config unset</code>.</p>
     <h3 id="preferences-config">Editing the file in the window</h3>
-    <p>The Config page shows config.toml as text, so you don't need nano or vim. Problems are listed under it as you type, the same ones <code>raf config check</code> reports. <b>Save</b> (<kbd>Ctrl</kbd> <kbd>S</kbd>) is off while there is an error. When there is none it asks, in Turkish when your system language is Turkish and in English otherwise, whether to apply the file: <b>Yes</b> writes it and restarts Raf, which opens your folders again; <b>No</b> writes nothing and leaves you editing, and the next save asks again.</p>
+    <p>The Config page shows config.toml as text, so you don't need nano or vim. Problems are listed under it as you type, the same ones <code>raf config check</code> reports. <b>Save</b> (<kbd>Ctrl</kbd> <kbd>S</kbd>) is off while there is an error. When there is none it asks whether to apply the file: <b>Yes</b> writes it and restarts Raf, which opens your folders again; <b>No</b> writes nothing and leaves you editing, and the next save asks again.</p>
     <p>When Home Manager writes the file, the window shows the settings read-only and points you at <code>programs.raf.settings</code>. When the file has an error, it says so and Raf keeps the settings it had.</p>
   </section>
 
@@ -731,6 +731,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li>The windows in your language: English and Turkish, chosen from the system or with <a href="#cfg-language"><code>language</code></a>, and a gettext template for new translations.</li>
             <li><a href="#theme-palettes">Colour palettes</a>: six built in, and your own as files in <code>~/.config/raf/palettes</code>, picked up as you save them. <code>raf palette</code> lists, starts and checks them.</li>
             <li><a href="#sidebar">A sidebar</a> with places, network locations and drives; every entry can be hidden.</li>
             <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it, with a <a href="#preferences-config">Config page</a> for editing the file as text.</li>
