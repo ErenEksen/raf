@@ -8,13 +8,13 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::{Config, ViewMode};
-use crate::location::{display_location, parse_location};
-use crate::mounting::{Attempt, MOUNT_TIMEOUT};
+use crate::diagnostics::timing;
 use crate::places::Target;
-use crate::runtime::Runtime;
-use crate::sidebar::{ConnectServer, OpenPlace, Sidebar};
-use crate::tab::Tab;
-use crate::timing;
+use crate::places::mounting::{Attempt, MOUNT_TIMEOUT};
+use crate::service::runtime::Runtime;
+use crate::ui::location::{display_location, parse_location};
+use crate::ui::sidebar::{ConnectServer, OpenPlace, Sidebar};
+use crate::ui::tab::Tab;
 
 struct Page {
     tab: Rc<Tab>,
@@ -33,7 +33,7 @@ pub struct Window {
     pages: RefCell<Vec<Page>>,
     shown_location: RefCell<Option<gio::File>>,
     id: u64,
-    _live: crate::census::WindowCount,
+    _live: crate::diagnostics::census::WindowCount,
 }
 
 static NEXT_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -53,7 +53,7 @@ impl Window {
         window.set_title(Some("Raf"));
         window.add_css_class("raf-window");
         window.connect_realize(timing::log_frame_costs);
-        window.set_icon_name(Some(crate::app::APPLICATION_ID));
+        window.set_icon_name(Some(crate::service::app::APPLICATION_ID));
         let config = runtime.config();
         window.set_default_size(config.window.width, config.window.height);
 
@@ -465,7 +465,7 @@ impl Window {
         } else {
             error.message().to_string()
         };
-        crate::log::warn("mount", what, &[("window", &self.id), ("reason", &reason)]);
+        crate::diagnostics::log::warn("mount", what, &[("window", &self.id), ("reason", &reason)]);
         self.status.set_text(&format!("{what}: {reason}"));
     }
 

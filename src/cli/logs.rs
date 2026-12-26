@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::{SUCCESS, USAGE, USAGE_ERROR, daemon, text};
 use crate::config::{self, Config};
-use crate::log;
+use crate::diagnostics::log;
 
 const REPORT_LINES: usize = 30;
 

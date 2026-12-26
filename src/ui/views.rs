@@ -4,11 +4,11 @@ use gtk::prelude::*;
 
 use std::rc::Rc;
 
-use crate::entry::Entry;
-use crate::entry_object::EntryObject;
-use crate::icons::icon_for;
-use crate::runtime::Runtime;
-use crate::sorting::{SortKey, SortOrder, SortSpec};
+use crate::folder::entry::Entry;
+use crate::folder::entry_object::EntryObject;
+use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
+use crate::service::runtime::Runtime;
+use crate::ui::icons::icon_for;
 
 const NAME_COLUMN: &str = "name";
 const SIZE_COLUMN: &str = "size";

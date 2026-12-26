@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 
-use crate::entry::Entry;
+use crate::folder::entry::Entry;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FolderId(pub u64);

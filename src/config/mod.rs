@@ -1,14 +1,15 @@
 pub mod check;
 pub mod edit;
-pub mod settings;
+mod keys;
+mod settings;
 pub mod template;
+mod theme;
 
 use std::path::PathBuf;
 
-use crate::keys;
-use crate::renderer::Renderer;
-use crate::sorting::{SortKey, SortOrder, SortSpec};
-use crate::theme::{self, Palette, Theme};
+use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
+use crate::service::renderer::Renderer;
+use theme::{Palette, Theme};
 
 use check::{Diagnostic, Values};
 use settings::Value;

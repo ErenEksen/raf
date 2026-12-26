@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gtk::gio;
 use gtk::prelude::*;
 
-use crate::entry::ContentType;
+use crate::folder::entry::ContentType;
 
 const FALLBACK_ICON: &str = "text-x-generic";
 

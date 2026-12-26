@@ -46,7 +46,7 @@ pub fn restart_with(configured: Renderer) {
         return;
     };
     let Ok(program) = std::env::current_exe() else {
-        crate::log::warn(
+        crate::diagnostics::log::warn(
             "renderer",
             "cannot find the raf program; GTK chooses the renderer",
             &[],
@@ -60,7 +60,7 @@ pub fn restart_with(configured: Renderer) {
         .args(arguments)
         .env(ENVIRONMENT_VARIABLE, name)
         .exec();
-    crate::log::warn(
+    crate::diagnostics::log::warn(
         "renderer",
         "cannot restart with the configured renderer; GTK chooses the renderer",
         &[("renderer", &name), ("reason", &failure)],

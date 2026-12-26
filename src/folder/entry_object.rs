@@ -1,7 +1,7 @@
 use gtk::glib;
 use gtk::glib::subclass::prelude::*;
 
-use crate::entry::Entry;
+use crate::folder::entry::Entry;
 
 mod imp {
     use std::cell::OnceCell;
@@ -11,7 +11,7 @@ mod imp {
     #[derive(Default)]
     pub struct EntryObject {
         pub entry: OnceCell<Entry>,
-        _live: crate::census::EntryObjectCount,
+        _live: crate::diagnostics::census::EntryObjectCount,
     }
 
     #[glib::object_subclass]

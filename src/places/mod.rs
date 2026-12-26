@@ -1,3 +1,5 @@
+pub mod mounting;
+
 use std::cell::{Cell, RefCell};
 use std::io::{Read, Seek};
 use std::os::fd::AsRawFd;

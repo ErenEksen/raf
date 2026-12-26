@@ -8,14 +8,14 @@ use async_channel::Sender;
 use gtk::gio;
 use gtk::gio::prelude::*;
 
-use crate::batching::BatchPolicy;
-use crate::cache::LruCache;
-use crate::entry::Entry;
-use crate::entry_object::EntryObject;
-use crate::listing::{directory_stamp, read_directory};
-use crate::messages::{DirectoryStamp, FolderId, FolderMessage};
-use crate::monitor::MonitorService;
-use crate::workers::WorkerPool;
+use crate::folder::batching::BatchPolicy;
+use crate::folder::cache::LruCache;
+use crate::folder::entry::Entry;
+use crate::folder::entry_object::EntryObject;
+use crate::folder::listing::{directory_stamp, read_directory};
+use crate::folder::messages::{DirectoryStamp, FolderId, FolderMessage};
+use crate::folder::monitor::MonitorService;
+use crate::folder::workers::WorkerPool;
 
 const MAX_WORKER_THREADS: usize = 8;
 const WORKER_IDLE_LIFETIME: Duration = Duration::from_secs(30);
@@ -54,7 +54,7 @@ pub struct Folder {
     positions: RefCell<HashMap<OsString, usize>>,
     observers: RefCell<Vec<(ObserverId, Observer)>>,
     next_observer: Cell<u64>,
-    _live: crate::census::FolderCount,
+    _live: crate::diagnostics::census::FolderCount,
 }
 
 impl Folder {
@@ -359,7 +359,7 @@ impl FolderCache {
                             folder.set_state(LoadState::Ready);
                         }
                         Err(reason) => {
-                            crate::log::warn(
+                            crate::diagnostics::log::warn(
                                 "folder",
                                 "cannot list the folder",
                                 &[
@@ -422,7 +422,7 @@ impl FolderCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{EntryKind, sample};
+    use crate::folder::entry::{EntryKind, sample};
 
     fn folder() -> Folder {
         Folder::new(FolderId(1), gio::File::for_path("/srv/data"))

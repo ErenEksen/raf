@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use crate::entry::Entry;
+use crate::folder::entry::Entry;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
@@ -177,7 +177,7 @@ pub fn merge_sorted<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{EntryKind, sample};
+    use crate::folder::entry::{EntryKind, sample};
 
     fn names(entries: &[Entry]) -> Vec<String> {
         entries

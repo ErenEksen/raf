@@ -7,8 +7,8 @@ use gtk::gio;
 use gtk::gio::prelude::*;
 use gtk::glib;
 
-use crate::listing::{directory_stamp, query_entry};
-use crate::messages::{FolderId, FolderMessage};
+use crate::folder::listing::{directory_stamp, query_entry};
+use crate::folder::messages::{FolderId, FolderMessage};
 
 enum Command {
     Watch(FolderId, gio::File),
@@ -137,11 +137,15 @@ impl MonitorService {
                     main_loop.run();
                 });
                 if served.is_err() {
-                    crate::log::error("monitor", "folder monitoring is unavailable", &[]);
+                    crate::diagnostics::log::error(
+                        "monitor",
+                        "folder monitoring is unavailable",
+                        &[],
+                    );
                 }
             });
         if let Err(error) = spawned {
-            crate::log::error(
+            crate::diagnostics::log::error(
                 "monitor",
                 "folder monitoring is unavailable",
                 &[("reason", &error)],

@@ -6,8 +6,8 @@ use gtk::gio::prelude::*;
 use gtk::gio::subclass::prelude::*;
 use gtk::glib;
 
-use crate::entry_object::EntryObject;
-use crate::sorting::{SortSpec, compare_entries, merge_sorted};
+use crate::folder::entry_object::EntryObject;
+use crate::folder::sorting::{SortSpec, compare_entries, merge_sorted};
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -19,7 +19,7 @@ mod imp {
         pub items: RefCell<Vec<EntryObject>>,
         pub spec: Cell<SortSpec>,
         pub show_hidden: Cell<bool>,
-        _live: crate::census::ListModelCount,
+        _live: crate::diagnostics::census::ListModelCount,
     }
 
     #[glib::object_subclass]
@@ -164,8 +164,8 @@ impl EntryListModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{EntryKind, sample};
-    use crate::sorting::{SortKey, SortOrder};
+    use crate::folder::entry::{EntryKind, sample};
+    use crate::folder::sorting::{SortKey, SortOrder};
     use std::cell::RefCell;
     use std::rc::Rc;
 

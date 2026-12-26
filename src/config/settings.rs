@@ -1,8 +1,8 @@
 use std::sync::LazyLock;
 
-use crate::keys;
-use crate::renderer;
-use crate::theme;
+use crate::config::keys;
+use crate::config::theme;
+use crate::service::renderer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

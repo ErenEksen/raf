@@ -1,7 +1,7 @@
 use gtk::gio;
 use gtk::glib;
 
-use crate::location::{ShowRequest, folders_to_show, items_to_show};
+use crate::ui::location::{ShowRequest, folders_to_show, items_to_show};
 
 const BUS_NAME: &str = "org.freedesktop.FileManager1";
 const OBJECT_PATH: &str = "/org/freedesktop/FileManager1";

@@ -75,7 +75,7 @@ pub fn watch(directory: PathBuf, changes: Sender<Snapshot>) {
             });
         });
     if let Err(error) = spawned {
-        crate::log::warn(
+        crate::diagnostics::log::warn(
             "config",
             "the configuration will not reload on change",
             &[("reason", &error)],

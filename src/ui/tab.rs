@@ -9,14 +9,14 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::{Config, ViewMode};
-use crate::entry_list::EntryListModel;
-use crate::folders::{Folder, FolderEvent, LoadState, ObserverId};
-use crate::location::short_title;
-use crate::runtime::Runtime;
-use crate::sorting::SortSpec;
-use crate::timing;
-use crate::typeahead::Typeahead;
-use crate::views;
+use crate::diagnostics::timing;
+use crate::folder::entry_list::EntryListModel;
+use crate::folder::folders::{Folder, FolderEvent, LoadState, ObserverId};
+use crate::folder::sorting::SortSpec;
+use crate::service::runtime::Runtime;
+use crate::ui::location::short_title;
+use crate::ui::typeahead::Typeahead;
+use crate::ui::views;
 
 const LIST_PAGE: &str = "list";
 const GRID_PAGE: &str = "grid";
@@ -46,7 +46,7 @@ pub struct Tab {
     typeahead: RefCell<Typeahead>,
     notice: RefCell<Option<String>>,
     changed: RefCell<Option<Rc<dyn Fn()>>>,
-    _live: crate::census::TabCount,
+    _live: crate::diagnostics::census::TabCount,
 }
 
 impl Tab {

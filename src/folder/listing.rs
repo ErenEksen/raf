@@ -6,9 +6,9 @@ use gtk::gio;
 use gtk::gio::prelude::*;
 use gtk::glib;
 
-use crate::batching::{BatchPolicy, Batcher};
-use crate::entry::{ContentType, Entry, EntryKind};
-use crate::messages::DirectoryStamp;
+use crate::folder::batching::{BatchPolicy, Batcher};
+use crate::folder::entry::{ContentType, Entry, EntryKind};
+use crate::folder::messages::DirectoryStamp;
 
 const ENTRY_ATTRIBUTES: &str = "standard::name,standard::type,standard::is-hidden,standard::size,standard::fast-content-type,time::modified";
 const STAMP_ATTRIBUTES: &str = "time::modified,time::modified-usec";

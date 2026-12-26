@@ -4,7 +4,7 @@ use std::rc::Rc;
 use gtk::gio;
 
 use crate::config::Config;
-use crate::folders::FolderCache;
+use crate::folder::folders::FolderCache;
 use crate::places::Places;
 
 pub struct Runtime {

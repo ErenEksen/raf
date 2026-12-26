@@ -4,8 +4,8 @@ use std::rc::Rc;
 use gtk::gio;
 use gtk::prelude::*;
 
-use crate::location::display_location;
 use crate::places::{Mounted, Place, Places, Target, place_of};
+use crate::ui::location::display_location;
 
 pub type OpenPlace = Rc<dyn Fn(Target, bool)>;
 pub type ConnectServer = Rc<dyn Fn(String)>;

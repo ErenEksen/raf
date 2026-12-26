@@ -7,8 +7,8 @@ use gtk::gio::prelude::*;
 use gtk::glib;
 
 use super::{SUCCESS, USAGE, USAGE_ERROR};
-use crate::app::APPLICATION_ID;
-use crate::launcher;
+use crate::service::app::APPLICATION_ID;
+use crate::service::launcher;
 
 const UNIT: &str = "raf.service";
 const WRITTEN_MARK: &str = "X-Raf-Written=true";
