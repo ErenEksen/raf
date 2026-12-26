@@ -1,0 +1,243 @@
+use toml_edit::{DocumentMut, Item, Table};
+
+use super::check;
+use super::settings::{self, Kind, Raw, Setting};
+
+fn known(key: &str) -> Result<&'static Setting, String> {
+    settings::find(key).ok_or_else(|| {
+        let keys = settings::all().iter().map(|setting| setting.key.as_str());
+        match settings::suggest(key, keys) {
+            Some(close) => format!("unknown key {key}; did you mean {close}?"),
+            None => format!("unknown key {key}; `raf config template` lists every key"),
+        }
+    })
+}
+
+pub fn get(text: &str, key: &str) -> Result<String, String> {
+    let setting = known(key)?;
+    let checked = check::check(text);
+    match checked.values.get(key).or(setting.default.as_ref()) {
+        Some(value) => Ok(value.shown()),
+        None => Ok(String::new()),
+    }
+}
+
+fn unquoted(input: &str) -> &str {
+    let input = input.trim();
+    input
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .unwrap_or(input)
+}
+
+pub fn raw_from_input(kind: Kind, input: &str) -> Raw {
+    let text = unquoted(input);
+    match kind {
+        Kind::Bool => match text {
+            "true" => Raw::Bool(true),
+            "false" => Raw::Bool(false),
+            _ => Raw::Text(text.to_string()),
+        },
+        Kind::Int { .. } => text
+            .parse()
+            .map_or_else(|_| Raw::Text(text.to_string()), Raw::Int),
+        Kind::Choice(_) | Kind::Text | Kind::Colour => Raw::Text(text.to_string()),
+        Kind::Keys => Raw::List(
+            text.trim_matches(['[', ']'])
+                .split(',')
+                .map(unquoted)
+                .filter(|accelerator| !accelerator.is_empty())
+                .map(|accelerator| Raw::Text(accelerator.to_string()))
+                .collect(),
+        ),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Edited {
+    pub text: String,
+    pub note: Option<String>,
+}
+
+fn section_table<'d>(root: &'d mut Table, section: &str) -> Result<&'d mut Table, String> {
+    let mut table = root;
+    let mut path = String::new();
+    for name in section.split('.').filter(|name| !name.is_empty()) {
+        if !path.is_empty() {
+            path.push('.');
+        }
+        path.push_str(name);
+        let item = table.entry(name).or_insert_with(|| {
+            let mut created = Table::new();
+            created.set_implicit(true);
+            Item::Table(created)
+        });
+        table = item.as_table_mut().ok_or_else(|| {
+            format!("{path} is not written as a [{path}] table; edit the file by hand")
+        })?;
+    }
+    Ok(table)
+}
+
+pub fn set(text: &str, key: &str, input: &str) -> Result<Edited, String> {
+    let setting = known(key)?;
+    let (value, note) = setting.coerce(&raw_from_input(setting.kind, input))?;
+    let mut document: DocumentMut = text
+        .parse()
+        .map_err(|_| "the config file has a syntax error; run `raf config check`".to_string())?;
+    let table = section_table(document.as_table_mut(), setting.section())?;
+    let mut replacement = value.to_toml();
+    match table.get_mut(setting.name()) {
+        Some(Item::Value(existing)) => {
+            *replacement.decor_mut() = existing.decor().clone();
+            *existing = replacement;
+        }
+        Some(_) => {
+            return Err(format!(
+                "{key} is written as a table; edit the file by hand"
+            ));
+        }
+        None => {
+            table.insert(setting.name(), Item::Value(replacement));
+        }
+    }
+    Ok(Edited {
+        text: document.to_string(),
+        note,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const COMMENTED: &str = "# my settings\nappearance = \"dark\"  # always dark\n\n[view]\n# the grid is nicer\ndefault   =   \"list\"   # for now\nshow_hidden = false\n\n[theme.dark]\naccent = \"#e5ae52\"\n";
+
+    #[test]
+    fn get_returns_the_file_value_or_the_default() {
+        assert_eq!(get(COMMENTED, "appearance").unwrap(), "\"dark\"");
+        assert_eq!(get(COMMENTED, "view.grid_icon_size").unwrap(), "48");
+        assert_eq!(get("", "view.show_hidden").unwrap(), "false");
+        assert_eq!(get("", "keys.reload").unwrap(), "[\"F5\", \"<Control>r\"]");
+        assert_eq!(get("", "theme.dark.ground").unwrap(), "\"#0a0a0c\"");
+        assert_eq!(get("", "theme.accent").unwrap(), "");
+    }
+
+    #[test]
+    fn get_rejects_unknown_keys_with_a_suggestion() {
+        assert_eq!(
+            get("", "view.show_hiden").unwrap_err(),
+            "unknown key view.show_hiden; did you mean view.show_hidden?"
+        );
+        assert!(
+            get("", "nonsense")
+                .unwrap_err()
+                .contains("raf config template")
+        );
+    }
+
+    #[test]
+    fn set_replaces_a_value_and_keeps_comments_and_spacing() {
+        let edited = set(COMMENTED, "view.default", "grid").unwrap();
+        assert_eq!(
+            edited.text,
+            COMMENTED.replace(
+                "default   =   \"list\"   # for now",
+                "default   =   \"grid\"   # for now"
+            )
+        );
+        assert_eq!(edited.note, None);
+        let edited = set(COMMENTED, "appearance", "light").unwrap();
+        assert_eq!(
+            edited.text,
+            COMMENTED.replace("\"dark\"  # always dark", "\"light\"  # always dark")
+        );
+    }
+
+    #[test]
+    fn set_adds_a_key_to_an_existing_table() {
+        let edited = set(COMMENTED, "view.grid_icon_size", "64").unwrap();
+        assert_eq!(
+            edited.text,
+            COMMENTED.replace(
+                "show_hidden = false\n",
+                "show_hidden = false\ngrid_icon_size = 64\n"
+            )
+        );
+    }
+
+    #[test]
+    fn set_creates_missing_tables() {
+        let edited = set(COMMENTED, "sort.by", "size").unwrap();
+        assert!(edited.text.starts_with(COMMENTED));
+        assert!(edited.text.ends_with("\n[sort]\nby = \"size\"\n"));
+        let edited = set("", "theme.light.accent", "#123456").unwrap();
+        assert_eq!(edited.text, "[theme.light]\naccent = \"#123456\"\n");
+        let edited = set("", "appearance", "dark").unwrap();
+        assert_eq!(edited.text, "appearance = \"dark\"\n");
+    }
+
+    #[test]
+    fn set_result_always_passes_the_check() {
+        for (key, input) in [
+            ("view.show_hidden", "true"),
+            ("cache.max_entries", "50000"),
+            ("keys.reload", "F5, <Control><Shift>r"),
+            ("keys.new_window", ""),
+            ("theme.font_family", "JetBrains Mono"),
+            ("theme.accent", "\"#FF0000\""),
+        ] {
+            let edited = set(COMMENTED, key, input).unwrap();
+            let checked = check::check(&edited.text);
+            assert!(
+                checked.diagnostics.is_empty(),
+                "{key}: {:?}",
+                checked.diagnostics
+            );
+            assert!(checked.values.contains_key(key), "{key}");
+        }
+        assert_eq!(
+            get(
+                &set("", "keys.reload", "F5, <ctrl><shift>R").unwrap().text,
+                "keys.reload"
+            )
+            .unwrap(),
+            "[\"F5\", \"<Control><Shift>r\"]"
+        );
+        assert_eq!(
+            get(
+                &set("", "keys.new_window", "[]").unwrap().text,
+                "keys.new_window"
+            )
+            .unwrap(),
+            "[]"
+        );
+    }
+
+    #[test]
+    fn set_clamps_and_says_so() {
+        let edited = set("", "view.list_icon_size", "500").unwrap();
+        assert_eq!(edited.text, "[view]\nlist_icon_size = 64\n");
+        assert_eq!(
+            edited.note.as_deref(),
+            Some("view.list_icon_size = 500 is outside 12 to 64; using 64")
+        );
+    }
+
+    #[test]
+    fn set_rejects_bad_values_and_broken_files() {
+        assert_eq!(
+            set("", "view.show_hidden", "maybe").unwrap_err(),
+            "view.show_hidden expects true or false"
+        );
+        assert!(set("", "window.width", "wide").is_err());
+        assert!(set("", "view.default", "tree").is_err());
+        assert!(set("", "theme.accent", "red").is_err());
+        assert!(
+            set("[view\n", "view.default", "grid")
+                .unwrap_err()
+                .contains("syntax error")
+        );
+        assert!(set("view = { default = \"list\" }\n", "view.default", "grid").is_err());
+    }
+}

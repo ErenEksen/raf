@@ -1,0 +1,542 @@
+use std::sync::LazyLock;
+
+use crate::keys;
+use crate::theme;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Bool,
+    Int { min: i64, max: i64 },
+    Choice(&'static [&'static str]),
+    Text,
+    Colour,
+    Keys,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    Bool(bool),
+    Int(i64),
+    Text(String),
+    List(Vec<String>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Raw {
+    Bool(bool),
+    Int(i64),
+    Text(String),
+    List(Vec<Raw>),
+    Other(&'static str),
+}
+
+#[derive(Clone, Debug)]
+pub struct Setting {
+    pub key: String,
+    pub kind: Kind,
+    pub default: Option<Value>,
+    pub summary: String,
+}
+
+pub const VIEW_MODES: &[&str] = &["list", "grid"];
+pub const SORT_KEYS: &[&str] = &["name", "size", "modified", "type"];
+pub const SORT_ORDERS: &[&str] = &["ascending", "descending"];
+pub const APPEARANCES: &[&str] = &["auto", "light", "dark"];
+pub const THEME_VARIANTS: [&str; 2] = ["light", "dark"];
+
+enum Preset {
+    Bool(bool),
+    Int(i64),
+    Text(&'static str),
+}
+
+const fn int(min: i64, max: i64) -> Kind {
+    Kind::Int { min, max }
+}
+
+const PLAIN: &[(&str, Kind, Preset, &str)] = &[
+    (
+        "appearance",
+        Kind::Choice(APPEARANCES),
+        Preset::Text("auto"),
+        "Light or dark colours; \"auto\" follows the desktop.",
+    ),
+    (
+        "view.default",
+        Kind::Choice(VIEW_MODES),
+        Preset::Text("list"),
+        "View that new tabs start in.",
+    ),
+    (
+        "view.show_hidden",
+        Kind::Bool,
+        Preset::Bool(false),
+        "Show hidden files.",
+    ),
+    (
+        "view.folders_first",
+        Kind::Bool,
+        Preset::Bool(true),
+        "List folders before files.",
+    ),
+    (
+        "view.list_icon_size",
+        int(12, 64),
+        Preset::Int(16),
+        "Icon size in the list view, in pixels.",
+    ),
+    (
+        "view.grid_icon_size",
+        int(24, 256),
+        Preset::Int(48),
+        "Icon size in the grid view, in pixels.",
+    ),
+    (
+        "sort.by",
+        Kind::Choice(SORT_KEYS),
+        Preset::Text("name"),
+        "Column that entries are sorted by.",
+    ),
+    (
+        "sort.order",
+        Kind::Choice(SORT_ORDERS),
+        Preset::Text("ascending"),
+        "Sort direction.",
+    ),
+    (
+        "cache.max_folders",
+        int(1, 512),
+        Preset::Int(24),
+        "Folder listings kept in memory.",
+    ),
+    (
+        "cache.max_entries",
+        int(1000, 5_000_000),
+        Preset::Int(120_000),
+        "Entries kept in memory across those folders.",
+    ),
+    (
+        "window.width",
+        int(320, 7680),
+        Preset::Int(960),
+        "Width of a new window, in pixels.",
+    ),
+    (
+        "window.height",
+        int(240, 4320),
+        Preset::Int(640),
+        "Height of a new window, in pixels.",
+    ),
+];
+
+const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[
+    (
+        "theme.font_family",
+        Kind::Text,
+        Preset::Text(""),
+        "Font family; empty keeps the desktop font.",
+    ),
+    (
+        "theme.font_size",
+        int(0, 48),
+        Preset::Int(0),
+        "Font size in points; 0 keeps the desktop size.",
+    ),
+    (
+        "theme.radius",
+        int(0, 24),
+        Preset::Int(4),
+        "Corner radius of buttons, fields and selections, in pixels.",
+    ),
+    (
+        "theme.row_spacing",
+        int(0, 24),
+        Preset::Int(2),
+        "Space above and below each list row, in pixels.",
+    ),
+];
+
+fn plain(entries: &[(&str, Kind, Preset, &str)]) -> impl Iterator<Item = Setting> {
+    entries.iter().map(|(key, kind, preset, summary)| Setting {
+        key: key.to_string(),
+        kind: *kind,
+        default: Some(match preset {
+            Preset::Bool(value) => Value::Bool(*value),
+            Preset::Int(value) => Value::Int(*value),
+            Preset::Text(value) => Value::Text(value.to_string()),
+        }),
+        summary: summary.to_string(),
+    })
+}
+
+fn key_bindings() -> impl Iterator<Item = Setting> {
+    keys::ACTIONS.iter().map(|action| Setting {
+        key: format!("keys.{}", action.name),
+        kind: Kind::Keys,
+        default: Some(Value::List(
+            action.default.iter().map(|key| key.to_string()).collect(),
+        )),
+        summary: action.summary.to_string(),
+    })
+}
+
+fn shared_colours() -> impl Iterator<Item = Setting> {
+    theme::TOKENS.iter().map(|token| Setting {
+        key: format!("theme.{}", token.name),
+        kind: Kind::Colour,
+        default: None,
+        summary: format!("{} Sets it for light and dark at once.", token.summary),
+    })
+}
+
+fn variant_colours(variant: &'static str) -> impl Iterator<Item = Setting> {
+    theme::TOKENS.iter().map(move |token| Setting {
+        key: format!("theme.{variant}.{}", token.name),
+        kind: Kind::Colour,
+        default: Some(Value::Text(
+            if variant == "dark" {
+                token.dark
+            } else {
+                token.light
+            }
+            .to_string(),
+        )),
+        summary: token.summary.to_string(),
+    })
+}
+
+static SETTINGS: LazyLock<Vec<Setting>> = LazyLock::new(|| {
+    plain(PLAIN)
+        .chain(key_bindings())
+        .chain(plain(THEME_METRICS))
+        .chain(shared_colours())
+        .chain(THEME_VARIANTS.into_iter().flat_map(variant_colours))
+        .collect()
+});
+
+pub fn all() -> &'static [Setting] {
+    &SETTINGS
+}
+
+pub fn find(key: &str) -> Option<&'static Setting> {
+    all().iter().find(|setting| setting.key == key)
+}
+
+pub fn is_section(path: &str) -> bool {
+    all().iter().any(|setting| {
+        setting
+            .key
+            .strip_prefix(path)
+            .is_some_and(|rest| rest.starts_with('.'))
+    })
+}
+
+impl Setting {
+    pub fn section(&self) -> &str {
+        self.key.rsplit_once('.').map_or("", |(section, _)| section)
+    }
+
+    pub fn name(&self) -> &str {
+        self.key
+            .rsplit_once('.')
+            .map_or(&self.key, |(_, name)| name)
+    }
+
+    pub fn expects(&self) -> String {
+        match self.kind {
+            Kind::Bool => "true or false".to_string(),
+            Kind::Int { min, max } => format!("a whole number from {min} to {max}"),
+            Kind::Choice(choices) => choice_list(choices),
+            Kind::Text => "a string".to_string(),
+            Kind::Colour => "a colour such as \"#e5ae52\"".to_string(),
+            Kind::Keys => "a key such as \"<Control>t\", or a list of keys; [] unbinds".to_string(),
+        }
+    }
+
+    pub fn coerce(&self, raw: &Raw) -> Result<(Value, Option<String>), String> {
+        let mismatch = || format!("{} expects {}", self.key, self.expects());
+        match (self.kind, raw) {
+            (Kind::Bool, Raw::Bool(value)) => Ok((Value::Bool(*value), None)),
+            (Kind::Int { min, max }, Raw::Int(value)) => {
+                let clamped = (*value).clamp(min, max);
+                let note = (clamped != *value).then(|| {
+                    format!(
+                        "{} = {value} is outside {min} to {max}; using {clamped}",
+                        self.key
+                    )
+                });
+                Ok((Value::Int(clamped), note))
+            }
+            (Kind::Choice(choices), Raw::Text(value)) => {
+                if choices.contains(&value.as_str()) {
+                    return Ok((Value::Text(value.clone()), None));
+                }
+                let hint = suggest(value, choices.iter().copied())
+                    .map(|close| format!("; did you mean \"{close}\"?"))
+                    .unwrap_or_default();
+                Err(format!(
+                    "{} = \"{value}\" is not one of {}{hint}",
+                    self.key,
+                    choice_list(choices)
+                ))
+            }
+            (Kind::Text, Raw::Text(value)) => Ok((Value::Text(value.clone()), None)),
+            (Kind::Colour, Raw::Text(value)) => theme::parse_colour(value)
+                .map(|colour| (Value::Text(colour), None))
+                .map_err(|problem| format!("{}: {problem}", self.key)),
+            (Kind::Keys, Raw::Text(value)) => {
+                self.coerce(&Raw::List(vec![Raw::Text(value.clone())]))
+            }
+            (Kind::Keys, Raw::List(items)) => {
+                let mut accelerators = Vec::with_capacity(items.len());
+                for item in items {
+                    let Raw::Text(text) = item else {
+                        return Err(mismatch());
+                    };
+                    let accelerator = keys::parse_accelerator(text)
+                        .map_err(|problem| format!("{}: {problem}", self.key))?;
+                    if !accelerators.contains(&accelerator) {
+                        accelerators.push(accelerator);
+                    }
+                }
+                Ok((Value::List(accelerators), None))
+            }
+            _ => Err(mismatch()),
+        }
+    }
+}
+
+fn choice_list(choices: &[&str]) -> String {
+    let quoted: Vec<String> = choices
+        .iter()
+        .map(|choice| format!("\"{choice}\""))
+        .collect();
+    match quoted.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => quoted.join(""),
+    }
+}
+
+fn distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.to_lowercase().chars().collect();
+    let b: Vec<char> = b.to_lowercase().chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, left) in a.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, right) in b.iter().enumerate() {
+            let substitution = diagonal + usize::from(left != right);
+            diagonal = row[j + 1];
+            row[j + 1] = substitution.min(row[j] + 1).min(diagonal + 1);
+        }
+    }
+    row[b.len()]
+}
+
+pub fn suggest<'a>(word: &str, candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let limit = (word.chars().count() / 3).max(2);
+    candidates
+        .map(|candidate| (distance(word, candidate), candidate))
+        .filter(|(distance, _)| *distance <= limit)
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, candidate)| candidate)
+}
+
+impl Value {
+    pub fn to_toml(&self) -> toml_edit::Value {
+        match self {
+            Value::Bool(value) => (*value).into(),
+            Value::Int(value) => (*value).into(),
+            Value::Text(value) => value.as_str().into(),
+            Value::List(items) => {
+                toml_edit::Value::Array(items.iter().map(String::as_str).collect())
+            }
+        }
+    }
+
+    pub fn shown(&self) -> String {
+        self.to_toml().to_string().trim().to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setting(key: &str) -> &'static Setting {
+        find(key).unwrap_or_else(|| panic!("{key} is not registered"))
+    }
+
+    fn text(value: &str) -> Raw {
+        Raw::Text(value.to_string())
+    }
+
+    #[test]
+    fn registry_keys_are_unique_and_documented() {
+        let mut keys: Vec<&str> = all().iter().map(|setting| setting.key.as_str()).collect();
+        let count = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), count);
+        assert!(all().iter().all(|setting| !setting.summary.is_empty()));
+    }
+
+    #[test]
+    fn every_default_passes_its_own_validation() {
+        for setting in all() {
+            let Some(default) = &setting.default else {
+                continue;
+            };
+            let raw = match default {
+                Value::Bool(value) => Raw::Bool(*value),
+                Value::Int(value) => Raw::Int(*value),
+                Value::Text(value) => text(value),
+                Value::List(items) => Raw::List(items.iter().map(|item| text(item)).collect()),
+            };
+            assert_eq!(
+                setting.coerce(&raw),
+                Ok((default.clone(), None)),
+                "{}",
+                setting.key
+            );
+        }
+    }
+
+    #[test]
+    fn registry_covers_every_area() {
+        for key in [
+            "appearance",
+            "view.default",
+            "sort.by",
+            "cache.max_entries",
+            "window.width",
+            "keys.new_tab",
+            "theme.radius",
+            "theme.accent",
+            "theme.light.accent",
+            "theme.dark.ground",
+        ] {
+            assert!(find(key).is_some(), "{key}");
+        }
+        assert!(find("view").is_none());
+        assert!(is_section("view"));
+        assert!(is_section("theme"));
+        assert!(is_section("theme.dark"));
+        assert!(!is_section("the"));
+        assert!(!is_section("view.default"));
+    }
+
+    #[test]
+    fn sections_and_names_split_on_the_last_dot() {
+        assert_eq!(setting("appearance").section(), "");
+        assert_eq!(setting("appearance").name(), "appearance");
+        assert_eq!(setting("theme.dark.ground").section(), "theme.dark");
+        assert_eq!(setting("theme.dark.ground").name(), "ground");
+    }
+
+    #[test]
+    fn numbers_are_clamped_into_their_range() {
+        let size = setting("view.list_icon_size");
+        assert_eq!(size.coerce(&Raw::Int(24)), Ok((Value::Int(24), None)));
+        let (value, note) = size.coerce(&Raw::Int(500)).unwrap();
+        assert_eq!(value, Value::Int(64));
+        assert_eq!(
+            note.as_deref(),
+            Some("view.list_icon_size = 500 is outside 12 to 64; using 64")
+        );
+        let (value, note) = size.coerce(&Raw::Int(-3)).unwrap();
+        assert_eq!(value, Value::Int(12));
+        assert!(note.is_some());
+    }
+
+    #[test]
+    fn wrong_types_are_rejected_with_what_is_expected() {
+        assert_eq!(
+            setting("view.show_hidden")
+                .coerce(&text("yes"))
+                .unwrap_err(),
+            "view.show_hidden expects true or false"
+        );
+        assert_eq!(
+            setting("window.width")
+                .coerce(&Raw::Other("float"))
+                .unwrap_err(),
+            "window.width expects a whole number from 320 to 7680"
+        );
+    }
+
+    #[test]
+    fn choices_suggest_the_closest_name() {
+        assert_eq!(
+            setting("view.default").coerce(&text("gird")).unwrap_err(),
+            "view.default = \"gird\" is not one of \"list\" or \"grid\"; did you mean \"grid\"?"
+        );
+        assert_eq!(
+            setting("sort.by").coerce(&text("colour")).unwrap_err(),
+            "sort.by = \"colour\" is not one of \"name\", \"size\", \"modified\" or \"type\""
+        );
+    }
+
+    #[test]
+    fn keys_accept_one_key_or_a_list() {
+        let reload = setting("keys.reload");
+        assert_eq!(
+            reload.coerce(&text("<ctrl>R")),
+            Ok((Value::List(vec!["<Control>r".to_string()]), None))
+        );
+        assert_eq!(
+            reload.coerce(&Raw::List(vec![text("F5"), text("F5"), text("<Alt>r")])),
+            Ok((
+                Value::List(vec!["F5".to_string(), "<Alt>r".to_string()]),
+                None
+            ))
+        );
+        assert_eq!(
+            reload.coerce(&Raw::List(Vec::new())),
+            Ok((Value::List(Vec::new()), None))
+        );
+        assert!(
+            reload
+                .coerce(&text("r"))
+                .unwrap_err()
+                .starts_with("keys.reload: ")
+        );
+        assert!(reload.coerce(&Raw::List(vec![Raw::Int(5)])).is_err());
+    }
+
+    #[test]
+    fn colours_are_checked() {
+        let accent = setting("theme.dark.accent");
+        assert_eq!(
+            accent.coerce(&text("#FFAA00")),
+            Ok((Value::Text("#ffaa00".to_string()), None))
+        );
+        assert!(
+            accent
+                .coerce(&text("orange"))
+                .unwrap_err()
+                .starts_with("theme.dark.accent: ")
+        );
+    }
+
+    #[test]
+    fn values_print_as_toml() {
+        assert_eq!(Value::Bool(true).shown(), "true");
+        assert_eq!(Value::Int(48).shown(), "48");
+        assert_eq!(Value::Text("a b".to_string()).shown(), "\"a b\"");
+        assert_eq!(
+            Value::List(vec!["F5".to_string(), "<Control>r".to_string()]).shown(),
+            "[\"F5\", \"<Control>r\"]"
+        );
+    }
+
+    #[test]
+    fn suggestions_need_to_be_close() {
+        let names = ["default", "show_hidden", "folders_first"];
+        assert_eq!(
+            suggest("show_hiden", names.into_iter()),
+            Some("show_hidden")
+        );
+        assert_eq!(suggest("zoom", names.into_iter()), None);
+    }
+}
