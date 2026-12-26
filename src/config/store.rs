@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::edit;
+use super::{check, edit};
 
 pub fn read(path: &Path) -> Result<String, String> {
     match std::fs::read_to_string(path) {
@@ -50,6 +50,16 @@ pub fn set(path: &Path, key: &str, input: &str) -> Result<Written, String> {
     })
 }
 
+pub fn replace(path: &Path, text: &str) -> Result<(), String> {
+    if is_managed(path) {
+        return Err(managed_error(path));
+    }
+    if check::has_errors(&check::check(text).diagnostics) {
+        return Err("the text has errors; fix them first".to_string());
+    }
+    write(path, text)
+}
+
 pub fn unset(path: &Path, key: &str) -> Result<(), String> {
     if is_managed(path) {
         return Err(managed_error(path));
@@ -84,6 +94,20 @@ mod tests {
         unset(&path, "view.default").unwrap();
         assert!(set(&path, "view.default", "tree").is_err());
         assert!(!path.with_extension("toml.new").exists());
+    }
+
+    #[test]
+    fn replace_writes_good_text_and_refuses_errors() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        replace(&path, "# mine\n[view]\ndefault = \"grid\"\n").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "# mine\n[view]\ndefault = \"grid\"\n"
+        );
+        assert!(replace(&path, "[view]\ndefault = \"tree\"\n").is_err());
+        assert!(replace(&path, "[view\n").is_err());
+        assert!(std::fs::read_to_string(&path).unwrap().contains("grid"));
     }
 
     #[test]

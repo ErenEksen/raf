@@ -616,3 +616,100 @@ list.raf-sidebar-list > row.current image {
 .raf-preferences stack:disabled {
   opacity: 0.55;
 }
+
+.raf-pref-button,
+.raf-pref-primary {
+  border-radius: calc(var(--raf-radius) + 2px);
+  box-shadow: none;
+  outline: none;
+  font-weight: 500;
+  min-height: 30px;
+  padding: 0 14px;
+  transition: background-color 140ms, border-color 140ms;
+}
+
+.raf-pref-button {
+  background: var(--raf-raised);
+  border: 1px solid var(--raf-edge);
+  color: var(--raf-text);
+}
+
+.raf-pref-button:hover {
+  background: var(--raf-hover);
+  border-color: color-mix(in srgb, var(--raf-dim) 55%, var(--raf-edge));
+}
+
+.raf-pref-primary {
+  background: var(--raf-accent);
+  border: 1px solid var(--raf-accent);
+  color: var(--raf-ground);
+}
+
+.raf-pref-primary:hover {
+  background: color-mix(in srgb, var(--raf-accent) 88%, var(--raf-bright));
+}
+
+.raf-pref-primary:disabled {
+  opacity: 0.45;
+}
+
+.raf-pref-button:focus-visible,
+.raf-pref-primary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--raf-accent) 72%, transparent);
+  outline-offset: 2px;
+}
+
+.raf-pref-editor-card {
+  margin-top: 16px;
+}
+
+.raf-pref-editor-card scrolledwindow {
+  border-radius: calc(var(--raf-radius) * 2 + 3px);
+}
+
+textview.raf-pref-editor,
+textview.raf-pref-editor > text {
+  background-color: transparent;
+  color: var(--raf-text);
+  caret-color: var(--raf-accent);
+  font-size: 0.95em;
+}
+
+textview.raf-pref-editor > text selection {
+  background-color: var(--raf-select-raised);
+  color: var(--raf-bright);
+}
+
+.raf-pref-problems {
+  color: var(--raf-dim);
+  font-family: monospace;
+  font-size: 0.9em;
+  margin: 10px 4px 0 4px;
+}
+
+.raf-confirm-body {
+  padding: 24px 24px 20px 24px;
+  background-color: color-mix(in srgb, var(--raf-panel) 70%, var(--raf-ground));
+}
+
+.raf-confirm-title {
+  color: var(--raf-bright);
+  font-size: 1.2em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.raf-confirm-title-second {
+  color: var(--raf-text);
+  font-size: 1.05em;
+  margin-top: 2px;
+}
+
+.raf-confirm-detail {
+  color: var(--raf-dim);
+  margin-top: 12px;
+}
+
+.raf-confirm-buttons {
+  margin-top: 22px;
+}

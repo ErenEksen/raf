@@ -171,7 +171,17 @@ const PAGES: &[PageSpec] = &[
             group("Drawing", &["service.renderer"]),
         ],
     },
+    PageSpec {
+        id: "config",
+        title: "Config",
+        icon: "text-x-generic-symbolic",
+        summary: "Edit config.toml as text. Saving checks it, then restarts Raf to apply it.",
+        holds: |_| false,
+        groups: &[],
+    },
 ];
+
+const EDITOR_DELAY: Duration = Duration::from_millis(300);
 
 const TITLES: &[(&str, &str)] = &[
     ("appearance", "Theme"),
@@ -273,8 +283,18 @@ struct Row {
     pending: Cell<Option<glib::SourceId>>,
 }
 
+struct Editor {
+    view: gtk::TextView,
+    problems: gtk::Label,
+    save: gtk::Button,
+    dirty: Cell<bool>,
+    loaded: RefCell<String>,
+    pending: Cell<Option<glib::SourceId>>,
+}
+
 pub struct Preferences {
     window: gtk::Window,
+    editor: Editor,
     path: PathBuf,
     rows: RefCell<Vec<Rc<Row>>>,
     banner: gtk::Label,
@@ -458,8 +478,31 @@ impl Preferences {
         paned.set_position(196);
         window.set_child(Some(&paned));
 
+        let view = gtk::TextView::new();
+        view.set_monospace(true);
+        view.set_wrap_mode(gtk::WrapMode::None);
+        view.set_top_margin(12);
+        view.set_bottom_margin(12);
+        view.set_left_margin(14);
+        view.set_right_margin(14);
+        view.add_css_class("raf-pref-editor");
+        let problems = label("", "raf-pref-problems");
+        problems.set_wrap(true);
+        let save = gtk::Button::with_label("Save");
+        save.add_css_class("raf-pref-primary");
+        save.set_tooltip_text(Some("Ctrl+S"));
+        let editor = Editor {
+            view,
+            problems,
+            save,
+            dirty: Cell::new(false),
+            loaded: RefCell::default(),
+            pending: Cell::new(None),
+        };
+
         let this = Rc::new(Self {
             window,
+            editor,
             path,
             rows: RefCell::default(),
             banner,
@@ -492,6 +535,8 @@ impl Preferences {
 
             if page.id == "colours" {
                 self.build_colours(&body, &header);
+            } else if page.id == "config" {
+                self.build_editor(&body, &header);
             } else {
                 self.build_groups(page, &body);
             }
@@ -587,6 +632,164 @@ impl Preferences {
         }
         header.append(&switcher);
         body.append(&variants);
+    }
+
+    fn build_editor(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {
+        let editor = &self.editor;
+        let revert = gtk::Button::with_label("Revert");
+        revert.add_css_class("raf-pref-button");
+        revert.set_tooltip_text(Some("Throw away your edits and load the file again"));
+        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        actions.set_valign(gtk::Align::Center);
+        actions.append(&revert);
+        actions.append(&editor.save);
+        header.append(&actions);
+
+        let scroller = gtk::ScrolledWindow::new();
+        scroller.set_child(Some(&editor.view));
+        scroller.set_min_content_height(380);
+        scroller.set_vexpand(true);
+        let surface = card();
+        surface.add_css_class("raf-pref-editor-card");
+        surface.append(&scroller);
+        body.append(&surface);
+        body.append(&editor.problems);
+
+        let weak = Rc::downgrade(self);
+        editor.view.buffer().connect_changed(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.edited();
+            }
+        });
+        let weak = Rc::downgrade(self);
+        revert.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.editor.dirty.set(false);
+                preferences.load_editor(true);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        editor.save.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.save_editor();
+            }
+        });
+        let shortcuts = gtk::ShortcutController::new();
+        shortcuts.set_scope(gtk::ShortcutScope::Global);
+        let weak = Rc::downgrade(self);
+        shortcuts.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("<Control>s"),
+            Some(gtk::CallbackAction::new(move |_, _| {
+                if let Some(preferences) = weak.upgrade()
+                    && preferences.pages.visible_child_name().as_deref() == Some("config")
+                {
+                    preferences.save_editor();
+                }
+                glib::Propagation::Stop
+            })),
+        ));
+        self.window.add_controller(shortcuts);
+    }
+
+    fn editor_text(&self) -> String {
+        let buffer = self.editor.view.buffer();
+        buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), false)
+            .to_string()
+    }
+
+    fn load_editor(&self, force: bool) {
+        let text = store::read(&self.path).unwrap_or_default();
+        if !force && (self.editor.dirty.get() || *self.editor.loaded.borrow() == text) {
+            return;
+        }
+        self.updating.set(true);
+        self.editor.view.buffer().set_text(&text);
+        self.updating.set(false);
+        self.editor.loaded.replace(text);
+        self.editor.dirty.set(false);
+        self.show_problems();
+    }
+
+    fn edited(self: &Rc<Self>) {
+        if self.updating.get() {
+            return;
+        }
+        self.editor.dirty.set(true);
+        if let Some(id) = self.editor.pending.take() {
+            id.remove();
+        }
+        let weak = Rc::downgrade(self);
+        let id = glib::timeout_add_local_once(EDITOR_DELAY, move || {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.editor.pending.take();
+                preferences.show_problems();
+            }
+        });
+        self.editor.pending.set(Some(id));
+    }
+
+    fn show_problems(&self) -> bool {
+        let checked = check::check(&self.editor_text());
+        let broken = check::has_errors(&checked.diagnostics);
+        let lines: Vec<String> = checked
+            .diagnostics
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let problems = &self.editor.problems;
+        if lines.is_empty() {
+            problems.set_text("No problems found.");
+        } else {
+            problems.set_text(&lines.join("\n"));
+        }
+        if broken {
+            problems.add_css_class("raf-pref-error");
+        } else {
+            problems.remove_css_class("raf-pref-error");
+        }
+        self.editor.save.set_sensitive(!broken);
+        !broken
+    }
+
+    fn save_editor(self: &Rc<Self>) {
+        if !self.show_problems() {
+            self.say(Err("Fix the errors before saving".to_string()));
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        confirm(&self.window, move |apply| {
+            let Some(preferences) = weak.upgrade() else {
+                return;
+            };
+            if !apply {
+                preferences.editor.view.grab_focus();
+                return;
+            }
+            let text = preferences.editor_text();
+            match store::replace(&preferences.path, &text) {
+                Ok(()) => {
+                    preferences.editor.loaded.replace(text);
+                    preferences.editor.dirty.set(false);
+                    let _ = preferences.window.activate_action("app.restart", None);
+                }
+                Err(problem) => preferences.say(Err(problem)),
+            }
+        });
+    }
+
+    fn say(&self, outcome: Result<String, String>) {
+        self.status.set_visible(true);
+        match outcome {
+            Ok(text) => {
+                self.message.set_text(&text);
+                self.message.remove_css_class("raf-pref-error");
+            }
+            Err(problem) => {
+                self.message.set_text(&problem);
+                self.message.add_css_class("raf-pref-error");
+            }
+        }
     }
 
     fn append_group(
@@ -735,18 +938,7 @@ impl Preferences {
     }
 
     fn finish(&self, key: &str, outcome: Result<Option<String>, String>) {
-        self.status.set_visible(true);
-        match outcome {
-            Ok(note) => {
-                let text = note.unwrap_or_else(|| format!("Saved {key}"));
-                self.message.set_text(&text);
-                self.message.remove_css_class("raf-pref-error");
-            }
-            Err(problem) => {
-                self.message.set_text(&problem);
-                self.message.add_css_class("raf-pref-error");
-            }
-        }
+        self.say(outcome.map(|note| note.unwrap_or_else(|| format!("Saved {key}"))));
         self.refresh();
     }
 
@@ -766,6 +958,8 @@ impl Preferences {
         }
         self.banner.set_visible(managed || broken);
         self.pages.set_sensitive(!managed);
+        self.editor.view.set_editable(!managed);
+        self.load_editor(false);
 
         self.updating.set(true);
         for row in self.rows.borrow().iter() {
@@ -788,7 +982,83 @@ impl Preferences {
 
 pub type Shared = Rc<RefCell<Option<Rc<Preferences>>>>;
 
-pub fn present(shared: &Shared, path: PathBuf, parent: Option<&gtk::Window>) {
+fn confirm(parent: &gtk::Window, answer: impl Fn(bool) + 'static) {
+    let dialog = gtk::Window::new();
+    dialog.set_modal(true);
+    dialog.set_transient_for(Some(parent));
+    dialog.set_resizable(false);
+    dialog.set_title(Some("Apply the configuration"));
+    dialog.add_css_class("raf-window");
+    dialog.add_css_class("raf-preferences");
+    dialog.add_css_class("raf-confirm");
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.add_css_class("raf-confirm-body");
+    content.append(&label("Apply this configuration?", "raf-confirm-title"));
+    content.append(&label(
+        "Bu yapılandırma uygulansın mı?",
+        "raf-confirm-title-second",
+    ));
+    let detail = label(
+        "Raf saves config.toml and restarts, then opens your folders again.\nRaf config.toml dosyasını kaydeder, yeniden başlar ve klasörlerinizi tekrar açar.",
+        "raf-confirm-detail",
+    );
+    detail.set_wrap(true);
+    detail.set_max_width_chars(52);
+    content.append(&detail);
+
+    let no = gtk::Button::with_label("No / Hayır");
+    no.add_css_class("raf-pref-button");
+    let yes = gtk::Button::with_label("Yes / Evet");
+    yes.add_css_class("raf-pref-primary");
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
+    buttons.add_css_class("raf-confirm-buttons");
+    buttons.append(&no);
+    buttons.append(&yes);
+    content.append(&buttons);
+    dialog.set_child(Some(&content));
+    dialog.set_default_widget(Some(&yes));
+
+    let answer = Rc::new(answer);
+    let answered = Rc::new(Cell::new(false));
+    let choose = {
+        let dialog = dialog.downgrade();
+        let answered = Rc::clone(&answered);
+        move |apply: bool| {
+            if answered.replace(true) {
+                return;
+            }
+            if let Some(dialog) = dialog.upgrade() {
+                dialog.close();
+            }
+            answer(apply);
+        }
+    };
+    let on_yes = choose.clone();
+    yes.connect_clicked(move |_| on_yes(true));
+    let on_no = choose.clone();
+    no.connect_clicked(move |_| on_no(false));
+    let on_close = choose.clone();
+    dialog.connect_close_request(move |_| {
+        on_close(false);
+        glib::Propagation::Proceed
+    });
+    let keys = gtk::EventControllerKey::new();
+    let on_escape = choose;
+    keys.connect_key_pressed(move |_, key, _, _| {
+        if key == gdk::Key::Escape {
+            on_escape(false);
+            return glib::Propagation::Stop;
+        }
+        glib::Propagation::Proceed
+    });
+    dialog.add_controller(keys);
+    dialog.present();
+    yes.grab_focus();
+}
+
+pub fn present(shared: &Shared, path: PathBuf, application: &gtk::Application) {
     let existing = shared.borrow().clone();
     let preferences = existing.unwrap_or_else(|| {
         let created = Preferences::new(path);
@@ -802,7 +1072,13 @@ pub fn present(shared: &Shared, path: PathBuf, parent: Option<&gtk::Window>) {
         shared.replace(Some(Rc::clone(&created)));
         created
     });
-    preferences.widget().set_transient_for(parent);
+    preferences.widget().set_application(Some(application));
+    let parent = application
+        .active_window()
+        .filter(|window| window != preferences.widget());
+    if parent.is_some() {
+        preferences.widget().set_transient_for(parent.as_ref());
+    }
     preferences.widget().present();
 }
 

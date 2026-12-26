@@ -350,8 +350,10 @@ network = false</pre></div></div>
   <section id="preferences" data-related="config config-edit sidebar">
     <h2>Preferences</h2>
     <p class="sub">Every setting in one window. <kbd>Ctrl</kbd> <kbd>,</kbd> or the gear button opens it.</p>
-    <p>The pages are View, Sidebar, Appearance, Colours, Shortcuts and Advanced. A change is written to <code>~/.config/raf/config.toml</code> the moment you make it, through the same path as <a href="#config-edit"><code>raf config set</code></a>: your comments and layout stay, and only that key changes. Every open window picks it up at once.</p>
+    <p>The pages are View, Sidebar, Appearance, Colours, Shortcuts, Advanced and Config. A change is written to <code>~/.config/raf/config.toml</code> the moment you make it, through the same path as <a href="#config-edit"><code>raf config set</code></a>: your comments and layout stay, and only that key changes. Every open window picks it up at once.</p>
     <p>The file stays the only source of truth. Edit it by hand while the window is open and the window follows. A setting you have changed shows an undo arrow; it removes the key from the file so the default applies again, the same as <code>raf config unset</code>.</p>
+    <h3 id="preferences-config">Editing the file in the window</h3>
+    <p>The Config page shows config.toml as text, so you don't need nano or vim. Problems are listed under it as you type, the same ones <code>raf config check</code> reports. <b>Save</b> (<kbd>Ctrl</kbd> <kbd>S</kbd>) is off while there is an error. When there is none it asks whether to apply the file: <b>Yes</b> writes it and restarts Raf, which opens your folders again; <b>No</b> writes nothing and leaves you editing, and the next save asks again.</p>
     <p>When Home Manager writes the file, the window shows the settings read-only and points you at <code>programs.raf.settings</code>. When the file has an error, it says so and Raf keeps the settings it had.</p>
   </section>
 
@@ -714,7 +716,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
             <li><a href="#sidebar">A sidebar</a> with places, network locations and drives; every entry can be hidden.</li>
-            <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it.</li>
+            <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it, with a <a href="#preferences-config">Config page</a> for editing the file as text.</li>
             <li><code>raf config unset</code>.</li>
             <li>Cairo is the default renderer, with <a href="#cfg-service-renderer"><code>service.renderer</code></a> to choose another.</li>
             <li>Closing a window no longer leaves the windows opened after it unresponsive.</li>

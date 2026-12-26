@@ -19,6 +19,7 @@ use crate::service::file_manager1;
 use crate::service::launcher;
 use crate::service::reload::{self, Snapshot};
 use crate::service::renderer;
+use crate::service::restart;
 use crate::service::runtime::Runtime;
 use crate::ui::preferences;
 use crate::ui::styles::Styles;
@@ -136,21 +137,33 @@ impl Service {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|application: &gtk::Application, _, _| application.quit())
             .build();
+        let restart = gio::ActionEntry::builder("restart")
+            .activate(glib::clone!(
+                #[weak(rename_to = service)]
+                self,
+                move |application: &gtk::Application, _, _| {
+                    let windows: Vec<Vec<String>> = service
+                        .windows
+                        .borrow()
+                        .iter()
+                        .map(|window| window.locations())
+                        .collect();
+                    restart::request(&windows);
+                    application.quit();
+                }
+            ))
+            .build();
         let open_preferences = gio::ActionEntry::builder("preferences")
             .activate(glib::clone!(
                 #[weak(rename_to = service)]
                 self,
                 move |application: &gtk::Application, _, _| {
-                    preferences::present(
-                        &service.preferences,
-                        config::config_file(),
-                        application.active_window().as_ref(),
-                    );
+                    preferences::present(&service.preferences, config::config_file(), application);
                 }
             ))
             .build();
         self.application
-            .add_action_entries([new_window, quit, open_preferences]);
+            .add_action_entries([new_window, quit, open_preferences, restart]);
         if census::is_requested() {
             let report = gio::ActionEntry::builder("census")
                 .activate(|_: &gtk::Application, _, _| {
@@ -392,7 +405,15 @@ pub fn run(arguments: &[OsString], as_service: bool) -> glib::ExitCode {
         #[strong]
         service,
         move |application| {
-            let _ = service.set(Service::start(application));
+            let started = Service::start(application);
+            for tabs in restart::take_reopen() {
+                let locations = tabs
+                    .iter()
+                    .map(|uri| (gio::File::for_uri(uri), Vec::new()))
+                    .collect();
+                started.show(locations, None);
+            }
+            let _ = service.set(started);
         }
     ));
     application.connect_activate(glib::clone!(
@@ -413,11 +434,18 @@ pub fn run(arguments: &[OsString], as_service: bool) -> glib::ExitCode {
             service.show(locations, None);
         }
     });
-    if as_service {
+    let code = if as_service {
+        restart::wait_for_previous(APPLICATION_ID);
         let program = std::env::args().next().unwrap_or_else(|| "raf".to_string());
-        return application.run_with_args(&[program.as_str(), "--gapplication-service"]);
+        application.run_with_args(&[program.as_str(), "--gapplication-service"])
+    } else {
+        application.run()
+    };
+    if restart::requested() {
+        drop(application);
+        restart::exec();
     }
-    application.run()
+    code
 }
 
 #[cfg(test)]

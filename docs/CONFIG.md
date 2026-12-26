@@ -37,8 +37,10 @@ config.toml: line 9: error: view.default = "tree" is not one of "list" or "grid"
 that Home Manager manages.
 
 The preferences window (<kbd>Ctrl</kbd>+<kbd>,</kbd>) writes the file through the same
-path as `set` and `unset`, and follows it when it changes on disk. It is read-only when
-Home Manager manages the file.
+path as `set` and `unset`, and follows it when it changes on disk. Its Config page edits
+the file as text: Save refuses a file with errors, then asks whether to apply it; yes
+writes it and restarts Raf with the same folders open, no writes nothing. It is
+read-only when Home Manager manages the file.
 
 When the file sets `service.renderer`, `check` adds a note that the service has to
 restart for it.

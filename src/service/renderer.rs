@@ -59,6 +59,7 @@ pub fn restart_with(configured: Renderer) {
         .arg0(invoked_as)
         .args(arguments)
         .env(ENVIRONMENT_VARIABLE, name)
+        .env(super::restart::RENDERER_MARKER, "1")
         .exec();
     crate::diagnostics::log::warn(
         "renderer",

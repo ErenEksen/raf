@@ -406,6 +406,14 @@ impl Window {
         }
     }
 
+    pub fn locations(&self) -> Vec<String> {
+        self.pages
+            .borrow()
+            .iter()
+            .map(|page| page.tab.location().uri().to_string())
+            .collect()
+    }
+
     pub fn show_locations(self: &Rc<Self>, locations: Vec<(gio::File, Vec<OsString>)>) {
         let mut locations = locations.into_iter();
         if let (Some((location, selection)), Some(tab)) = (locations.next(), self.current_tab()) {
