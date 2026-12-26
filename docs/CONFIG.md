@@ -54,6 +54,8 @@ restart for it.
 | `cache.max_entries` | 1000 to 5000000 | `120000` | Entries kept in memory across those folders |
 | `window.width` | 320 to 7680 | `960` | Size of a new window |
 | `window.height` | 240 to 4320 | `640` | |
+| `sidebar.show` | boolean | `true` | Show the sidebar; <kbd>F9</kbd> toggles it in a window |
+| `sidebar.width` | 120 to 480 | `200` | Pixels |
 | `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
 
 ## Renderer
@@ -118,6 +120,7 @@ toggle_hidden = []
 | `reload` | `F5`, `<Control>r` |
 | `edit_location` | `<Control>l` |
 | `toggle_hidden` | `<Control>h` |
+| `toggle_sidebar` | `F9` |
 | `list_view` | `<Control>1` |
 | `grid_view` | `<Control>2` |
 | `tab_1` to `tab_9` | `<Alt>1` to `<Alt>9` |
@@ -162,6 +165,7 @@ ground = "#000000"
 | `bright` | `#0a0a0c` | `#f7f8f8` | Text of selected entries and the active tab |
 | `dim` | `#6b7079` | `#8a8f98` | Sizes, types, dates, the status bar |
 | `accent` | `#b5791a` | `#e5ae52` | Focus, the active tab, the caret |
+| `mounted` | `#3f8a2e` | `#8fc46a` | Dot beside a mounted drive or network location |
 
 ## style.css
 
@@ -175,7 +179,9 @@ columnview.raf-list > listview > row:selected { background-color: var(--raf-acce
 ```
 
 Raf's classes: `raf-window`, `raf-toolbar`, `raf-location`, `raf-tabs`, `raf-list`,
-`raf-grid`, `raf-grid-item`, `raf-secondary`, `raf-statusbar`, `raf-message`.
+`raf-grid`, `raf-grid-item`, `raf-secondary`, `raf-statusbar`, `raf-message`,
+`raf-paned`, `raf-sidebar`, `raf-sidebar-heading`, `raf-sidebar-list`, `raf-sidebar-row`,
+`raf-dot` (with `mounted`); the sidebar row of the open folder has `current`.
 
 ## Home Manager
 

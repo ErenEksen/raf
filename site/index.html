@@ -87,6 +87,7 @@
     <div class="items"><div class="items-in">
     <a class="item tip" data-tip="List and grid views" href="#views"><svg><use href="#i-grid"/></svg><span class="label fades">List and grid views</span></a>
     <a class="item tip" data-tip="Tabs and navigation" href="#tabs"><svg><use href="#i-tabs"/></svg><span class="label fades">Tabs and navigation</span></a>
+    <a class="item tip" data-tip="The sidebar" href="#sidebar"><svg><use href="#i-panel"/></svg><span class="label fades">The sidebar</span></a>
     <a class="item tip" data-tip="Show in folder" href="#show-in-folder"><svg><use href="#i-folder"/></svg><span class="label fades">Show in folder</span></a>
     <a class="item tip" data-tip="How it stays fast" href="#speed"><svg><use href="#i-bolt"/></svg><span class="label fades">How it stays fast</span></a>
     </div></div>
@@ -160,7 +161,7 @@
       <img class="shot" src="../docs/screenshots/list.png" width="1280" height="800" alt="Raf showing a folder in the list view with three tabs">
     </div>
 
-    <div class="over-head"><h3>Browse the guide</h3><span>16 articles in 5 categories</span></div>
+    <div class="over-head"><h3>Browse the guide</h3><span>17 articles in 5 categories</span></div>
     <div class="cats">
       <div class="cat">
         <div class="cat-head"><span class="ic"><svg><use href="#i-pointer"/></svg></span><div class="cat-t"><b>Get started<span>3 articles</span></b><span>From nothing to your first window.</span></div></div>
@@ -171,10 +172,11 @@
         </div>
       </div>
       <div class="cat wide" id="features">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>4 articles</span></b><span>What Raf does, one article each.</span></div></div>
+        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>5 articles</span></b><span>What Raf does, one article each.</span></div></div>
         <div class="cat-list">
           <a href="#views">List and grid views</a>
           <a href="#tabs">Tabs and navigation</a>
+          <a href="#sidebar">The sidebar</a>
           <a href="#show-in-folder">Show in folder</a>
           <a href="#speed">How it stays fast</a>
         </div>
@@ -316,6 +318,25 @@ raf --quit</pre></div></div>
     <p><kbd>Ctrl</kbd> <kbd>L</kbd> selects the location field. It takes <code>~</code>, <code>~/Music</code>, absolute paths, paths relative to the current folder, and URIs such as <code>file:///tmp</code>.</p>
   </section>
 
+  <section id="sidebar" data-related="tabs config theme">
+    <h2>The sidebar</h2>
+    <p class="sub">Places, network locations and drives, one click away. <kbd>F9</kbd> shows or hides it.</p>
+    <h3 id="sidebar-places">Places</h3>
+    <p>Your home folder, the folders your desktop names Desktop, Downloads, Templates, Public, Documents, Music, Pictures and Videos, your GTK bookmarks, and the trash. A bookmark added in another file manager or a file chooser appears at once.</p>
+    <h3 id="sidebar-network">Network</h3>
+    <p>Remote locations that are mounted, such as SFTP or SMB shares. The <b>+</b> button takes an address like <code>sftp://host/folder</code> or <code>smb://server/share</code>, mounts it and opens it; a password prompt appears when the server asks for one.</p>
+    <h3 id="sidebar-devices">Devices</h3>
+    <p>Your computer's root file system, every drive and partition your desktop knows, and disks mounted under <code>/mnt</code>. A green dot means mounted, a grey one means not yet: click it to mount and open it.</p>
+    <h3 id="sidebar-use">Using it</h3>
+    <div class="card"><table>
+      <tr><td>click</td><td>open in the current tab</td></tr>
+      <tr><td>middle click</td><td>open in a new tab</td></tr>
+      <tr><td>drag its edge</td><td>change its width for this window; <a href="#cfg-sidebar-width"><code>sidebar.width</code></a> sets it for new windows</td></tr>
+      <tr><td><kbd>F9</kbd></td><td>show or hide it; <a href="#cfg-sidebar-show"><code>sidebar.show</code></a> sets it for new windows</td></tr>
+    </table></div>
+    <p>The folder you are in is highlighted when it is one of the entries.</p>
+  </section>
+
   <section id="show-in-folder" data-related="service install">
     <h2>Show in folder</h2>
     <p class="sub">Raf answers <code>org.freedesktop.FileManager1</code>, so "Show in folder" in browsers, download managers and other apps opens Raf with the file selected.</p>
@@ -427,6 +448,7 @@ raf --quit</pre></div></div>
         <tr><td><kbd>F5</kbd></td><td>reload</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>edit the location</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>H</kbd></td><td>show or hide hidden files</td></tr>
+        <tr><td><kbd>F9</kbd></td><td>show or hide the sidebar</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>1</kbd></td><td>list view</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>2</kbd></td><td>grid view</td></tr>
       </table></div>
@@ -473,7 +495,7 @@ accent = "#88c0c8"</pre></div>
     <p class="cfg-also">Colours, fonts and sizes have their own page, <a href="#theme">Theme</a>. With Nix, set the same keys through <a href="#nix">Home Manager</a>.</p>
 
     <nav class="cfg-toc" aria-label="Settings groups"><div class="seg boot" role="group" aria-label="Settings groups"><span class="seg-pill" aria-hidden="true"></span>
-      <button type="button" data-group="cfg-general">General</button><button type="button" data-group="cfg-view">View</button><button type="button" data-group="cfg-sort">Sort</button><button type="button" data-group="cfg-cache">Cache</button><button type="button" data-group="cfg-window">Window</button><button type="button" data-group="cfg-service">Service</button><button type="button" data-group="cfg-keys">Keys</button>
+      <button type="button" data-group="cfg-general">General</button><button type="button" data-group="cfg-view">View</button><button type="button" data-group="cfg-sort">Sort</button><button type="button" data-group="cfg-cache">Cache</button><button type="button" data-group="cfg-window">Window</button><button type="button" data-group="cfg-sidebar">Sidebar</button><button type="button" data-group="cfg-service">Service</button><button type="button" data-group="cfg-keys">Keys</button>
     </div></nav>
 
     <div class="cfg-group" id="cfg-general">
@@ -507,6 +529,11 @@ accent = "#88c0c8"</pre></div>
       <div class="cfg-head"><h3>Service</h3><span><code>[service]</code></span></div>
       <div class="setting" id="cfg-service-renderer"><div class="k"><code>service.renderer</code><span class="def">default <code>"cairo"</code></span><span class="vals"><code>"cairo"</code> <code>"gl"</code> <code>"vulkan"</code> <code>"auto"</code></span></div><div class="d"><p>What GTK draws with. <code>"cairo"</code> draws on the CPU and uses the least memory; <code>"gl"</code> and <code>"vulkan"</code> draw on the GPU; <code>"auto"</code> lets GTK choose. Read when the service starts, so run <code>raf --quit</code> after a change. <code>GSK_RENDERER</code> in the environment wins. See <a href="#service-memory">Memory</a>.</p></div></div>
     </div>
+    <div class="cfg-group" id="cfg-sidebar">
+      <div class="cfg-head"><h3>Sidebar</h3><span><code>[sidebar]</code></span></div>
+      <div class="setting" id="cfg-sidebar-show"><div class="k"><code>sidebar.show</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the sidebar in new windows. <kbd>F9</kbd> shows or hides it in one window.</p></div></div>
+      <div class="setting" id="cfg-sidebar-width"><div class="k"><code>sidebar.width</code><span class="def">default <code>200</code></span><span class="vals">120 to 480</span></div><div class="d"><p>Width of the sidebar, in pixels. Drag its edge to change it for one window.</p></div></div>
+    </div>
     <div class="cfg-group" id="cfg-keys">
       <div class="cfg-head"><h3>Keys</h3><span><code>[keys]</code></span></div>
       <p>Each action takes one key or a list of keys; <code>[]</code> unbinds it. Write modifiers in angle brackets before the key name: <code>"&lt;Control&gt;t"</code>, <code>"&lt;Control&gt;&lt;Shift&gt;Tab"</code>, <code>"&lt;Alt&gt;Left"</code>, <code>"F5"</code>. A key without Control, Alt or Super must be a function key, because plain letters jump to a name.</p>
@@ -529,6 +556,7 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>reload</code></td><td><code>F5</code>, <code>&lt;Control&gt;r</code></td></tr>
         <tr><td><code>edit_location</code></td><td><code>&lt;Control&gt;l</code></td></tr>
         <tr><td><code>toggle_hidden</code></td><td><code>&lt;Control&gt;h</code></td></tr>
+        <tr><td><code>toggle_sidebar</code></td><td><code>F9</code></td></tr>
         <tr><td><code>list_view</code></td><td><code>&lt;Control&gt;1</code></td></tr>
         <tr><td><code>grid_view</code></td><td><code>&lt;Control&gt;2</code></td></tr>
         <tr><td><code>tab_1</code> to <code>tab_9</code></td><td><code>&lt;Alt&gt;1</code> to <code>&lt;Alt&gt;9</code></td></tr>
@@ -630,9 +658,20 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Next</h4><span class="meta">planned</span></div>
           <div class="body"><ul>
-          <li>A sidebar with places, network locations and drives.</li>
           <li>Copy, move, rename, trash and undo, with progress; thumbnails; remote mounts.</li>
         </ul></div>
+        </div>
+      </li>
+      <li>
+        <span class="dot"></span>
+        <div class="card">
+          <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
+          <div class="body"><ul>
+            <li><a href="#sidebar">A sidebar</a> with places, network locations and drives.</li>
+            <li>Cairo is the default renderer, with <a href="#cfg-service-renderer"><code>service.renderer</code></a> to choose another.</li>
+            <li>Closing a window no longer leaves the windows opened after it unresponsive.</li>
+            <li><code>raf &lt;folder&gt;</code> takes the fast path to the running service again.</li>
+          </ul></div>
         </div>
       </li>
       <li>
@@ -936,6 +975,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
   };
   const tokens = [
     ["accent", "focus, the active tab, the caret", "#e5ae52", "#b5791a"],
+    ["mounted", "dot beside a mounted drive or network location", "#8fc46a", "#3f8a2e"],
     ["text", "text", "#e6e7ea", "#1c1d21"],
     ["bright", "text of selected entries and the active tab", "#f7f8f8", "#0a0a0c"],
     ["dim", "sizes, types, dates, the status bar", "#8a8f98", "#6b7079"],
