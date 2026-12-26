@@ -800,3 +800,60 @@ msgstr "{size}, değiştirilme {date}"
 
 msgid "Not reachable now; it returns to the sidebar when it is."
 msgstr "Şu an erişilemiyor; erişilince kenar çubuğuna geri gelir."
+
+msgid "Archive"
+msgstr "Arşiv"
+
+msgid "Compress"
+msgstr "Sıkıştır"
+
+msgid "Compress with a password"
+msgstr "Parolayla sıkıştır"
+
+msgid "Compressing with a password needs 7-Zip."
+msgstr "Parolayla sıkıştırmak için 7-Zip gerekir."
+
+#, python-brace-format
+msgid "Compressing {done} of {total}"
+msgstr "Sıkıştırılıyor: {done} / {total}"
+
+msgid "Convert"
+msgstr "Dönüştür"
+
+#, python-brace-format
+msgid "Convert {count} file"
+msgid_plural "Convert {count} files"
+msgstr[0] "{count} dosyayı dönüştür"
+
+#, python-brace-format
+msgid "Convert {name}"
+msgstr "{name} dosyasını dönüştür"
+
+#, python-brace-format
+msgid "Converting {done} of {total}"
+msgstr "Dönüştürülüyor: {done} / {total}"
+
+msgid "Convert…"
+msgstr "Dönüştür…"
+
+msgid "Output"
+msgstr "Çıktı"
+
+msgid "Password"
+msgstr "Parola"
+
+msgid "Remove metadata"
+msgstr "Üst verileri kaldır"
+
+msgid "Repeat the password"
+msgstr "Parolayı tekrar girin"
+
+msgid "The passwords are not the same."
+msgstr "Parolalar aynı değil."
+
+msgid "With a password…"
+msgstr "Parolayla…"
+
+#, python-brace-format
+msgid "{first} and the others next to it"
+msgstr "{first} ve diğerleri yanına"

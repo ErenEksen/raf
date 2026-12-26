@@ -1,3 +1,4 @@
+mod archive;
 mod conflict;
 mod dnd;
 mod icons;

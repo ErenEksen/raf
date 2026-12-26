@@ -60,6 +60,8 @@ fn verb(kind: Kind) -> &'static str {
         Kind::Restore => tr("Restoring {done} of {total}"),
         Kind::Return => tr("Putting back {done} of {total}"),
         Kind::Create => tr("Saving {done} of {total}"),
+        Kind::Compress => tr("Compressing {done} of {total}"),
+        Kind::Convert => tr("Converting {done} of {total}"),
     }
 }
 
@@ -166,7 +168,11 @@ impl Progress {
         } else {
             0.0
         };
-        self.bar.set_fraction(fraction.clamp(0.0, 1.0));
+        if job.kind() == Kind::Compress {
+            self.bar.pulse();
+        } else {
+            self.bar.set_fraction(fraction.clamp(0.0, 1.0));
+        }
         self.root.set_visible(true);
     }
 }

@@ -400,6 +400,21 @@ pinned = ["~/Projects", "/srv/media"]</pre></div></div>
     <p>A link dragged from a browser is downloaded into the folder. Dragged text becomes <code>Dropped text.txt</code>.</p>
   </section>
 
+  <section id="compress" data-related="drag install">
+    <h2>Compress and convert</h2>
+    <p class="sub">Right-click files to pack them into an archive or turn them into another format. The result lands next to them and is selected.</p>
+    <p><b>Compress</b> opens a list of formats: <code>.zip</code>, <code>.tar</code>, <code>.tar.gz</code>, <code>.tar.bz2</code>, <code>.tar.xz</code>, <code>.tar.zst</code> and <code>.7z</code>. One file or folder gives an archive with its name; several give <code>Archive.zip</code>. <b>With a password…</b> makes an encrypted <code>.7z</code>, file names included, or an AES-256 <code>.zip</code>. The password goes to 7-Zip through a pipe, never on a command line other programs could read.</p>
+    <p><b>Convert…</b> shows for images, PDFs and office documents:</p>
+    <div class="card"><table>
+      <tr><th>Selected</th><th>Becomes</th></tr>
+      <tr><td>images, one or many</td><td>JPEG, PNG, WebP, AVIF, HEIC, TIFF, BMP or PDF, as <code>photo (converted).jpg</code></td></tr>
+      <tr><td>a PDF</td><td>one PNG, JPEG or TIFF per page, as <code>report (page 1).png</code></td></tr>
+      <tr><td>an office document</td><td>a PDF, through LibreOffice</td></tr>
+    </table></div>
+    <p><b>Remove metadata</b> drops camera details, location, comments and colour profiles, and turns the picture upright first so it does not end up rotated. Converting to the same format with it ticked is a metadata cleaner: <code>photo (stripped).jpg</code>.</p>
+    <p>Both run as file operations: progress and a stop button in the status bar, nothing half-written when stopped, and <kbd>Ctrl</kbd> <kbd>Z</kbd> sends the result to the trash. They use bsdtar or tar, 7-Zip, ImageMagick, pdftoppm and LibreOffice. The Nix package brings all but LibreOffice; elsewhere, install the ones you want and the menu offers what is there.</p>
+  </section>
+
   <section id="show-in-folder" data-related="service install">
     <h2>Show in folder</h2>
     <p class="sub">Raf answers <code>org.freedesktop.FileManager1</code>, so "Show in folder" in browsers, download managers and other apps opens Raf with the file selected.</p>
@@ -792,6 +807,8 @@ raf config set language de</pre></div></div>
           <div class="body"><ul>
             <li>Typing selects names the way Windows does: from the selected file onwards, the same letter again steps to the next match, and Turkish I and i match.</li>
             <li>An <a href="#install">Arch package</a>: <code>makepkg -si</code> in <code>packaging/arch</code> for Arch, CachyOS, EndeavourOS and Manjaro.</li>
+            <li><a href="#compress">Compress and convert</a> from the right-click menu: seven archive formats, password-protected archives, and image, PDF and document conversion with a metadata cleaner.</li>
+            <li>Pinned folders on a share that does not answer leave the sidebar instead of freezing Raf, and come back when it answers.</li>
             <li><a href="#sidebar-pinned">Pinned folders</a> in the sidebar from a new right-click menu, and <a href="#sidebar-order">places in any order</a>, dragged into place in Preferences.</li>
             <li><a href="#drag">Drag and drop</a>: copy, move, link and trash onto folders, tabs and the sidebar, with a conflict dialog, progress, undo and atomic copies.</li>
             <li>The windows in your language: English and Turkish, chosen from the system or with <a href="#cfg-language"><code>language</code></a>, and a gettext template for <a href="#translating">new translations</a>.</li>

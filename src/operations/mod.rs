@@ -1,4 +1,5 @@
 mod plan;
+pub mod tools;
 mod worker;
 
 use std::cell::{Cell, RefCell};
@@ -10,7 +11,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 pub use plan::{Kind, can_drop_into, chosen_kind, drag_action, kind_of_action, only_in};
-pub use worker::{Answer, Choice, Conflict, Progress, Report, Request};
+pub use worker::{Answer, Choice, Conflict, Progress, Report, Request, Secret};
 
 use crate::diagnostics::log;
 
@@ -99,7 +100,9 @@ pub struct Operations {
 
 fn undo_step(kind: Kind, report: &Report) -> Option<Undo> {
     match kind {
-        Kind::Copy | Kind::Link | Kind::Create if !report.created.is_empty() => {
+        Kind::Copy | Kind::Link | Kind::Create | Kind::Compress | Kind::Convert
+            if !report.created.is_empty() =>
+        {
             Some(Undo::Trash(report.created.clone()))
         }
         Kind::Move if !report.moved.is_empty() => {

@@ -22,6 +22,67 @@ msgstr ""
 msgid "Trash"
 msgstr ""
 
+#: src/ui/archive.rs src/ui/dnd.rs
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Archive"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Compress with a password"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Password"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Repeat the password"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "The passwords are not the same."
+msgstr ""
+
+#: src/ui/archive.rs src/ui/tab.rs
+msgid "Compress"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Compressing with a password needs 7-Zip."
+msgstr ""
+
+#: src/ui/archive.rs
+#, python-brace-format
+msgid "Convert {name}"
+msgstr ""
+
+#: src/ui/archive.rs
+#, python-brace-format
+msgid "Convert {count} file"
+msgid_plural "Convert {count} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/archive.rs
+#, python-brace-format
+msgid "{first} and the others next to it"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Remove metadata"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Output"
+msgstr ""
+
+#: src/ui/archive.rs
+msgid "Convert"
+msgstr ""
+
 #: src/ui/conflict.rs
 #, python-brace-format
 msgid "Folder, modified {date}"
@@ -97,10 +158,6 @@ msgstr ""
 
 #: src/ui/dnd.rs
 msgid "Link here"
-msgstr ""
-
-#: src/ui/dnd.rs
-msgid "Cancel"
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -447,6 +504,14 @@ msgstr ""
 msgid "Pin to sidebar"
 msgstr ""
 
+#: src/ui/tab.rs
+msgid "With a password…"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Convert…"
+msgstr ""
+
 #: src/ui/tab.rs src/ui/window.rs
 #, python-brace-format
 msgid "{first} (and {count} more)"
@@ -527,6 +592,16 @@ msgstr ""
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Saving {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Compressing {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Converting {done} of {total}"
 msgstr ""
 
 #: src/ui/window.rs

@@ -748,6 +748,11 @@ progressbar.raf-progress > trough > progress {
   border: none;
   border-radius: 999px;
   min-height: 4px;
+  margin: 0;
+}
+
+progressbar.raf-progress > trough > progress.pulse {
+  min-width: 32px;
 }
 
 .raf-progress-stop {
@@ -890,4 +895,41 @@ flowbox.raf-pref-palettes > flowboxchild {
 .raf-pref-unreachable .raf-pref-title,
 .raf-pref-unreachable .raf-pref-icon {
   opacity: 0.5;
+}
+
+.raf-convert-list {
+  margin-top: 14px;
+  background: transparent;
+}
+
+.raf-convert-list row {
+  padding: 8px 10px;
+  border-radius: var(--raf-radius);
+}
+
+.raf-convert-list row:selected {
+  background-color: var(--raf-select);
+  color: var(--raf-text);
+}
+
+.raf-convert-output {
+  margin-top: 10px;
+}
+
+.raf-archive-kinds {
+  margin-top: 14px;
+}
+
+.raf-archive-entry {
+  margin-top: 10px;
+  min-width: 280px;
+}
+
+.raf-archive-kinds button {
+  padding: 4px 14px;
+}
+
+.raf-archive-kinds button:checked {
+  background-color: var(--raf-accent);
+  color: var(--raf-ground);
 }

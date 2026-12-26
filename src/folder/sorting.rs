@@ -109,6 +109,7 @@ fn compare_by_name(a: &Entry, b: &Entry) -> Ordering {
     natural_cmp(a.sort_key(), b.sort_key()).then_with(|| a.file_name().cmp(b.file_name()))
 }
 
+#[inline]
 pub fn compare_entries(a: &Entry, b: &Entry, spec: SortSpec) -> Ordering {
     if spec.folders_first && a.is_directory() != b.is_directory() {
         return b.is_directory().cmp(&a.is_directory());

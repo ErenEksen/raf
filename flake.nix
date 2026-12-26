@@ -9,6 +9,12 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       manifest = (pkgs.lib.importTOML ./Cargo.toml).package;
+      tools = [
+        pkgs.libarchive
+        pkgs._7zz
+        pkgs.imagemagick
+        pkgs.poppler-utils
+      ];
     in
     {
       packages.${system} = {
@@ -26,6 +32,11 @@
             pkgs.wrapGAppsHook4
           ];
           buildInputs = [ pkgs.gtk4 ];
+          nativeCheckInputs = tools;
+
+          preFixup = ''
+            gappsWrapperArgs+=(--suffix PATH : ${pkgs.lib.makeBinPath tools})
+          '';
 
           postInstall = ''
             install -Dm644 data/dev.erencan.Raf.desktop $out/share/applications/dev.erencan.Raf.desktop
@@ -82,7 +93,8 @@
           pkgs.rustfmt
           pkgs.rust-analyzer
           pkgs.pkg-config
-        ];
+        ]
+        ++ tools;
         buildInputs = [ pkgs.gtk4 ];
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };

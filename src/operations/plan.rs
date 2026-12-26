@@ -11,6 +11,8 @@ pub enum Kind {
     Restore,
     Return,
     Create,
+    Compress,
+    Convert,
 }
 
 pub fn chosen_kind(modifiers: gdk::ModifierType, same_device: bool, into_trash: bool) -> Kind {
@@ -80,7 +82,13 @@ pub fn can_drop_into(sources: &[gio::File], destination: &gio::File, kind: Kind)
         return false;
     }
     match kind {
-        Kind::Trash | Kind::Restore | Kind::Return | Kind::Create | Kind::Link => true,
+        Kind::Trash
+        | Kind::Restore
+        | Kind::Return
+        | Kind::Create
+        | Kind::Link
+        | Kind::Compress
+        | Kind::Convert => true,
         Kind::Copy | Kind::Move => sources.iter().all(|source| !is_within(destination, source)),
     }
 }

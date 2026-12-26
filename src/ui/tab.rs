@@ -14,8 +14,10 @@ use crate::folder::entry_list::EntryListModel;
 use crate::folder::folders::{Folder, FolderEvent, LoadState, ObserverId};
 use crate::folder::sorting::SortSpec;
 use crate::locale::{fill, tr, tr_n};
-use crate::operations::Report;
+use crate::operations::tools::{self, ARCHIVES, Source};
+use crate::operations::{Report, Request};
 use crate::service::runtime::Runtime;
+use crate::ui::archive;
 use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
@@ -215,9 +217,15 @@ impl Tab {
         popover.set_has_arrow(false);
         popover.set_parent(widget);
         popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        let pages = gtk::Stack::new();
+        pages.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
+        pages.set_vhomogeneous(false);
+        pages.set_hhomogeneous(false);
+        pages.set_interpolate_size(true);
         let column = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        popover.set_child(Some(&column));
-        let add = |title: &str, run: Box<dyn Fn()>| {
+        pages.add_named(&column, Some("main"));
+        popover.set_child(Some(&pages));
+        let button_in = |column: &gtk::Box, title: &str, run: Box<dyn Fn()>| {
             let button = gtk::Button::with_label(title);
             button.set_has_frame(false);
             if let Some(label) = button.child().and_downcast::<gtk::Label>() {
@@ -232,6 +240,7 @@ impl Tab {
             });
             column.append(&button);
         };
+        let add = |title: &str, run: Box<dyn Fn()>| button_in(&column, title, run);
 
         let weak = Rc::downgrade(self);
         let opened = self.opened_at(position);
@@ -284,11 +293,162 @@ impl Tab {
                 }),
             );
         }
+        let files: Vec<gio::File> = chosen.iter().map(|(file, _)| file.clone()).collect();
+        let local = self.location().path().is_some();
+        if !files.is_empty() && local {
+            column.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            let compress = gtk::Box::new(gtk::Orientation::Vertical, 2);
+            let back = self.menu_link(tr("Compress"), "pan-start-symbolic", true);
+            let returning = pages.downgrade();
+            back.connect_clicked(move |_| {
+                if let Some(pages) = returning.upgrade() {
+                    pages.set_visible_child_name("main");
+                }
+            });
+            compress.append(&back);
+            compress.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            let name = archive::archive_base(&chosen);
+            let folder = self.location();
+            for format in ARCHIVES {
+                let weak = Rc::downgrade(self);
+                let files = files.clone();
+                let folder = folder.clone();
+                let name = name.clone();
+                let available = tools::can_compress(format, false);
+                button_in(
+                    &compress,
+                    format.extension(),
+                    Box::new(move || {
+                        if let Some(tab) = weak.upgrade() {
+                            tab.start_operation(Request::compress(
+                                files.clone(),
+                                &folder,
+                                format,
+                                &name,
+                                None,
+                            ));
+                        }
+                    }),
+                );
+                if let Some(button) = compress.last_child() {
+                    button.set_sensitive(available);
+                }
+            }
+            compress.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            let weak = Rc::downgrade(self);
+            let protected = files.clone();
+            let protected_folder = folder.clone();
+            button_in(
+                &compress,
+                tr("With a password…"),
+                Box::new(move || {
+                    if let Some(tab) = weak.upgrade() {
+                        let starter = Rc::downgrade(&tab);
+                        archive::ask_password(
+                            tab.parent_window().as_ref(),
+                            protected.clone(),
+                            name.clone(),
+                            protected_folder.clone(),
+                            Rc::new(move |request| {
+                                if let Some(tab) = starter.upgrade() {
+                                    tab.start_operation(request);
+                                }
+                            }),
+                        );
+                    }
+                }),
+            );
+            pages.add_named(&compress, Some("compress"));
+            let open = self.menu_link(tr("Compress"), "pan-end-symbolic", false);
+            let opening = pages.downgrade();
+            open.connect_clicked(move |_| {
+                if let Some(pages) = opening.upgrade() {
+                    pages.set_visible_child_name("compress");
+                }
+            });
+            column.append(&open);
+
+            if let Some(source) = self.convertible(&chosen) {
+                let weak = Rc::downgrade(self);
+                let folder = folder.clone();
+                add(
+                    tr("Convert…"),
+                    Box::new(move || {
+                        if let Some(tab) = weak.upgrade() {
+                            let starter = Rc::downgrade(&tab);
+                            archive::ask_convert(
+                                tab.parent_window().as_ref(),
+                                files.clone(),
+                                folder.clone(),
+                                source,
+                                Rc::new(move |request| {
+                                    if let Some(tab) = starter.upgrade() {
+                                        tab.start_operation(request);
+                                    }
+                                }),
+                            );
+                        }
+                    }),
+                );
+                if let Some(button) = column.last_child() {
+                    button.set_sensitive(tools::can_convert(source));
+                }
+            }
+        }
         popover.connect_closed(|popover| {
             let popover = popover.clone();
             glib::idle_add_local_once(move || popover.unparent());
         });
         popover.popup();
+    }
+
+    fn menu_link(&self, title: &str, icon: &str, leading: bool) -> gtk::Button {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let text = gtk::Label::new(Some(title));
+        text.set_xalign(0.0);
+        text.set_hexpand(true);
+        let image = gtk::Image::from_icon_name(icon);
+        if leading {
+            row.append(&image);
+            row.append(&text);
+        } else {
+            row.append(&text);
+            row.append(&image);
+        }
+        let button = gtk::Button::new();
+        button.set_has_frame(false);
+        button.set_child(Some(&row));
+        button
+    }
+
+    fn convertible(&self, chosen: &[(gio::File, bool)]) -> Option<Source> {
+        if chosen.iter().any(|(_, is_directory)| *is_directory) {
+            return None;
+        }
+        let location = self.location();
+        let selection = self.selection.selection();
+        let mut sources = (0..selection.size())
+            .filter_map(|index| self.model.entry_at(selection.nth(index as u32)))
+            .filter(|object| location.child(object.entry().file_name()).path().is_some())
+            .map(|object| tools::source_of(&object.entry().content_type().name));
+        let first = sources.next()??;
+        sources.all(|other| other == Some(first)).then_some(first)
+    }
+
+    fn parent_window(&self) -> Option<gtk::Window> {
+        self.stack.root().and_downcast::<gtk::Window>()
+    }
+
+    fn start_operation(self: &Rc<Self>, request: Request) {
+        let Some(folder) = request.destination.clone() else {
+            return;
+        };
+        let done = Rc::clone(&self.hooks.done);
+        self.runtime.operations.start(
+            request,
+            dnd::asker(self.stack.upcast_ref()),
+            move |report| done(&folder, report),
+        );
     }
 
     fn folder_at(&self, position: u32) -> Option<gio::File> {

@@ -1,3 +1,7 @@
+use std::ffi::OsString;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use gtk::gio;
@@ -5,9 +9,33 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::plan::{self, Kind};
+use super::tools::{self, Archive, Source};
 
 const ATTRIBUTES: &str = "standard::name,standard::type,standard::size,time::modified";
 const REPORT_EVERY: Duration = Duration::from_millis(100);
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Secret(pub String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Secret(..)")
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum Task {
+    Compress {
+        format: Archive,
+        name: String,
+        password: Option<Secret>,
+    },
+    Convert {
+        source: Source,
+        format: &'static str,
+        strip: bool,
+    },
+}
 
 #[derive(Debug, Clone)]
 pub struct Request {
@@ -16,6 +44,7 @@ pub struct Request {
     pub destination: Option<gio::File>,
     pub returns: Vec<(gio::File, gio::File)>,
     pub text: Option<(String, Vec<u8>)>,
+    pub task: Option<Task>,
 }
 
 impl Request {
@@ -26,6 +55,7 @@ impl Request {
             destination: Some(destination.clone()),
             returns: Vec::new(),
             text: None,
+            task: None,
         }
     }
 
@@ -36,6 +66,7 @@ impl Request {
             destination: None,
             returns: Vec::new(),
             text: None,
+            task: None,
         }
     }
 
@@ -46,6 +77,7 @@ impl Request {
             destination: None,
             returns: Vec::new(),
             text: None,
+            task: None,
         }
     }
 
@@ -56,6 +88,49 @@ impl Request {
             destination: None,
             returns,
             text: None,
+            task: None,
+        }
+    }
+
+    pub fn compress(
+        sources: Vec<gio::File>,
+        destination: &gio::File,
+        format: Archive,
+        name: &str,
+        password: Option<Secret>,
+    ) -> Self {
+        Self {
+            kind: Kind::Compress,
+            sources,
+            destination: Some(destination.clone()),
+            returns: Vec::new(),
+            text: None,
+            task: Some(Task::Compress {
+                format,
+                name: name.to_string(),
+                password,
+            }),
+        }
+    }
+
+    pub fn convert(
+        sources: Vec<gio::File>,
+        destination: &gio::File,
+        source: Source,
+        format: &'static str,
+        strip: bool,
+    ) -> Self {
+        Self {
+            kind: Kind::Convert,
+            sources,
+            destination: Some(destination.clone()),
+            returns: Vec::new(),
+            text: None,
+            task: Some(Task::Convert {
+                source,
+                format,
+                strip,
+            }),
         }
     }
 
@@ -66,6 +141,7 @@ impl Request {
             destination: Some(destination.clone()),
             returns: Vec::new(),
             text: Some((name.to_string(), contents)),
+            task: None,
         }
     }
 }
@@ -269,6 +345,11 @@ impl Run<'_> {
             Kind::Trash => self.trash_all(&request.sources),
             Kind::Restore => self.restore_all(&request.sources),
             Kind::Return => self.return_all(&request.returns),
+            Kind::Compress | Kind::Convert => {
+                if let (Some(folder), Some(task)) = (&request.destination, &request.task) {
+                    self.external(task, &request.sources, folder);
+                }
+            }
             Kind::Create => {
                 if let (Some(folder), Some((name, contents))) =
                     (&request.destination, &request.text)
@@ -424,6 +505,15 @@ impl Run<'_> {
                 self.free_target(folder, &entry.name, entry.is_directory),
                 Mode::New,
             )),
+        }
+    }
+
+    fn fresh_target(&self, folder: &gio::File, name: &str) -> gio::File {
+        let wanted = folder.child(name);
+        if wanted.query_exists(Some(&self.cancellable)) {
+            self.free_target(folder, name, false)
+        } else {
+            wanted
         }
     }
 
@@ -880,6 +970,299 @@ impl Run<'_> {
     }
 }
 
+const POLL: Duration = Duration::from_millis(50);
+
+impl Run<'_> {
+    fn external(&mut self, task: &Task, sources: &[gio::File], folder: &gio::File) {
+        match task {
+            Task::Compress {
+                format,
+                name,
+                password,
+            } => {
+                let password = password.as_ref().map(|secret| secret.0.as_str());
+                self.compress(sources, folder, *format, name, password);
+            }
+            Task::Convert {
+                source,
+                format,
+                strip,
+            } => {
+                self.reporter.progress.files_total = sources.len() as u64;
+                for file in sources {
+                    if self.stopped() {
+                        break;
+                    }
+                    let name = file
+                        .basename()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    self.reporter.start_file(name.clone());
+                    self.convert(file, &name, folder, *source, format, *strip);
+                    self.reporter.progress.files_done += 1;
+                    self.reporter.send(false);
+                }
+            }
+        }
+    }
+
+    fn execute_command(
+        &mut self,
+        command: &tools::Command,
+        folder: Option<&Path>,
+    ) -> Result<(), String> {
+        let mut process = std::process::Command::new(&command.program);
+        process
+            .args(&command.arguments)
+            .stdin(if command.input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        if let Some(folder) = folder {
+            process.current_dir(folder);
+        }
+        let mut child = process
+            .spawn()
+            .map_err(|error| format!("{}: {error}", command.program.display()))?;
+        if let (Some(input), Some(mut stdin)) = (&command.input, child.stdin.take()) {
+            let _ = stdin.write_all(input.as_bytes());
+        }
+        let errors = child.stderr.take().map(|mut stderr| {
+            std::thread::spawn(move || {
+                let mut text = String::new();
+                let _ = stderr.read_to_string(&mut text);
+                text
+            })
+        });
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) if self.stopped() => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Err(String::new());
+                }
+                Ok(None) => {
+                    self.reporter.send(false);
+                    std::thread::sleep(POLL);
+                }
+                Err(error) => break Err(error.to_string()),
+            }
+        };
+        let said = errors
+            .and_then(|reader| reader.join().ok())
+            .unwrap_or_default();
+        let status = status?;
+        if status.success() {
+            return Ok(());
+        }
+        let line = said
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .find(|line| line.to_ascii_lowercase().contains("error"))
+            .or_else(|| said.lines().map(str::trim).rfind(|line| !line.is_empty()))
+            .unwrap_or("it stopped with an error")
+            .to_string();
+        Err(line)
+    }
+
+    fn compress(
+        &mut self,
+        sources: &[gio::File],
+        folder: &gio::File,
+        format: Archive,
+        name: &str,
+        password: Option<&str>,
+    ) {
+        let Some(parent) = sources.first().and_then(|file| file.parent()) else {
+            return;
+        };
+        let (Some(working), Some(_)) = (parent.path(), folder.path()) else {
+            self.report
+                .failures
+                .push(format!("{name}: only local folders can be compressed"));
+            return;
+        };
+        let names: Vec<OsString> = sources
+            .iter()
+            .filter(|file| file.parent().is_some_and(|other| other.equal(&parent)))
+            .filter_map(|file| file.basename().map(OsString::from))
+            .collect();
+        let wanted = format!("{name}{}", format.extension());
+        self.reporter.progress.files_total = 1;
+        self.reporter.start_file(wanted.clone());
+        self.reporter.send(true);
+        let target = self.fresh_target(folder, &wanted);
+        let (Some(partial), Some(_)) = (Self::partial_for(&target), target.path()) else {
+            return;
+        };
+        let Some(partial_path) = partial.path() else {
+            return;
+        };
+        let _ = partial.delete(None::<&gio::Cancellable>);
+        let Some(command) =
+            tools::compress_command(format, &partial_path, &names, password, tools::program)
+        else {
+            self.report.failures.push(format!(
+                "{wanted}: no program that makes {} archives is installed",
+                format.extension()
+            ));
+            return;
+        };
+        let made = self.execute_command(&command, Some(&working));
+        self.place(made, &partial, &target, &wanted);
+        self.reporter.progress.files_done = 1;
+    }
+
+    fn place(
+        &mut self,
+        made: Result<(), String>,
+        partial: &gio::File,
+        target: &gio::File,
+        name: &str,
+    ) {
+        let placed = made.and_then(|()| {
+            partial
+                .move_(
+                    target,
+                    gio::FileCopyFlags::NOFOLLOW_SYMLINKS
+                        | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE,
+                    None::<&gio::Cancellable>,
+                    None,
+                )
+                .map_err(|error| error.message().to_string())
+        });
+        match placed {
+            Ok(()) => self.report.created.push(target.clone()),
+            Err(problem) => {
+                let _ = partial.delete(None::<&gio::Cancellable>);
+                if !problem.is_empty() && !self.stopped() {
+                    self.report.failures.push(format!("{name}: {problem}"));
+                }
+            }
+        }
+    }
+
+    fn convert(
+        &mut self,
+        file: &gio::File,
+        name: &str,
+        folder: &gio::File,
+        source: Source,
+        format: &str,
+        strip: bool,
+    ) {
+        let Some(input) = file.path() else {
+            self.report
+                .failures
+                .push(format!("{name}: only local files can be converted"));
+            return;
+        };
+        if source == Source::Image {
+            let wanted = tools::converted_name(name, format);
+            let target = self.fresh_target(folder, &wanted);
+            let Some(partial) = Self::partial_for(&target) else {
+                return;
+            };
+            let Some(output) = partial.path() else {
+                return;
+            };
+            let Some(command) =
+                tools::image_command(&input, &output, format, strip, tools::program)
+            else {
+                self.report
+                    .failures
+                    .push(format!("{name}: ImageMagick is not installed"));
+                return;
+            };
+            let made = self.execute_command(&command, None);
+            self.place(made, &partial, &target, &wanted);
+            return;
+        }
+        let Some(scratch) = Self::partial_for(&folder.child(name)) else {
+            return;
+        };
+        remove_tree(&scratch);
+        if let Err(error) = scratch.make_directory(None::<&gio::Cancellable>) {
+            self.fail(file, &error);
+            return;
+        }
+        let Some(scratch_path) = scratch.path() else {
+            return;
+        };
+        let command = match source {
+            Source::Pdf => {
+                tools::pdf_command(&input, &scratch_path.join("page"), format, tools::program)
+            }
+            _ => tools::office_command(
+                &input,
+                &scratch_path,
+                &scratch_path.join(".profile"),
+                tools::program,
+            ),
+        };
+        let Some(command) = command else {
+            let missing = if source == Source::Pdf {
+                "pdftoppm"
+            } else {
+                "LibreOffice"
+            };
+            self.report
+                .failures
+                .push(format!("{name}: {missing} is not installed"));
+            remove_tree(&scratch);
+            return;
+        };
+        match self.execute_command(&command, Some(&scratch_path)) {
+            Ok(()) => self.collect(&scratch, name, folder, source, format),
+            Err(problem) if !problem.is_empty() && !self.stopped() => {
+                self.report.failures.push(format!("{name}: {problem}"));
+            }
+            Err(_) => {}
+        }
+        remove_tree(&scratch);
+    }
+
+    fn collect(
+        &mut self,
+        scratch: &gio::File,
+        name: &str,
+        folder: &gio::File,
+        source: Source,
+        format: &str,
+    ) {
+        let mut made: Vec<(usize, Entry)> = self
+            .children(scratch)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|entry| !entry.is_directory && !entry.name.starts_with('.'))
+            .map(|entry| (tools::page_number(&entry.name).unwrap_or(0), entry))
+            .collect();
+        made.sort_by_key(|(page, _)| *page);
+        let single = made.len() == 1;
+        for (index, (_, entry)) in made.into_iter().enumerate() {
+            let wanted = match source {
+                Source::Pdf if !single => tools::page_name(name, index + 1, format),
+                _ => tools::converted_name(name, format),
+            };
+            let target = self.fresh_target(folder, &wanted);
+            match entry.file.move_(
+                &target,
+                gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE,
+                None::<&gio::Cancellable>,
+                None,
+            ) {
+                Ok(()) => self.report.created.push(target),
+                Err(error) => self.fail(&entry.file, &error),
+            }
+        }
+    }
+}
+
 fn delete_tree(file: &gio::File) -> Result<(), glib::Error> {
     let info = file.query_info(
         "standard::type,standard::name",
@@ -1224,6 +1607,197 @@ mod tests {
         );
         assert!(report.failures.is_empty(), "{:?}", report.failures);
         assert_eq!(names(&root.path().join("to/from")), ["a.txt"]);
+    }
+
+    fn has(names: &[&str]) -> bool {
+        tools::program(names).is_some()
+    }
+
+    fn listed(archive: &Path, extra: &[&str]) -> String {
+        let output = if has(tools::BSDTAR) && extra.is_empty() {
+            std::process::Command::new(tools::program(tools::BSDTAR).unwrap())
+                .args(["-t", "-f"])
+                .arg(archive)
+                .output()
+                .unwrap()
+        } else {
+            std::process::Command::new(tools::program(tools::SEVEN_ZIP).unwrap())
+                .arg("l")
+                .args(extra)
+                .arg("--")
+                .arg(archive)
+                .output()
+                .unwrap()
+        };
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    }
+
+    #[test]
+    fn compressing_makes_an_archive_next_to_the_files() {
+        if !has(tools::BSDTAR) {
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("-dash.txt"), "a");
+        write(&root.path().join("dir/in side.txt"), "b");
+        let folder = file(root.path());
+        for format in [Archive::Zip, Archive::TarZst, Archive::TarGz] {
+            let mut script = Script::new(&[]);
+            let report = go(
+                Request::compress(
+                    vec![
+                        file(&root.path().join("-dash.txt")),
+                        file(&root.path().join("dir")),
+                    ],
+                    &folder,
+                    format,
+                    "Archive",
+                    None,
+                ),
+                &mut script,
+            );
+            assert!(
+                report.failures.is_empty(),
+                "{format:?}: {:?}",
+                report.failures
+            );
+            let made = root.path().join(format!("Archive{}", format.extension()));
+            assert_eq!(paths(&report.created), std::slice::from_ref(&made));
+            let inside = listed(&made, &[]);
+            assert!(
+                inside.contains("-dash.txt") && inside.contains("dir/in side.txt"),
+                "{inside}"
+            );
+        }
+        let mut script = Script::new(&[]);
+        let again = go(
+            Request::compress(
+                vec![file(&root.path().join("dir"))],
+                &folder,
+                Archive::Zip,
+                "Archive",
+                None,
+            ),
+            &mut script,
+        );
+        assert_eq!(paths(&again.created), [root.path().join("Archive (1).zip")]);
+        assert!(!names(root.path()).iter().any(|name| plan::is_partial(name)));
+    }
+
+    #[test]
+    fn password_archives_open_only_with_the_password() {
+        if !has(tools::SEVEN_ZIP) {
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("secret.txt"), "s");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::compress(
+                vec![file(&root.path().join("secret.txt"))],
+                &file(root.path()),
+                Archive::SevenZip,
+                "secret",
+                Some(Secret("pa ss".to_string())),
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        let made = root.path().join("secret.7z");
+        assert!(listed(&made, &["-ppa ss"]).contains("secret.txt"));
+        assert!(!listed(&made, &["-pwrong"]).contains("secret.txt"));
+    }
+
+    #[test]
+    fn converting_an_image_can_drop_its_metadata() {
+        if !has(tools::MAGICK) {
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        let magick = tools::program(tools::MAGICK).unwrap();
+        let source = root.path().join("photo[1].png");
+        let made = std::process::Command::new(&magick)
+            .args(["-size", "8x8", "xc:red", "-set", "comment", "hidden words"])
+            .arg(&source)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::convert(
+                vec![file(&source)],
+                &file(root.path()),
+                Source::Image,
+                "jpg",
+                true,
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        let out = root.path().join("photo[1] (converted).jpg");
+        assert_eq!(paths(&report.created), std::slice::from_ref(&out));
+        let described = std::process::Command::new(&magick)
+            .args(["identify", "-verbose"])
+            .arg(&out)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&described.stdout);
+        assert!(text.contains("JPEG"));
+        assert!(!text.contains("hidden words"));
+    }
+
+    #[test]
+    fn a_pdf_becomes_one_image_per_page() {
+        if !has(tools::MAGICK) || !has(tools::PDFTOPPM) {
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        let pdf = root.path().join("doc.pdf");
+        let made = std::process::Command::new(tools::program(tools::MAGICK).unwrap())
+            .args(["-size", "20x20", "xc:red", "xc:blue"])
+            .arg(format!("PDF:{}", pdf.display()))
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::convert(
+                vec![file(&pdf)],
+                &file(root.path()),
+                Source::Pdf,
+                "png",
+                false,
+            ),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(
+            names(root.path()),
+            ["doc (page 1).png", "doc (page 2).png", "doc.pdf"]
+        );
+    }
+
+    #[test]
+    fn a_failing_program_reports_and_leaves_nothing() {
+        if !has(tools::MAGICK) {
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("fake.png"), "not an image");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::convert(
+                vec![file(&root.path().join("fake.png"))],
+                &file(root.path()),
+                Source::Image,
+                "jpg",
+                false,
+            ),
+            &mut script,
+        );
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.created.is_empty());
+        assert_eq!(names(root.path()), ["fake.png"]);
     }
 
     #[test]
