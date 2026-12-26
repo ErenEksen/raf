@@ -120,7 +120,11 @@ columnview.raf-list > header > button {
   outline: none;
   color: var(--raf-dim);
   font-weight: normal;
-  padding: 4px 8px;
+  padding: 6px 12px;
+}
+
+columnview.raf-list > header > button:first-child {
+  padding-left: 20px;
 }
 
 columnview.raf-list > header > button:hover {
@@ -135,7 +139,11 @@ columnview.raf-list > listview > row {
 }
 
 columnview.raf-list > listview > row > cell {
-  padding: var(--raf-row-spacing) 8px;
+  padding: var(--raf-row-spacing) 12px;
+}
+
+columnview.raf-list > listview > row > cell:first-child {
+  padding-left: 20px;
 }
 
 columnview.raf-list > listview > row:hover {
@@ -160,7 +168,7 @@ columnview.raf-list > listview:focus-within > row:focus-visible {
 }
 
 gridview.raf-grid {
-  padding: 8px;
+  padding: 12px;
 }
 
 gridview.raf-grid > child {
@@ -202,7 +210,7 @@ rubberband {
   background-color: var(--raf-panel);
   border-top: 1px solid var(--raf-rule);
   color: var(--raf-dim);
-  padding: 3px 10px;
+  padding: 4px 12px 4px 20px;
 }
 
 .raf-message {
