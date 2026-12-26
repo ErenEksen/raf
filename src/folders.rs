@@ -246,6 +246,13 @@ impl FolderCache {
         folder
     }
 
+    pub fn set_limits(&self, max_folders: usize, max_entries: usize) {
+        self.folders
+            .borrow_mut()
+            .set_limits(max_folders, max_entries);
+        self.trim();
+    }
+
     pub fn reload(&self, folder: &Folder) {
         self.start_listing(folder);
     }

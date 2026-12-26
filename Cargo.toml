@@ -2,15 +2,13 @@
 name = "raf"
 version = "0.1.0"
 edition = "2024"
-license = "GPL-3.0-or-later"
 description = "Fast desktop-integrated Linux file manager"
 repository = "https://github.com/erencanucarr/raf"
 
 [dependencies]
-gtk = { package = "gtk4", version = "0.11", features = ["v4_16"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_20"] }
 async-channel = "2"
-serde = { version = "1", features = ["derive"] }
-toml = "1"
+toml_edit = "0.25"
 
 [dev-dependencies]
 tempfile = "3"

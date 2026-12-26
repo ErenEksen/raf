@@ -1,28 +1,234 @@
+window.raf-window {
+  background-color: var(--raf-ground);
+  color: var(--raf-text);
+}
+
 .raf-toolbar {
+  background-color: var(--raf-panel);
+  border-bottom: 1px solid var(--raf-rule);
   padding: 4px;
 }
 
-.raf-toolbar entry {
+.raf-toolbar button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  border-radius: var(--raf-radius);
+  color: var(--raf-dim);
+  min-width: 28px;
   min-height: 28px;
+  padding: 0;
 }
 
-.raf-statusbar {
-  padding: 3px 8px;
+.raf-toolbar button:hover {
+  background-color: var(--raf-select);
+  color: var(--raf-text);
 }
 
-.raf-grid-item {
-  padding: 6px;
+.raf-toolbar button:active {
+  background-color: var(--raf-select-raised);
 }
 
-.raf-message {
-  padding: 24px;
+.raf-toolbar button:disabled {
+  opacity: 0.35;
+}
+
+entry.raf-location {
+  background-color: var(--raf-raised);
+  color: var(--raf-text);
+  caret-color: var(--raf-accent);
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+  box-shadow: none;
+  outline: none;
+  min-height: 28px;
+  padding: 0 8px;
+  margin: 0 4px;
+}
+
+entry.raf-location:focus-within {
+  border-color: var(--raf-accent);
+}
+
+entry.raf-location selection {
+  background-color: var(--raf-select-raised);
+  color: var(--raf-bright);
+}
+
+notebook.raf-tabs,
+notebook.raf-tabs > stack,
+columnview.raf-list,
+columnview.raf-list > listview,
+gridview.raf-grid {
+  background-color: var(--raf-ground);
+  color: var(--raf-text);
 }
 
 notebook.raf-tabs > header {
+  background-color: var(--raf-panel);
+  border: none;
+  border-bottom: 1px solid var(--raf-rule);
+  box-shadow: none;
   padding: 0;
 }
 
 notebook.raf-tabs > header tab {
-  min-height: 26px;
-  padding: 2px 6px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--raf-dim);
+  min-height: 28px;
+  padding: 0 4px 0 12px;
+}
+
+notebook.raf-tabs > header tab:hover {
+  background-color: var(--raf-hover);
+  color: var(--raf-text);
+}
+
+notebook.raf-tabs > header tab:checked {
+  background-color: var(--raf-ground);
+  color: var(--raf-bright);
+  box-shadow: inset 0 -2px var(--raf-accent);
+}
+
+notebook.raf-tabs > header tab button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--raf-dim);
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: var(--raf-radius);
+}
+
+notebook.raf-tabs > header tab button:hover {
+  background-color: var(--raf-select-raised);
+  color: var(--raf-text);
+}
+
+columnview.raf-list > header > button {
+  background: var(--raf-panel);
+  border: none;
+  border-bottom: 1px solid var(--raf-rule);
+  border-right: 1px solid var(--raf-rule);
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--raf-dim);
+  font-weight: normal;
+  padding: 4px 8px;
+}
+
+columnview.raf-list > header > button:hover {
+  color: var(--raf-text);
+}
+
+columnview.raf-list > listview > row {
+  background: none;
+  border: none;
+  outline: none;
+  padding: 0;
+}
+
+columnview.raf-list > listview > row > cell {
+  padding: var(--raf-row-spacing) 8px;
+}
+
+columnview.raf-list > listview > row:hover {
+  background-color: var(--raf-hover);
+}
+
+columnview.raf-list > listview > row:selected {
+  background-color: var(--raf-select);
+  color: var(--raf-bright);
+}
+
+columnview.raf-list > listview:focus-within > row:selected {
+  background-color: var(--raf-select-raised);
+}
+
+columnview.raf-list > listview:focus-within > row:focus-visible {
+  box-shadow: inset 2px 0 var(--raf-accent);
+}
+
+.raf-secondary {
+  color: var(--raf-dim);
+}
+
+gridview.raf-grid {
+  padding: 8px;
+}
+
+gridview.raf-grid > child {
+  background: none;
+  border: none;
+  outline: none;
+  border-radius: var(--raf-radius);
+  padding: 0;
+  margin: 2px;
+}
+
+gridview.raf-grid > child:hover {
+  background-color: var(--raf-hover);
+}
+
+gridview.raf-grid > child:selected {
+  background-color: var(--raf-select);
+  color: var(--raf-bright);
+}
+
+gridview.raf-grid:focus-within > child:selected {
+  background-color: var(--raf-select-raised);
+}
+
+gridview.raf-grid:focus-within > child:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--raf-accent);
+}
+
+.raf-grid-item {
+  padding: 8px 6px;
+}
+
+rubberband {
+  background-color: color-mix(in srgb, var(--raf-accent) 15%, transparent);
+  border: 1px solid var(--raf-accent);
+}
+
+.raf-statusbar {
+  background-color: var(--raf-panel);
+  border-top: 1px solid var(--raf-rule);
+  color: var(--raf-dim);
+  padding: 3px 10px;
+}
+
+.raf-message {
+  color: var(--raf-dim);
+  padding: 24px;
+}
+
+window.raf-window scrollbar {
+  background: none;
+  border: none;
+}
+
+window.raf-window scrollbar slider {
+  background-color: var(--raf-edge);
+  border-radius: 999px;
+  min-width: 6px;
+  min-height: 6px;
+}
+
+window.raf-window scrollbar slider:hover {
+  background-color: var(--raf-dim);
+}
+
+tooltip {
+  background-color: var(--raf-raised);
+  color: var(--raf-text);
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
 }

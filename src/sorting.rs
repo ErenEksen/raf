@@ -1,11 +1,8 @@
 use std::cmp::Ordering;
 
-use serde::Deserialize;
-
 use crate::entry::Entry;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
     #[default]
     Name,
@@ -14,12 +11,31 @@ pub enum SortKey {
     Type,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortOrder {
     #[default]
     Ascending,
     Descending,
+}
+
+impl SortKey {
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "size" => Self::Size,
+            "modified" => Self::Modified,
+            "type" => Self::Type,
+            _ => Self::Name,
+        }
+    }
+}
+
+impl SortOrder {
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "descending" => Self::Descending,
+            _ => Self::Ascending,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -2,9 +2,12 @@ use gtk::glib;
 use gtk::pango;
 use gtk::prelude::*;
 
+use std::rc::Rc;
+
 use crate::entry::Entry;
 use crate::entry_object::EntryObject;
 use crate::icons::icon_for;
+use crate::runtime::Runtime;
 use crate::sorting::{SortKey, SortOrder, SortSpec};
 
 const NAME_COLUMN: &str = "name";
@@ -74,12 +77,13 @@ fn set_child(item: &glib::Object, child: &impl IsA<gtk::Widget>) {
     }
 }
 
-fn bind_icon_and_name(item: &glib::Object) {
+fn bind_icon_and_name(item: &glib::Object, icon_size: i32) {
     let (Some(object), Some(cell)) = (entry_of(item), child_of(item)) else {
         return;
     };
     let entry = object.entry();
     if let Some(image) = cell.first_child().and_downcast::<gtk::Image>() {
+        image.set_pixel_size(icon_size);
         image.set_from_gicon(&icon_for(entry.content_type()));
     }
     if let Some(label) = cell.last_child().and_downcast::<gtk::Label>() {
@@ -87,11 +91,10 @@ fn bind_icon_and_name(item: &glib::Object) {
     }
 }
 
-fn name_factory(icon_size: i32) -> gtk::SignalListItemFactory {
+fn name_factory(runtime: &Rc<Runtime>) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(move |_, item| {
+    factory.connect_setup(|_, item| {
         let image = gtk::Image::new();
-        image.set_pixel_size(icon_size);
         let label = gtk::Label::new(None);
         label.set_xalign(0.0);
         label.set_ellipsize(pango::EllipsizeMode::Middle);
@@ -100,7 +103,10 @@ fn name_factory(icon_size: i32) -> gtk::SignalListItemFactory {
         cell.append(&label);
         set_child(item, &cell);
     });
-    factory.connect_bind(|_, item| bind_icon_and_name(item));
+    let runtime = Rc::clone(runtime);
+    factory.connect_bind(move |_, item| {
+        bind_icon_and_name(item, runtime.config().view.list_icon_size);
+    });
     factory
 }
 
@@ -110,7 +116,7 @@ fn text_factory(xalign: f32, text: fn(&Entry) -> String) -> gtk::SignalListItemF
         let label = gtk::Label::new(None);
         label.set_xalign(xalign);
         label.set_ellipsize(pango::EllipsizeMode::End);
-        label.add_css_class("dim-label");
+        label.add_css_class("raf-secondary");
         set_child(item, &label);
     });
     factory.connect_bind(move |_, item| {
@@ -140,12 +146,12 @@ fn column(
     column
 }
 
-pub fn build_column_view(icon_size: i32, spec: SortSpec) -> gtk::ColumnView {
+pub fn build_column_view(runtime: &Rc<Runtime>, spec: SortSpec) -> gtk::ColumnView {
     let view = gtk::ColumnView::new(None::<gtk::MultiSelection>);
     view.add_css_class("raf-list");
     view.set_enable_rubberband(true);
     let columns = [
-        column("Name", NAME_COLUMN, name_factory(icon_size), None),
+        column("Name", NAME_COLUMN, name_factory(runtime), None),
         column("Size", SIZE_COLUMN, text_factory(1.0, size_text), Some(100)),
         column("Type", TYPE_COLUMN, text_factory(0.0, type_text), Some(180)),
         column(
@@ -158,15 +164,21 @@ pub fn build_column_view(icon_size: i32, spec: SortSpec) -> gtk::ColumnView {
     for column in &columns {
         view.append_column(column);
     }
-    let sorted_column = columns
-        .iter()
+    show_sort(&view, spec);
+    view
+}
+
+pub fn show_sort(view: &gtk::ColumnView, spec: SortSpec) {
+    let sorted_column = view
+        .columns()
+        .iter::<gtk::ColumnViewColumn>()
+        .flatten()
         .find(|column| column.id().as_deref() == Some(column_id(spec.key)));
     let direction = match spec.order {
         SortOrder::Ascending => gtk::SortType::Ascending,
         SortOrder::Descending => gtk::SortType::Descending,
     };
-    view.sort_by_column(sorted_column, direction);
-    view
+    view.sort_by_column(sorted_column.as_ref(), direction);
 }
 
 pub fn chosen_sort(view: &gtk::ColumnView) -> Option<(SortKey, SortOrder)> {
@@ -179,11 +191,10 @@ pub fn chosen_sort(view: &gtk::ColumnView) -> Option<(SortKey, SortOrder)> {
     Some((key, order))
 }
 
-pub fn build_grid_view(icon_size: i32) -> gtk::GridView {
+pub fn build_grid_view(runtime: &Rc<Runtime>) -> gtk::GridView {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(move |_, item| {
+    factory.connect_setup(|_, item| {
         let image = gtk::Image::new();
-        image.set_pixel_size(icon_size);
         let label = gtk::Label::new(None);
         label.set_justify(gtk::Justification::Center);
         label.set_wrap(true);
@@ -198,7 +209,10 @@ pub fn build_grid_view(icon_size: i32) -> gtk::GridView {
         cell.append(&label);
         set_child(item, &cell);
     });
-    factory.connect_bind(|_, item| bind_icon_and_name(item));
+    let runtime = Rc::clone(runtime);
+    factory.connect_bind(move |_, item| {
+        bind_icon_and_name(item, runtime.config().view.grid_icon_size);
+    });
     let view = gtk::GridView::new(None::<gtk::MultiSelection>, Some(factory));
     view.add_css_class("raf-grid");
     view.set_enable_rubberband(true);

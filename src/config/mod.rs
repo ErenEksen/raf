@@ -1,0 +1,332 @@
+pub mod check;
+pub mod edit;
+pub mod settings;
+pub mod template;
+
+use std::path::PathBuf;
+
+use crate::keys;
+use crate::sorting::{SortKey, SortOrder, SortSpec};
+use crate::theme::{self, Palette, Theme};
+
+use check::{Diagnostic, Values};
+use settings::Value;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewMode {
+    List,
+    Grid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Appearance {
+    Auto,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewConfig {
+    pub default: ViewMode,
+    pub show_hidden: bool,
+    pub folders_first: bool,
+    pub list_icon_size: i32,
+    pub grid_icon_size: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SortConfig {
+    pub by: SortKey,
+    pub order: SortOrder,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CacheConfig {
+    pub max_folders: usize,
+    pub max_entries: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowConfig {
+    pub width: i32,
+    pub height: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyBinding {
+    pub action: &'static str,
+    pub accelerators: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub appearance: Appearance,
+    pub view: ViewConfig,
+    pub sort: SortConfig,
+    pub cache: CacheConfig,
+    pub window: WindowConfig,
+    pub keys: Vec<KeyBinding>,
+    pub theme: Theme,
+}
+
+struct Reader<'v> {
+    values: &'v Values,
+}
+
+impl Reader<'_> {
+    fn value(&self, key: &str) -> Option<&Value> {
+        self.values
+            .get(key)
+            .or_else(|| settings::find(key)?.default.as_ref())
+    }
+
+    fn flag(&self, key: &str) -> bool {
+        matches!(self.value(key), Some(Value::Bool(true)))
+    }
+
+    fn number(&self, key: &str) -> i64 {
+        match self.value(key) {
+            Some(Value::Int(number)) => *number,
+            _ => 0,
+        }
+    }
+
+    fn pixels(&self, key: &str) -> i32 {
+        i32::try_from(self.number(key)).unwrap_or(i32::MAX)
+    }
+
+    fn count(&self, key: &str) -> usize {
+        usize::try_from(self.number(key)).unwrap_or(0)
+    }
+
+    fn text(&self, key: &str) -> &str {
+        match self.value(key) {
+            Some(Value::Text(text)) => text,
+            _ => "",
+        }
+    }
+
+    fn list(&self, key: &str) -> Vec<String> {
+        match self.value(key) {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn palette(&self, variant: &str) -> Palette {
+        let colours = theme::TOKENS
+            .iter()
+            .map(|token| {
+                let own = self.values.get(&format!("theme.{variant}.{}", token.name));
+                let shared = self.values.get(&format!("theme.{}", token.name));
+                let colour = match own.or(shared) {
+                    Some(Value::Text(colour)) => colour.clone(),
+                    _ => self
+                        .text(&format!("theme.{variant}.{}", token.name))
+                        .to_string(),
+                };
+                (token.name, colour)
+            })
+            .collect();
+        Palette { colours }
+    }
+}
+
+impl Config {
+    pub fn from_values(values: &Values) -> Self {
+        let read = Reader { values };
+        Self {
+            appearance: match read.text("appearance") {
+                "light" => Appearance::Light,
+                "dark" => Appearance::Dark,
+                _ => Appearance::Auto,
+            },
+            view: ViewConfig {
+                default: match read.text("view.default") {
+                    "grid" => ViewMode::Grid,
+                    _ => ViewMode::List,
+                },
+                show_hidden: read.flag("view.show_hidden"),
+                folders_first: read.flag("view.folders_first"),
+                list_icon_size: read.pixels("view.list_icon_size"),
+                grid_icon_size: read.pixels("view.grid_icon_size"),
+            },
+            sort: SortConfig {
+                by: SortKey::from_name(read.text("sort.by")),
+                order: SortOrder::from_name(read.text("sort.order")),
+            },
+            cache: CacheConfig {
+                max_folders: read.count("cache.max_folders"),
+                max_entries: read.count("cache.max_entries"),
+            },
+            window: WindowConfig {
+                width: read.pixels("window.width"),
+                height: read.pixels("window.height"),
+            },
+            keys: keys::ACTIONS
+                .iter()
+                .map(|action| KeyBinding {
+                    action: action.action,
+                    accelerators: read.list(&format!("keys.{}", action.name)),
+                })
+                .collect(),
+            theme: Theme {
+                light: read.palette("light"),
+                dark: read.palette("dark"),
+                font_family: read.text("theme.font_family").to_string(),
+                font_size: read.number("theme.font_size"),
+                radius: read.number("theme.radius"),
+                row_spacing: read.number("theme.row_spacing"),
+            },
+        }
+    }
+
+    pub fn read(text: &str) -> (Self, Vec<Diagnostic>) {
+        let checked = check::check(text);
+        (Self::from_values(&checked.values), checked.diagnostics)
+    }
+
+    pub fn sort_spec(&self) -> SortSpec {
+        SortSpec {
+            key: self.sort.by,
+            order: self.sort.order,
+            folders_first: self.view.folders_first,
+        }
+    }
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self::from_values(&Values::new())
+    }
+}
+
+pub fn config_directory() -> PathBuf {
+    gtk::glib::user_config_dir().join("raf")
+}
+
+pub fn config_file() -> PathBuf {
+    config_directory().join("config.toml")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_file_gives_defaults() {
+        let (config, diagnostics) = Config::read("");
+        assert!(diagnostics.is_empty());
+        assert_eq!(config, Config::default());
+        assert_eq!(config.appearance, Appearance::Auto);
+        assert_eq!(config.view.default, ViewMode::List);
+        assert!(!config.view.show_hidden);
+        assert_eq!(config.sort_spec(), SortSpec::default());
+        assert_eq!(config.cache.max_folders, 24);
+        assert_eq!(config.cache.max_entries, 120_000);
+        assert_eq!((config.window.width, config.window.height), (960, 640));
+        assert_eq!(config.theme, Theme::default());
+        assert_eq!(config.keys.len(), keys::ACTIONS.len());
+    }
+
+    #[test]
+    fn every_area_is_read() {
+        let (config, diagnostics) = Config::read(
+            r##"
+            appearance = "light"
+
+            [view]
+            default = "grid"
+            show_hidden = true
+            folders_first = false
+            list_icon_size = 24
+            grid_icon_size = 64
+
+            [sort]
+            by = "modified"
+            order = "descending"
+
+            [cache]
+            max_folders = 4
+            max_entries = 1000
+
+            [window]
+            width = 1200
+            height = 800
+
+            [keys]
+            new_tab = "<Super>t"
+            reload = []
+
+            [theme]
+            font_family = "Inter"
+            font_size = 11
+            radius = 0
+            row_spacing = 6
+            "##,
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!(config.appearance, Appearance::Light);
+        assert_eq!(config.view.default, ViewMode::Grid);
+        assert!(config.view.show_hidden);
+        assert_eq!(config.view.list_icon_size, 24);
+        assert_eq!(config.view.grid_icon_size, 64);
+        assert_eq!(
+            config.sort_spec(),
+            SortSpec {
+                key: SortKey::Modified,
+                order: SortOrder::Descending,
+                folders_first: false,
+            }
+        );
+        assert_eq!(config.cache.max_folders, 4);
+        assert_eq!(config.cache.max_entries, 1000);
+        assert_eq!((config.window.width, config.window.height), (1200, 800));
+        let binding = |action: &str| {
+            config
+                .keys
+                .iter()
+                .find(|binding| binding.action == action)
+                .map(|binding| binding.accelerators.clone())
+        };
+        assert_eq!(binding("win.new-tab"), Some(vec!["<Super>t".to_string()]));
+        assert_eq!(binding("win.reload"), Some(Vec::new()));
+        assert_eq!(binding("win.go-back"), Some(vec!["<Alt>Left".to_string()]));
+        assert_eq!(config.theme.font_family, "Inter");
+        assert_eq!(config.theme.font_size, 11);
+        assert_eq!(config.theme.radius, 0);
+        assert_eq!(config.theme.row_spacing, 6);
+    }
+
+    fn colour<'p>(palette: &'p Palette, name: &str) -> &'p str {
+        palette
+            .colours
+            .iter()
+            .find(|(token, _)| *token == name)
+            .map(|(_, colour)| colour.as_str())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn shared_colours_apply_to_both_appearances_unless_overridden() {
+        let (config, diagnostics) = Config::read(
+            "[theme]\naccent = \"#112233\"\ndim = \"#444444\"\n[theme.dark]\naccent = \"#aabbcc\"\n",
+        );
+        assert!(diagnostics.is_empty());
+        assert_eq!(colour(&config.theme.light, "accent"), "#112233");
+        assert_eq!(colour(&config.theme.dark, "accent"), "#aabbcc");
+        assert_eq!(colour(&config.theme.light, "dim"), "#444444");
+        assert_eq!(colour(&config.theme.dark, "dim"), "#444444");
+        assert_eq!(colour(&config.theme.dark, "ground"), "#0a0a0c");
+        assert_eq!(colour(&config.theme.light, "ground"), "#f7f7f8");
+    }
+
+    #[test]
+    fn rejected_values_fall_back_to_defaults() {
+        let (config, diagnostics) =
+            Config::read("[view]\ndefault = \"tree\"\nshow_hidden = true\n");
+        assert!(check::has_errors(&diagnostics));
+        assert_eq!(config.view.default, ViewMode::List);
+        assert!(config.view.show_hidden);
+    }
+}

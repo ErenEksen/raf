@@ -8,7 +8,7 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
-use crate::config::ViewMode;
+use crate::config::{Config, ViewMode};
 use crate::entry_list::EntryListModel;
 use crate::folders::{Folder, FolderEvent, LoadState, ObserverId};
 use crate::location::short_title;
@@ -58,7 +58,7 @@ impl Tab {
     ) -> Rc<Self> {
         let model = EntryListModel::new(spec, show_hidden);
         let selection = gtk::MultiSelection::new(Some(model.clone()));
-        let column_view = views::build_column_view(runtime.config.view.list_icon_size, spec);
+        let column_view = views::build_column_view(runtime, spec);
         let list_scroller = gtk::ScrolledWindow::new();
         list_scroller.set_child(Some(&column_view));
         let grid_scroller = gtk::ScrolledWindow::new();
@@ -139,7 +139,7 @@ impl Tab {
 
     fn grid_view(self: &Rc<Self>) -> &gtk::GridView {
         self.grid_view.get_or_init(|| {
-            let grid = views::build_grid_view(self.runtime.config.view.grid_icon_size);
+            let grid = views::build_grid_view(&self.runtime);
             grid.connect_activate(glib::clone!(
                 #[weak(rename_to = tab)]
                 self,
@@ -400,12 +400,29 @@ impl Tab {
             Some(folder) => self.model.configure(spec, show_hidden, &folder.entries()),
             None => self.model.configure(spec, show_hidden, &[]),
         }
-        self.request_focus();
         self.notify_changed();
     }
 
     pub fn set_show_hidden(&self, show_hidden: bool) {
         self.reconfigure(self.model.sort_spec(), show_hidden);
+        self.request_focus();
+    }
+
+    pub fn apply_config(self: &Rc<Self>, previous: &Config, current: &Config) {
+        if previous.view.default != current.view.default {
+            self.set_view_mode(current.view.default);
+        }
+        let listing_changed = previous.sort_spec() != current.sort_spec()
+            || previous.view.show_hidden != current.view.show_hidden;
+        let (spec, show_hidden) = if listing_changed {
+            (current.sort_spec(), current.view.show_hidden)
+        } else {
+            (self.model.sort_spec(), self.model.show_hidden())
+        };
+        if listing_changed || previous.view != current.view {
+            self.reconfigure(spec, show_hidden);
+            views::show_sort(&self.column_view, spec);
+        }
     }
 
     fn adopt_column_sort(&self) {
@@ -419,6 +436,7 @@ impl Tab {
         };
         if spec != self.model.sort_spec() {
             self.reconfigure(spec, self.model.show_hidden());
+            self.request_focus();
         }
     }
 

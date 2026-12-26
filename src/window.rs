@@ -7,7 +7,7 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
-use crate::config::ViewMode;
+use crate::config::{Config, ViewMode};
 use crate::location::{display_location, parse_location};
 use crate::runtime::Runtime;
 use crate::tab::Tab;
@@ -42,7 +42,10 @@ impl Window {
     pub fn new(application: &gtk::Application, runtime: &Rc<Runtime>) -> Rc<Self> {
         let window = gtk::ApplicationWindow::new(application);
         window.set_title(Some("Raf"));
-        window.set_default_size(runtime.config.window.width, runtime.config.window.height);
+        window.add_css_class("raf-window");
+        window.set_icon_name(Some(crate::app::APPLICATION_ID));
+        let config = runtime.config();
+        window.set_default_size(config.window.width, config.window.height);
 
         let location = gtk::Entry::new();
         location.set_hexpand(true);
@@ -287,11 +290,14 @@ impl Window {
                 current.sort_spec(),
                 current.show_hidden(),
             ),
-            None => (
-                self.runtime.config.view.default,
-                self.runtime.config.sort_spec(),
-                self.runtime.config.view.show_hidden,
-            ),
+            None => {
+                let config = self.runtime.config();
+                (
+                    config.view.default,
+                    config.sort_spec(),
+                    config.view.show_hidden,
+                )
+            }
         };
         let tab = Tab::new(&self.runtime, location, view_mode, spec, show_hidden);
         if !selection.is_empty() {
@@ -360,6 +366,18 @@ impl Window {
         }
         self.notebook.set_current_page(first_page);
         self.refresh();
+    }
+
+    pub fn apply_config(&self, previous: &Config, current: &Config) {
+        let tabs: Vec<Rc<Tab>> = self
+            .pages
+            .borrow()
+            .iter()
+            .map(|page| Rc::clone(&page.tab))
+            .collect();
+        for tab in tabs {
+            tab.apply_config(previous, current);
+        }
     }
 
     pub fn present(&self, startup_id: Option<&str>) {

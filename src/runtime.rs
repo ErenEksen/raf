@@ -1,10 +1,31 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use gtk::gio;
 
 use crate::config::Config;
 use crate::folders::FolderCache;
 
 pub struct Runtime {
-    pub config: Config,
+    config: RefCell<Rc<Config>>,
     pub folders: FolderCache,
     pub home: gio::File,
+}
+
+impl Runtime {
+    pub fn new(config: Config, folders: FolderCache, home: gio::File) -> Self {
+        Self {
+            config: RefCell::new(Rc::new(config)),
+            folders,
+            home,
+        }
+    }
+
+    pub fn config(&self) -> Rc<Config> {
+        Rc::clone(&self.config.borrow())
+    }
+
+    pub fn replace_config(&self, config: Config) -> Rc<Config> {
+        self.config.replace(Rc::new(config))
+    }
 }

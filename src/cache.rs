@@ -56,6 +56,11 @@ impl<K: PartialEq, V> LruCache<K, V> {
         Some(self.slots.remove(position).value)
     }
 
+    pub fn set_limits(&mut self, max_items: usize, max_weight: usize) {
+        self.max_items = max_items;
+        self.max_weight = max_weight;
+    }
+
     fn over_budget(&self) -> bool {
         self.slots.len() > self.max_items || self.total_weight() > self.max_weight
     }
@@ -136,6 +141,19 @@ mod tests {
         assert_eq!(cache.evict(|value| *value != 1), [2, 3]);
         assert_eq!(cache.len(), 1);
         assert_eq!(cache.get(&"a"), Some(&1));
+    }
+
+    #[test]
+    fn lowering_the_limits_evicts_on_the_next_pass() {
+        let mut cache = LruCache::new(4, usize::MAX);
+        cache.insert("a", 1, 10);
+        cache.insert("b", 2, 10);
+        cache.insert("c", 3, 10);
+        assert!(evict_all(&mut cache).is_empty());
+        cache.set_limits(2, usize::MAX);
+        assert_eq!(evict_all(&mut cache), [1]);
+        cache.set_limits(2, 10);
+        assert_eq!(evict_all(&mut cache), [2]);
     }
 
     #[test]
