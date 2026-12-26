@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    name: checks
+    uses: ./.github/workflows/check.yml
+    permissions:
+      contents: read
+
+  build:
+    name: build ${{ matrix.arch }}
+    needs: checks
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl build-essential pkg-config libgtk-4-dev
+          pkg-config --modversion gtk4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install packagers
+        run: cargo install --locked cargo-deb cargo-generate-rpm
+      - name: Build
+        run: cargo build --release --locked
+      - name: Package
+        run: |
+          packaging/dist.sh
+          version="${GITHUB_REF_NAME}"
+          case "$version" in v*) ;; *) version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)-dev" ;; esac
+          name="raf-${version}-${{ matrix.arch }}-linux"
+          mkdir -p "$name/data"
+          cp target/release/raf LICENSE README.md "$name/"
+          cp data/dev.erencan.Raf.desktop data/dev.erencan.Raf.svg target/dist/*.service "$name/data/"
+          tar -czf "$name.tar.gz" "$name"
+          cargo deb --no-build --output .
+          cargo generate-rpm --output .
+          for f in "$name.tar.gz" *.deb *.rpm; do sha256sum "$f" > "$f.sha256"; done
+          ls -l
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.arch }}
+          path: |
+            raf-*.tar.gz*
+            raf*.deb*
+            raf*.rpm*
+
+  verify:
+    name: install on ${{ matrix.image }} ${{ matrix.arch }}
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:26.04", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "ubuntu:rolling", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "debian:testing", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "fedora:latest", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "ubuntu:26.04", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { image: "fedora:latest", arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: ${{ matrix.arch }}
+      - name: Install the .deb
+        if: ${{ !startsWith(matrix.image, 'fedora') }}
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y ./raf_*.deb sway dbus
+          dpkg-deb -f raf_*.deb Depends
+          for p in $(dpkg-deb -f raf_*.deb Recommends Suggests | sed 's/^[A-Za-z]*: //' | tr -d ','); do
+            apt-cache show "$p" >/dev/null || { echo "missing package: $p"; exit 1; }
+          done
+      - name: Install the .rpm
+        if: ${{ startsWith(matrix.image, 'fedora') }}
+        run: |
+          dnf install -y ./raf-*.rpm sway dbus-daemon findutils
+          rpm -qp --requires raf-*.rpm
+          for p in $(rpm -qp --recommends --suggests raf-*.rpm); do
+            dnf -q repoquery "$p" | grep -q . || { echo "missing package: $p"; exit 1; }
+          done
+      - name: Smoke test
+        run: packaging/smoke.sh
+
+  publish:
+    name: publish
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          merge-multiple: true
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Raf $GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" raf-*.tar.gz* raf*.deb* raf*.rpm* --repo "$GITHUB_REPOSITORY" --clobber

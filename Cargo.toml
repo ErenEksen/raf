@@ -18,3 +18,53 @@ tempfile = "3"
 [profile.release]
 lto = "thin"
 codegen-units = 4
+
+[package.metadata.deb]
+maintainer = "Eren Can Ucar <116668477+erencanucarr@users.noreply.github.com>"
+copyright = "2026, Eren Can Ucar"
+license-file = ["LICENSE", "0"]
+extended-description = """\
+Raf is a fast GTK 4 file manager that stays resident, so new windows open at once. It has tabs, \
+a list and a grid view, drag and drop, a sidebar with pinned folders, trash, drives and network \
+locations through GVfs, compressing and converting files, and a plain TOML config."""
+section = "utils"
+priority = "optional"
+depends = "$auto, libarchive-tools"
+recommends = "gvfs, gvfs-backends, 7zip, imagemagick, poppler-utils"
+suggests = "libreoffice-writer, libheif-plugin-libde265"
+assets = [
+  ["target/release/raf", "usr/bin/", "755"],
+  ["data/dev.erencan.Raf.desktop", "usr/share/applications/", "644"],
+  ["data/dev.erencan.Raf.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+  ["target/dist/dev.erencan.Raf.service", "usr/share/dbus-1/services/", "644"],
+  ["target/dist/dev.erencan.Raf.FileManager1.service", "usr/share/dbus-1/services/", "644"],
+  ["target/dist/raf.service", "usr/lib/systemd/user/", "644"],
+  ["README.md", "usr/share/doc/raf/", "644"],
+]
+
+[package.metadata.generate-rpm]
+summary = "Fast desktop-integrated Linux file manager"
+auto-req = "disabled"
+assets = [
+  { source = "target/release/raf", dest = "/usr/bin/raf", mode = "755" },
+  { source = "data/dev.erencan.Raf.desktop", dest = "/usr/share/applications/dev.erencan.Raf.desktop", mode = "644" },
+  { source = "data/dev.erencan.Raf.svg", dest = "/usr/share/icons/hicolor/scalable/apps/dev.erencan.Raf.svg", mode = "644" },
+  { source = "target/dist/dev.erencan.Raf.service", dest = "/usr/share/dbus-1/services/dev.erencan.Raf.service", mode = "644" },
+  { source = "target/dist/dev.erencan.Raf.FileManager1.service", dest = "/usr/share/dbus-1/services/dev.erencan.Raf.FileManager1.service", mode = "644" },
+  { source = "target/dist/raf.service", dest = "/usr/lib/systemd/user/raf.service", mode = "644" },
+  { source = "LICENSE", dest = "/usr/share/licenses/raf/LICENSE", mode = "644", doc = true },
+  { source = "README.md", dest = "/usr/share/doc/raf/README.md", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+gtk4 = ">= 4.20"
+bsdtar = "*"
+
+[package.metadata.generate-rpm.recommends]
+gvfs = "*"
+7zip = "*"
+ImageMagick = "*"
+poppler-utils = "*"
+
+[package.metadata.generate-rpm.suggests]
+libreoffice-writer = "*"
