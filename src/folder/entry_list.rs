@@ -151,13 +151,12 @@ impl EntryListModel {
             .map(as_count)
     }
 
-    pub fn position_with_prefix(&self, prefix: &str) -> Option<u32> {
+    pub fn sort_key_at(&self, position: usize) -> Option<String> {
         self.imp()
             .items
             .borrow()
-            .iter()
-            .position(|object| object.entry().sort_key().starts_with(prefix))
-            .map(as_count)
+            .get(position)
+            .map(|object| object.entry().sort_key().to_string())
     }
 }
 
@@ -251,13 +250,12 @@ mod tests {
     }
 
     #[test]
-    fn lookups_by_name_and_prefix() {
+    fn lookups_by_name_and_position() {
         let model = EntryListModel::new(SortSpec::default(), false);
         model.reset(&objects(&["Alpha", "beta", "Bravo"]));
         assert_eq!(model.position_of_name(OsStr::new("Bravo")), Some(2));
         assert_eq!(model.position_of_name(OsStr::new("bravo")), None);
-        assert_eq!(model.position_with_prefix("b"), Some(1));
-        assert_eq!(model.position_with_prefix("br"), Some(2));
-        assert_eq!(model.position_with_prefix("z"), None);
+        assert_eq!(model.sort_key_at(2).as_deref(), Some("bravo"));
+        assert_eq!(model.sort_key_at(3), None);
     }
 }

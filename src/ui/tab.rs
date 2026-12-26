@@ -20,7 +20,7 @@ use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
 use crate::ui::pins;
-use crate::ui::typeahead::Typeahead;
+use crate::ui::typeahead::{self, Typeahead};
 use crate::ui::views::{self, ViewHooks};
 
 const LIST_PAGE: &str = "list";
@@ -792,7 +792,16 @@ impl Tab {
         if prefix.is_empty() {
             return;
         }
-        if let Some(position) = self.model.position_with_prefix(prefix) {
+        let chosen = self.selection.selection();
+        let current = (!chosen.is_empty()).then(|| chosen.minimum() as usize);
+        let count = self.model.n_items() as usize;
+        let found = typeahead::next_match(
+            count,
+            |index| self.model.sort_key_at(index),
+            prefix,
+            current,
+        );
+        if let Some(position) = found.and_then(|index| u32::try_from(index).ok()) {
             let flags = gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT;
             self.scroll_to(position, flags);
         }

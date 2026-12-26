@@ -283,7 +283,7 @@ raf quit            # stop the service</pre></div></div>
     <div class="card"><table>
       <tr><td><kbd>Enter</kbd></td><td>open the folder, or the file with its default application</td></tr>
       <tr><td><kbd>Backspace</kbd></td><td>go to the parent folder</td></tr>
-      <tr><td>type letters</td><td>jump to the first name that starts with them</td></tr>
+      <tr><td>type letters</td><td>select the next name that starts with them, as in Windows: type <code>ahmet</code> to land on <code>ahmet.txt</code>; press the same letter again to step through every name that starts with it. A pause of a second starts a new search. I, ı, İ and i match each other.</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>type a location: <code>~</code>, an absolute or relative path, or a URI</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>T</kbd></td><td>a new tab on the same folder</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>2</kbd></td><td>switch to the grid view</td></tr>
@@ -789,6 +789,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li>Typing selects names the way Windows does: from the selected file onwards, the same letter again steps to the next match, and Turkish I and i match.</li>
             <li>An <a href="#install">Arch package</a>: <code>makepkg -si</code> in <code>packaging/arch</code> for Arch, CachyOS, EndeavourOS and Manjaro.</li>
             <li><a href="#sidebar-pinned">Pinned folders</a> in the sidebar from a new right-click menu, and <a href="#sidebar-order">places in any order</a>, dragged into place in Preferences.</li>
             <li><a href="#drag">Drag and drop</a>: copy, move, link and trash onto folders, tabs and the sidebar, with a conflict dialog, progress, undo and atomic copies.</li>
