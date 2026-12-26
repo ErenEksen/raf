@@ -348,6 +348,10 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
+#: src/ui/preferences.rs
+msgid "Not reachable now; it returns to the sidebar when it is."
+msgstr ""
+
 #: src/ui/preferences.rs src/ui/sidebar.rs src/ui/tab.rs
 msgid "Remove from sidebar"
 msgstr ""

@@ -13,7 +13,7 @@ use crate::config::palettes::{self, Palette, Palettes};
 use crate::config::settings::{self, Kind, Setting, Value};
 use crate::config::store;
 use crate::locale::{self, fill, heading, noop, tr};
-use crate::places::{pinned_file, pinned_text};
+use crate::places::{Places, pinned_file, pinned_text};
 use crate::ui::reorder::{self, Moved};
 
 const SPIN_DELAY: Duration = Duration::from_millis(400);
@@ -323,7 +323,7 @@ struct SidebarLists {
     lines: Vec<(String, gtk::Box)>,
     reset: gtk::Button,
     pinned: gtk::Box,
-    shown_pins: RefCell<Vec<String>>,
+    shown_pins: RefCell<Vec<(String, bool)>>,
 }
 
 struct Editor {
@@ -350,6 +350,7 @@ pub struct Preferences {
     pages: gtk::Stack,
     updating: Cell<bool>,
     sidebar: RefCell<Option<SidebarLists>>,
+    places: Rc<Places>,
     me: RefCell<Weak<Preferences>>,
 }
 
@@ -467,7 +468,7 @@ fn card() -> gtk::Box {
 }
 
 impl Preferences {
-    pub fn new(path: PathBuf, palettes: Rc<Palettes>) -> Rc<Self> {
+    pub fn new(path: PathBuf, palettes: Rc<Palettes>, places: Rc<Places>) -> Rc<Self> {
         let window = gtk::Window::new();
         window.set_title(Some(tr("Raf Preferences")));
         window.add_css_class("raf-window");
@@ -573,12 +574,30 @@ impl Preferences {
             pages,
             updating: Cell::new(false),
             sidebar: RefCell::default(),
+            places,
             me: RefCell::default(),
         });
         this.me.replace(Rc::downgrade(&this));
         this.build_pages(&navigation);
         this.refresh();
+        this.follow_reachability();
         this
+    }
+
+    fn follow_reachability(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let store = self.places.pinned.clone();
+        let handler = store.connect_items_changed(move |_, _, _, _| {
+            if let Some(preferences) = weak.upgrade() {
+                preferences.refresh();
+            }
+        });
+        let handler = Cell::new(Some(handler));
+        self.window.connect_destroy(move |_| {
+            if let Some(handler) = handler.take() {
+                store.disconnect(handler);
+            }
+        });
     }
 
     fn show_page(&self, id: &str) {
@@ -1110,6 +1129,15 @@ impl Preferences {
         let place = label(&pinned_text(&file, &home), "raf-pref-summary");
         place.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
         words.append(&place);
+        if self.places.is_unreachable(&file) {
+            line.add_css_class("raf-pref-unreachable");
+            let note = label(
+                tr("Not reachable now; it returns to the sidebar when it is."),
+                "raf-pref-summary",
+            );
+            note.set_wrap(true);
+            words.append(&note);
+        }
         line.append(&words);
         let remove = gtk::Button::from_icon_name("window-close-symbolic");
         remove.set_tooltip_text(Some(tr("Remove from sidebar")));
@@ -1155,10 +1183,18 @@ impl Preferences {
             Some(Value::List(items)) => items.clone(),
             _ => Vec::new(),
         };
-        if *lists.shown_pins.borrow() == pins && lists.pinned.first_child().is_some() {
+        let home = gtk::gio::File::for_path(glib::home_dir());
+        let state: Vec<(String, bool)> = pins
+            .iter()
+            .map(|text| {
+                let unreachable = self.places.is_unreachable(&pinned_file(text, &home));
+                (text.clone(), unreachable)
+            })
+            .collect();
+        if *lists.shown_pins.borrow() == state && lists.pinned.first_child().is_some() {
             return;
         }
-        lists.shown_pins.replace(pins.clone());
+        lists.shown_pins.replace(state);
         while let Some(child) = lists.pinned.first_child() {
             lists.pinned.remove(&child);
         }
@@ -1587,11 +1623,12 @@ pub fn present(
     shared: &Shared,
     path: PathBuf,
     palettes: Rc<Palettes>,
+    places: Rc<Places>,
     application: &gtk::Application,
 ) {
     let existing = shared.borrow().clone();
     let preferences = existing.unwrap_or_else(|| {
-        let created = Preferences::new(path, Rc::clone(&palettes));
+        let created = Preferences::new(path, Rc::clone(&palettes), places);
         let holder: Weak<RefCell<Option<Rc<Preferences>>>> = Rc::downgrade(shared);
         created.widget().connect_close_request(move |_| {
             if let Some(holder) = holder.upgrade() {
@@ -1621,10 +1658,11 @@ pub fn rebuild(shared: &Shared, application: &gtk::Application) {
     let draft = open.editor.dirty.get().then(|| open.editor_text());
     let path = open.path.clone();
     let palettes = Rc::clone(&open.palettes.borrow());
+    let places = Rc::clone(&open.places);
     let parent = open.window.transient_for();
     open.window.close();
     drop(open);
-    present(shared, path, palettes, application);
+    present(shared, path, palettes, places, application);
     let Some(fresh) = shared.borrow().clone() else {
         return;
     };

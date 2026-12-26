@@ -1,10 +1,12 @@
 pub mod mounting;
 
 use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk::gio;
 use gtk::glib;
@@ -77,6 +79,9 @@ pub fn place_of(item: &glib::Object) -> Option<std::cell::Ref<'_, Place>> {
 
 type Keys = Vec<(String, Option<String>, Mounted, Option<String>)>;
 
+const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+const PROBE_EVERY: u32 = 15;
+
 pub struct Places {
     pub places: gio::ListStore,
     pub pinned: gio::ListStore,
@@ -89,6 +94,8 @@ pub struct Places {
     mountinfo: RefCell<Option<std::fs::File>>,
     shown: RefCell<[Keys; 4]>,
     pending: Cell<bool>,
+    reachable: RefCell<HashMap<PathBuf, bool>>,
+    probing: RefCell<HashSet<PathBuf>>,
 }
 
 const SPECIAL_FOLDERS: [(glib::UserDirectory, &str, &str); 8] = [
@@ -291,16 +298,89 @@ impl Places {
             mountinfo: RefCell::new(std::fs::File::open("/proc/self/mountinfo").ok()),
             shown: RefCell::default(),
             pending: Cell::new(false),
+            reachable: RefCell::default(),
+            probing: RefCell::default(),
         });
         this.follow_changes();
+        this.probe_pins();
         this.rebuild();
+        let weak = Rc::downgrade(&this);
+        glib::timeout_add_seconds_local(PROBE_EVERY, move || {
+            let Some(places) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            places.probe_pins();
+            glib::ControlFlow::Continue
+        });
         this
+    }
+
+    fn pinned_paths(&self) -> Vec<PathBuf> {
+        self.sidebar
+            .borrow()
+            .pinned
+            .iter()
+            .filter_map(|text| pinned_file(text, &self.home).path())
+            .collect()
+    }
+
+    fn probe_pins(self: &Rc<Self>) {
+        for path in self.pinned_paths() {
+            self.probe(path);
+        }
+    }
+
+    fn probe(self: &Rc<Self>, path: PathBuf) {
+        if !self.probing.borrow_mut().insert(path.clone()) {
+            return;
+        }
+        let (sender, receiver) = async_channel::bounded(1);
+        let checked = path.clone();
+        let spawned = std::thread::Builder::new()
+            .name("raf-probe".to_string())
+            .spawn(move || {
+                let _ = sender.send_blocking(checked.is_dir());
+            });
+        if spawned.is_err() {
+            self.probing.borrow_mut().remove(&path);
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let waited = path.clone();
+        glib::timeout_add_local_once(PROBE_TIMEOUT, move || {
+            if let Some(places) = weak.upgrade()
+                && places.probing.borrow().contains(&waited)
+            {
+                places.learn(waited, false);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let found = receiver.recv().await.unwrap_or(false);
+            if let Some(places) = weak.upgrade() {
+                places.probing.borrow_mut().remove(&path);
+                places.learn(path, found);
+            }
+        });
+    }
+
+    fn learn(self: &Rc<Self>, path: PathBuf, reachable: bool) {
+        let before = self.reachable.borrow_mut().insert(path, reachable);
+        if before != Some(reachable) {
+            self.schedule();
+        }
+    }
+
+    pub fn is_unreachable(&self, file: &gio::File) -> bool {
+        file.path()
+            .is_some_and(|path| self.reachable.borrow().get(&path) == Some(&false))
     }
 
     fn follow_changes(self: &Rc<Self>) {
         let weak = Rc::downgrade(self);
         let schedule = move || {
             if let Some(places) = weak.upgrade() {
+                places.probe_pins();
                 places.schedule();
             }
         };
@@ -330,6 +410,7 @@ impl Places {
                         let mut drained = Vec::new();
                         let _ = file.rewind().and_then(|_| file.read_to_end(&mut drained));
                     }
+                    places.probe_pins();
                     places.schedule();
                     glib::ControlFlow::Continue
                 },
@@ -377,11 +458,12 @@ impl Places {
         self.rebuild();
     }
 
-    pub fn set_sidebar(&self, sidebar: &SidebarConfig) {
+    pub fn set_sidebar(self: &Rc<Self>, sidebar: &SidebarConfig) {
         if *self.sidebar.borrow() == *sidebar {
             return;
         }
         self.sidebar.replace(sidebar.clone());
+        self.probe_pins();
         self.rebuild();
     }
 
@@ -394,7 +476,7 @@ impl Places {
             .filter_map(|text| {
                 let file = pinned_file(text, &self.home);
                 let uri = file.uri().to_string();
-                if seen.contains(&uri) || file.path().is_some_and(|path| !path.is_dir()) {
+                if seen.contains(&uri) || self.is_unreachable(&file) {
                     return None;
                 }
                 seen.push(uri);

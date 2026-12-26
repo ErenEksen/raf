@@ -179,6 +179,7 @@ impl Service {
                         &service.preferences,
                         config::config_file(),
                         palettes,
+                        Rc::clone(&service.runtime.places),
                         application,
                     );
                 }

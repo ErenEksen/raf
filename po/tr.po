@@ -59,7 +59,7 @@ msgstr "Bölümler"
 
 #: src/ui/preferences.rs
 msgid "Appearance"
-msgstr "Görünüş"
+msgstr "Tema"
 
 #: src/ui/preferences.rs
 msgid "Theme, type and shape."
@@ -797,3 +797,6 @@ msgstr "{seconds} sn kaldı"
 
 msgid "{size}, modified {date}"
 msgstr "{size}, değiştirilme {date}"
+
+msgid "Not reachable now; it returns to the sidebar when it is."
+msgstr "Şu an erişilemiyor; erişilince kenar çubuğuna geri gelir."

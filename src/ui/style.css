@@ -886,3 +886,8 @@ flowbox.raf-pref-palettes > flowboxchild {
   border-top: 1px solid color-mix(in srgb, var(--raf-rule) 70%, transparent);
   border-bottom: none;
 }
+
+.raf-pref-unreachable .raf-pref-title,
+.raf-pref-unreachable .raf-pref-icon {
+  opacity: 0.5;
+}
