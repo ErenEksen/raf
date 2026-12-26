@@ -283,11 +283,11 @@ raf --quit          # stop the service</pre></div></div>
     <p>The Home Manager module does this for you with <a href="#nix"><code>programs.raf.service.enable</code></a>, on by default. With the D-Bus service files installed, the session bus also starts Raf by itself, for example when a browser asks to show a download in its folder.</p>
     <p>Without either, the first <code>raf</code> you run becomes the service and stays in the terminal that started it.</p>
     <h3 id="service-memory">Memory</h3>
-    <p>With GTK's GPU renderer the service uses 150 to 210 MB. With GTK's software renderer it uses about 55 MB, and opens just as fast. To use it, set <code>GSK_RENDERER=cairo</code> in the service's environment:</p>
-    <div class="card"><div class="code"><pre>systemctl --user edit raf.service
-
-[Service]
-Environment=GSK_RENDERER=cairo</pre></div></div>
+    <p>Raf draws with GTK's software renderer by default. The service then uses about 40 MB before its first window and 60 to 70 MB in use, and it does not grow: 200 windows opened and closed and 500 folder changes left it where it was.</p>
+    <p>GTK's GPU renderers draw a 4K window in about half the time, and cost about 125 MB before the first window, 240 MB in use, and some GPU memory. To use one, set <a href="#cfg-service-renderer"><code>service.renderer</code></a> and restart the service:</p>
+    <div class="card"><div class="code"><pre>raf config set service.renderer gl
+raf --quit</pre></div></div>
+    <p>At 1920×1080 both draw a page of a 100 000-entry folder in about 2 ms. At 3840×2160 the software renderer needs 4.5 ms on average and 14 to 19 ms for its worst frame, which is at the limit of a 60 Hz screen; the GPU renderer needs 2.5 ms and 8 to 12 ms. <code>GSK_RENDERER</code> in the service's environment wins over the setting.</p>
   </section>
 
   <section id="views" data-related="tabs config theme">
@@ -341,11 +341,12 @@ Environment=GSK_RENDERER=cairo</pre></div></div>
     <div class="card"><table>
       <tr><th>What</th><th>Time</th></tr>
       <tr><td>Window with the service running</td><td>about 24 ms</td></tr>
-      <tr><td>First window with no service</td><td>180 to 220 ms, 64 ms with the software renderer</td></tr>
+      <tr><td>First window with no service</td><td>about 75 ms</td></tr>
       <tr><td>First rows of a 10 000-entry folder</td><td>78 ms</td></tr>
-      <tr><td>A 100 000-entry folder</td><td>first rows in 80 ms, complete in about 420 ms</td></tr>
+      <tr><td>A 100 000-entry folder</td><td>first rows in about 100 ms, complete in about 425 ms</td></tr>
+      <tr><td>One page while paging through 100 000 entries</td><td>2.3 ms at 1920×1080, 4.5 ms at 3840×2160</td></tr>
     </table></div>
-    <p class="note">Measured on a 16-core desktop from the launch command to the frame on screen.</p>
+    <p class="note">Measured on a 16-core desktop with the default software renderer, from the launch command to the frame on screen.</p>
   </section>
 
   <section id="nix" data-related="install config theme">
@@ -472,7 +473,7 @@ accent = "#88c0c8"</pre></div>
     <p class="cfg-also">Colours, fonts and sizes have their own page, <a href="#theme">Theme</a>. With Nix, set the same keys through <a href="#nix">Home Manager</a>.</p>
 
     <nav class="cfg-toc" aria-label="Settings groups"><div class="seg boot" role="group" aria-label="Settings groups"><span class="seg-pill" aria-hidden="true"></span>
-      <button type="button" data-group="cfg-general">General</button><button type="button" data-group="cfg-view">View</button><button type="button" data-group="cfg-sort">Sort</button><button type="button" data-group="cfg-cache">Cache</button><button type="button" data-group="cfg-window">Window</button><button type="button" data-group="cfg-keys">Keys</button>
+      <button type="button" data-group="cfg-general">General</button><button type="button" data-group="cfg-view">View</button><button type="button" data-group="cfg-sort">Sort</button><button type="button" data-group="cfg-cache">Cache</button><button type="button" data-group="cfg-window">Window</button><button type="button" data-group="cfg-service">Service</button><button type="button" data-group="cfg-keys">Keys</button>
     </div></nav>
 
     <div class="cfg-group" id="cfg-general">
@@ -501,6 +502,10 @@ accent = "#88c0c8"</pre></div>
       <div class="cfg-head"><h3>Window</h3><span><code>[window]</code></span></div>
       <div class="setting" id="cfg-window-width"><div class="k"><code>window.width</code><span class="def">default <code>960</code></span><span class="vals">320 to 7680</span></div><div class="d"><p>Width of a new window, in pixels.</p></div></div>
       <div class="setting" id="cfg-window-height"><div class="k"><code>window.height</code><span class="def">default <code>640</code></span><span class="vals">240 to 4320</span></div><div class="d"><p>Height of a new window, in pixels.</p></div></div>
+    </div>
+    <div class="cfg-group" id="cfg-service">
+      <div class="cfg-head"><h3>Service</h3><span><code>[service]</code></span></div>
+      <div class="setting" id="cfg-service-renderer"><div class="k"><code>service.renderer</code><span class="def">default <code>"cairo"</code></span><span class="vals"><code>"cairo"</code> <code>"gl"</code> <code>"vulkan"</code> <code>"auto"</code></span></div><div class="d"><p>What GTK draws with. <code>"cairo"</code> draws on the CPU and uses the least memory; <code>"gl"</code> and <code>"vulkan"</code> draw on the GPU; <code>"auto"</code> lets GTK choose. Read when the service starts, so run <code>raf --quit</code> after a change. <code>GSK_RENDERER</code> in the environment wins. See <a href="#service-memory">Memory</a>.</p></div></div>
     </div>
     <div class="cfg-group" id="cfg-keys">
       <div class="cfg-head"><h3>Keys</h3><span><code>[keys]</code></span></div>
@@ -598,7 +603,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <p>Another program owns <code>org.freedesktop.FileManager1</code>. Stop it, or remove its D-Bus service file, and enable Raf's service so it starts first. See <a href="#show-in-folder">Show in folder</a>.</p>
       </div></details>
       <details open class="qa" id="q-memory"><summary>The service uses a lot of memory<svg><use href="#i-chev"/></svg></summary><div class="detail">
-        <p>GTK's GPU renderer accounts for most of it. Run the service with <code>GSK_RENDERER=cairo</code> for about 55 MB; see <a href="#service-memory">Memory</a>.</p>
+        <p>With the default renderer the service stays near 60 to 70 MB plus the folders in its cache. If it uses 200 MB or more, a GPU renderer is on: check <a href="#cfg-service-renderer"><code>service.renderer</code></a> and <code>GSK_RENDERER</code> in the service's environment; see <a href="#service-memory">Memory</a>. To keep fewer folders, lower <a href="#cfg-cache-max_folders"><code>cache.max_folders</code></a>.</p>
       </div></details>
       <details open class="qa" id="q-new"><summary>I updated Raf and nothing changed<svg><use href="#i-chev"/></svg></summary><div class="detail">
         <p>The old service is still running. Run <code>raf --quit</code>, or <code>systemctl --user restart raf.service</code>.</p>

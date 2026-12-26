@@ -8,7 +8,8 @@ Raf reads two files, both optional:
 | `~/.config/raf/style.css` | Your own GTK CSS, loaded after the theme |
 
 `$XDG_CONFIG_HOME` is honoured. The running service watches both files and applies a
-change within a moment of saving it; nothing needs a restart. If `config.toml` has an
+change within a moment of saving it. Only [`service.renderer`](#renderer) needs the
+service to restart. If `config.toml` has an
 error, Raf logs it, keeps the last good settings and waits for the next save.
 
 ## The `raf config` command
@@ -34,6 +35,9 @@ config.toml: line 9: error: view.default = "tree" is not one of "list" or "grid"
 `set` refuses a value that `check` would call an error, and refuses to write a file
 that Home Manager manages.
 
+When the file sets `service.renderer`, `check` adds a note that the service has to
+restart for it.
+
 ## Settings
 
 | Key | Values | Default | |
@@ -50,6 +54,38 @@ that Home Manager manages.
 | `cache.max_entries` | 1000 to 5000000 | `120000` | Entries kept in memory across those folders |
 | `window.width` | 320 to 7680 | `960` | Size of a new window |
 | `window.height` | 240 to 4320 | `640` | |
+| `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
+
+## Renderer
+
+`service.renderer` chooses what GTK draws with:
+
+| Value | |
+|---|---|
+| `"cairo"` | Draws on the CPU. The default: it uses the least memory and touches no GPU driver. |
+| `"gl"` | Draws on the GPU with OpenGL. |
+| `"vulkan"` | Draws on the GPU with Vulkan. |
+| `"auto"` | Lets GTK choose, which on most desktops means a GPU renderer. |
+
+GTK reads the renderer once, before the service has a window, so a change applies the
+next time the service starts: `raf --quit`, or `systemctl --user restart raf.service`.
+On a live reload Raf logs that the change waits for a restart. `GSK_RENDERER` in the
+service's environment wins over the setting.
+
+Measured on one desktop (Ryzen 7 7800X3D, RTX 3060), paging through a folder of
+100 000 entries with Page Down held:
+
+| | `cairo` | `gl` |
+|---|---|---|
+| Frame cost at 1920×1080, mean and worst | 2.3 ms, 8 ms | 1.6 ms, 8 ms |
+| Frame cost at 3840×2160, mean and worst | 4.5 ms, 14 to 19 ms | 2.5 ms, 8 to 12 ms |
+| Memory before the first window | 40 MB | 126 MB |
+| Memory after 200 windows and 500 folder changes | 62 MB | 240 MB |
+| GPU memory | none | 2 to 28 MB |
+
+Neither renderer grew during that run. At 3840×2160 `cairo` is close to the 16 ms a
+60 Hz frame allows, so if paging stutters on a 4K or high refresh rate screen, set
+`renderer = "gl"`.
 
 ## Keys
 
@@ -178,5 +214,5 @@ becomes the service.
 
 | Variable | |
 |---|---|
-| `GSK_RENDERER=cairo` | Use GTK's software renderer. The service then uses about 55 MB instead of 150 to 210 MB with a GPU renderer. |
+| `GSK_RENDERER=gl` | Overrides [`service.renderer`](#renderer) for this start. Any GTK renderer name works. |
 | `RAF_TIMING_LOG=/some/file` | Append timing marks such as `window-first-frame <unix time in ns>` to that file. |
