@@ -71,11 +71,27 @@ pub const SIDEBAR_ENTRIES: [&str; 13] = [
     "devices",
 ];
 
+pub const PLACE_ENTRIES: [&str; 11] = [
+    "home",
+    "desktop",
+    "downloads",
+    "templates",
+    "public",
+    "documents",
+    "music",
+    "pictures",
+    "videos",
+    "bookmarks",
+    "trash",
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SidebarConfig {
     pub show: bool,
     pub width: i32,
     pub hidden: Vec<&'static str>,
+    pub order: Vec<&'static str>,
+    pub pinned: Vec<String>,
 }
 
 impl SidebarConfig {
@@ -209,6 +225,12 @@ impl Config {
                     .into_iter()
                     .filter(|entry| !read.flag(&format!("sidebar.{entry}")))
                     .collect(),
+                order: read
+                    .list("sidebar.order")
+                    .iter()
+                    .filter_map(|name| PLACE_ENTRIES.iter().find(|entry| *entry == name).copied())
+                    .collect(),
+                pinned: read.list("sidebar.pinned"),
             },
             service: ServiceConfig {
                 renderer: Renderer::from_name(read.text("service.renderer")),

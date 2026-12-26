@@ -10,6 +10,8 @@ use gtk::prelude::*;
 use crate::config::check;
 use crate::config::settings::{self, Kind, Setting, Value};
 use crate::config::store;
+use crate::places::{pinned_file, pinned_text};
+use crate::ui::reorder::{self, Moved};
 
 const SPIN_DELAY: Duration = Duration::from_millis(400);
 
@@ -283,6 +285,14 @@ struct Row {
     pending: Cell<Option<glib::SourceId>>,
 }
 
+struct SidebarLists {
+    places: gtk::Box,
+    lines: Vec<(String, gtk::Box)>,
+    reset: gtk::Button,
+    pinned: gtk::Box,
+    shown_pins: RefCell<Vec<String>>,
+}
+
 struct Editor {
     view: gtk::TextView,
     problems: gtk::Label,
@@ -302,6 +312,8 @@ pub struct Preferences {
     status: gtk::Box,
     pages: gtk::Stack,
     updating: Cell<bool>,
+    sidebar: RefCell<Option<SidebarLists>>,
+    me: RefCell<Weak<Preferences>>,
 }
 
 fn control_for(setting: &Setting) -> Control {
@@ -324,7 +336,7 @@ fn control_for(setting: &Setting) -> Control {
             }
             Control::Segments(buttons, choices)
         }
-        Kind::Text | Kind::Keys => {
+        Kind::Text | Kind::Keys | Kind::Order(_) | Kind::Paths => {
             let entry = gtk::Entry::new();
             entry.set_width_chars(if setting.kind == Kind::Keys { 32 } else { 22 });
             if setting.kind == Kind::Keys {
@@ -510,7 +522,10 @@ impl Preferences {
             status,
             pages,
             updating: Cell::new(false),
+            sidebar: RefCell::default(),
+            me: RefCell::default(),
         });
+        this.me.replace(Rc::downgrade(&this));
         this.build_pages(&navigation);
         this.refresh();
         this
@@ -584,11 +599,16 @@ impl Preferences {
                 continue;
             }
             placed.extend(members.iter().map(|setting| setting.key.as_str()));
-            self.append_group(body, spec.title, &members, spec.compact);
+            if page.id == "sidebar" && spec.title == "Places" {
+                self.append_sidebar_lists(body, &members);
+            } else {
+                self.append_group(body, spec.title, &members, spec.compact);
+            }
         }
         let rest: Vec<&'static Setting> = settings::all()
             .iter()
             .filter(|setting| setting.default.is_some())
+            .filter(|setting| !matches!(setting.kind, Kind::Order(_) | Kind::Paths))
             .filter(|setting| (page.holds)(&setting.key))
             .filter(|setting| !placed.contains(&setting.key.as_str()))
             .collect();
@@ -807,6 +827,177 @@ impl Preferences {
         body.append(&surface);
     }
 
+    fn write_list(&self, key: &str, items: Vec<String>) {
+        let outcome =
+            store::set(&self.path, key, &Value::List(items).shown()).map(|written| written.note);
+        self.finish(key, outcome);
+    }
+
+    fn list_value(&self, key: &str) -> Vec<String> {
+        let text = store::read(&self.path).unwrap_or_default();
+        match check::check(&text)
+            .values
+            .get(key)
+            .or(settings::find(key).and_then(|setting| setting.default.as_ref()))
+        {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn append_sidebar_lists(self: &Rc<Self>, body: &gtk::Box, members: &[&'static Setting]) {
+        let heading = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let title = label("PLACES", "raf-pref-group");
+        title.set_hexpand(true);
+        heading.append(&title);
+        let reset = gtk::Button::with_label("Reset order");
+        reset.add_css_class("raf-pref-link");
+        reset.set_valign(gtk::Align::End);
+        heading.append(&reset);
+        body.append(&heading);
+        let places = card();
+        let weak = Rc::downgrade(self);
+        let on_move: Moved = Rc::new(move |from, to, after| {
+            if let Some(preferences) = weak.upgrade() {
+                let order = preferences.list_value("sidebar.order");
+                preferences.write_list("sidebar.order", reorder::moved(&order, &from, &to, after));
+            }
+        });
+        let mut lines = Vec::new();
+        for setting in members {
+            let line = self.build_row(setting, true);
+            line.prepend(&reorder::handle());
+            let name = setting.name().to_string();
+            reorder::reorderable(&line, "places", name.clone(), &on_move);
+            places.append(&line);
+            lines.push((name, line));
+        }
+        body.append(&places);
+        let weak = Rc::downgrade(self);
+        reset.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                let outcome = store::unset(&preferences.path, "sidebar.order");
+                preferences.finish(
+                    "sidebar.order",
+                    outcome.map(|()| Some("The sidebar uses its usual order again".to_string())),
+                );
+            }
+        });
+
+        body.append(&label("PINNED", "raf-pref-group"));
+        let pinned = card();
+        body.append(&pinned);
+        self.sidebar.replace(Some(SidebarLists {
+            places,
+            lines,
+            reset,
+            pinned,
+            shown_pins: RefCell::default(),
+        }));
+    }
+
+    fn pinned_row(&self, text: &str, on_move: &Moved) -> gtk::Box {
+        let home = gtk::gio::File::for_path(glib::home_dir());
+        let file = pinned_file(text, &home);
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        line.add_css_class("raf-pref-row");
+        line.append(&reorder::handle());
+        let icon = gtk::Image::from_icon_name(if file.is_native() {
+            "folder-symbolic"
+        } else {
+            "folder-remote-symbolic"
+        });
+        icon.add_css_class("raf-pref-icon");
+        line.append(&icon);
+        let words = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        words.set_hexpand(true);
+        words.set_valign(gtk::Align::Center);
+        let name = file
+            .basename()
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| !name.is_empty() && name != "/")
+            .unwrap_or_else(|| text.to_string());
+        words.append(&label(&name, "raf-pref-title"));
+        let place = label(&pinned_text(&file, &home), "raf-pref-summary");
+        place.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        words.append(&place);
+        line.append(&words);
+        let remove = gtk::Button::from_icon_name("window-close-symbolic");
+        remove.set_tooltip_text(Some("Remove from the sidebar"));
+        remove.set_valign(gtk::Align::Center);
+        remove.add_css_class("raf-pref-reset");
+        line.append(&remove);
+        let weak = self.me.borrow().clone();
+        let gone = text.to_string();
+        remove.connect_clicked(move |_| {
+            if let Some(preferences) = weak.upgrade() {
+                let mut pinned = preferences.list_value("sidebar.pinned");
+                pinned.retain(|item| *item != gone);
+                preferences.write_list("sidebar.pinned", pinned);
+            }
+        });
+        reorder::reorderable(&line, "pinned", text.to_string(), on_move);
+        line
+    }
+
+    fn show_sidebar_lists(&self, values: &check::Values) {
+        let borrowed = self.sidebar.borrow();
+        let Some(lists) = borrowed.as_ref() else {
+            return;
+        };
+        let order_set = values.get("sidebar.order").is_some();
+        let order = match values
+            .get("sidebar.order")
+            .or(settings::find("sidebar.order").and_then(|setting| setting.default.as_ref()))
+        {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        };
+        let mut previous: Option<gtk::Box> = None;
+        for name in &order {
+            if let Some((_, line)) = lists.lines.iter().find(|(entry, _)| entry == name) {
+                lists.places.reorder_child_after(line, previous.as_ref());
+                previous = Some(line.clone());
+            }
+        }
+        lists.reset.set_visible(order_set);
+
+        let pins = match values.get("sidebar.pinned") {
+            Some(Value::List(items)) => items.clone(),
+            _ => Vec::new(),
+        };
+        if *lists.shown_pins.borrow() == pins && lists.pinned.first_child().is_some() {
+            return;
+        }
+        lists.shown_pins.replace(pins.clone());
+        while let Some(child) = lists.pinned.first_child() {
+            lists.pinned.remove(&child);
+        }
+        if pins.is_empty() {
+            let empty = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            empty.add_css_class("raf-pref-row");
+            let hint = label(
+                "Right-click a folder and choose Pin to sidebar.",
+                "raf-pref-summary",
+            );
+            hint.set_wrap(true);
+            empty.append(&hint);
+            lists.pinned.append(&empty);
+            return;
+        }
+        let weak = self.me.borrow().clone();
+        let on_move: Moved = Rc::new(move |from, to, after| {
+            if let Some(preferences) = weak.upgrade() {
+                let pinned = preferences.list_value("sidebar.pinned");
+                preferences
+                    .write_list("sidebar.pinned", reorder::moved(&pinned, &from, &to, after));
+            }
+        });
+        for text in &pins {
+            lists.pinned.append(&self.pinned_row(text, &on_move));
+        }
+    }
+
     fn build_row(self: &Rc<Self>, setting: &'static Setting, compact: bool) -> gtk::Box {
         let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         line.add_css_class("raf-pref-row");
@@ -976,6 +1167,7 @@ impl Preferences {
                 row.line.remove_css_class("changed");
             }
         }
+        self.show_sidebar_lists(&checked.values);
         self.updating.set(false);
     }
 }

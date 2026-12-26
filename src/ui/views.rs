@@ -56,10 +56,13 @@ fn modified_text(entry: &Entry) -> String {
         .unwrap_or_default()
 }
 
+pub type MenuAt = dyn Fn(u32, &gtk::Widget, gtk::graphene::Point);
+
 pub struct ViewHooks {
     pub drag: Box<dyn Fn(u32) -> Option<dnd::Dragged>>,
     pub folder_at: Box<dyn Fn(u32) -> Option<gio::File>>,
     pub spring: Box<dyn Fn(gio::File)>,
+    pub menu: Box<MenuAt>,
     pub done: dnd::Finished,
 }
 
@@ -78,6 +81,25 @@ fn attach_dnd(
     runtime: &Rc<Runtime>,
     hooks: &Rc<ViewHooks>,
 ) {
+    let menu = gtk::GestureClick::new();
+    menu.set_button(gtk::gdk::BUTTON_SECONDARY);
+    let clicked = item.downgrade();
+    let menu_hooks = Rc::clone(hooks);
+    menu.connect_released(move |gesture, _, x, y| {
+        let (Some(widget), Some(position)) = (
+            gesture.widget(),
+            clicked.upgrade().and_then(|item| position_of(&item)),
+        ) else {
+            return;
+        };
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        (menu_hooks.menu)(
+            position,
+            &widget,
+            gtk::graphene::Point::new(x as f32, y as f32),
+        );
+    });
+    widget.add_controller(menu);
     let dragged = item.downgrade();
     let drag_hooks = Rc::clone(hooks);
     widget.add_controller(dnd::drag_source(move |_, _| {

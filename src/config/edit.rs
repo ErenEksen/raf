@@ -30,6 +30,24 @@ fn unquoted(input: &str) -> &str {
         .unwrap_or(input)
 }
 
+fn list_input(text: &str) -> Raw {
+    if let Ok(toml_edit::Value::Array(items)) = text.parse::<toml_edit::Value>() {
+        return Raw::List(
+            items
+                .iter()
+                .map(|item| match item.as_str() {
+                    Some(text) => Raw::Text(text.to_string()),
+                    None => Raw::Other("a non-string item"),
+                })
+                .collect(),
+        );
+    }
+    if text.is_empty() {
+        return Raw::List(Vec::new());
+    }
+    Raw::List(vec![Raw::Text(text.to_string())])
+}
+
 pub fn raw_from_input(kind: Kind, input: &str) -> Raw {
     let text = unquoted(input);
     match kind {
@@ -42,6 +60,7 @@ pub fn raw_from_input(kind: Kind, input: &str) -> Raw {
             .parse()
             .map_or_else(|_| Raw::Text(text.to_string()), Raw::Int),
         Kind::Choice(_) | Kind::Text | Kind::Colour => Raw::Text(text.to_string()),
+        Kind::Order(_) | Kind::Paths => list_input(text),
         Kind::Keys => Raw::List(
             text.trim_matches(['[', ']'])
                 .split(',')

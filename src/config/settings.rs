@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use crate::config::PLACE_ENTRIES;
 use crate::config::keys;
 use crate::config::theme;
 use crate::service::renderer;
@@ -12,6 +13,8 @@ pub enum Kind {
     Text,
     Colour,
     Keys,
+    Order(&'static [&'static str]),
+    Paths,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -266,6 +269,42 @@ fn plain(entries: &[(&str, Kind, Preset, &str)]) -> impl Iterator<Item = Setting
     })
 }
 
+fn sidebar_lists() -> impl Iterator<Item = Setting> {
+    [
+        Setting {
+            key: "sidebar.order".to_string(),
+            kind: Kind::Order(&PLACE_ENTRIES),
+            default: Some(Value::List(
+                PLACE_ENTRIES
+                    .iter()
+                    .map(|entry| entry.to_string())
+                    .collect(),
+            )),
+            summary: "Order of the places in the sidebar.".to_string(),
+        },
+        Setting {
+            key: "sidebar.pinned".to_string(),
+            kind: Kind::Paths,
+            default: Some(Value::List(Vec::new())),
+            summary: "Folders pinned to the sidebar, in order.".to_string(),
+        },
+    ]
+    .into_iter()
+}
+
+pub fn is_location(text: &str) -> bool {
+    text.starts_with('/')
+        || text.starts_with("~/")
+        || text == "~"
+        || text.split_once("://").is_some_and(|(scheme, rest)| {
+            !scheme.is_empty()
+                && !rest.is_empty()
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+        })
+}
+
 fn key_bindings() -> impl Iterator<Item = Setting> {
     keys::ACTIONS.iter().map(|action| Setting {
         key: format!("keys.{}", action.name),
@@ -303,7 +342,14 @@ fn variant_colours(variant: &'static str) -> impl Iterator<Item = Setting> {
 }
 
 static SETTINGS: LazyLock<Vec<Setting>> = LazyLock::new(|| {
-    plain(PLAIN)
+    let mut basics: Vec<Setting> = plain(PLAIN).collect();
+    let after_sidebar = basics
+        .iter()
+        .rposition(|setting| setting.key.starts_with("sidebar."))
+        .map_or(basics.len(), |index| index + 1);
+    basics.splice(after_sidebar..after_sidebar, sidebar_lists());
+    basics
+        .into_iter()
         .chain(key_bindings())
         .chain(plain(THEME_METRICS))
         .chain(shared_colours())
@@ -347,6 +393,8 @@ impl Setting {
             Kind::Text => "a string".to_string(),
             Kind::Colour => "a colour such as \"#e5ae52\"".to_string(),
             Kind::Keys => "a key such as \"<Control>t\", or a list of keys; [] unbinds".to_string(),
+            Kind::Order(names) => format!("a list of {}", choice_list(names)),
+            Kind::Paths => "a list of folders, such as [\"~/Projects\"]".to_string(),
         }
     }
 
@@ -397,6 +445,53 @@ impl Setting {
                     }
                 }
                 Ok((Value::List(accelerators), None))
+            }
+            (Kind::Order(names), Raw::List(items)) => {
+                let mut order: Vec<String> = Vec::with_capacity(names.len());
+                for item in items {
+                    let Raw::Text(text) = item else {
+                        return Err(mismatch());
+                    };
+                    if !names.contains(&text.as_str()) {
+                        let hint = suggest(text, names.iter().copied())
+                            .map(|close| format!("; did you mean \"{close}\"?"))
+                            .unwrap_or_default();
+                        return Err(format!(
+                            "{}: \"{text}\" is not one of {}{hint}",
+                            self.key,
+                            choice_list(names)
+                        ));
+                    }
+                    if !order.contains(text) {
+                        order.push(text.clone());
+                    }
+                }
+                order.extend(
+                    names
+                        .iter()
+                        .filter(|name| !order.iter().any(|placed| placed == *name))
+                        .map(|name| name.to_string())
+                        .collect::<Vec<_>>(),
+                );
+                Ok((Value::List(order), None))
+            }
+            (Kind::Paths, Raw::List(items)) => {
+                let mut paths: Vec<String> = Vec::with_capacity(items.len());
+                for item in items {
+                    let Raw::Text(text) = item else {
+                        return Err(mismatch());
+                    };
+                    if !is_location(text) {
+                        return Err(format!(
+                            "{}: \"{text}\" is not a folder; use a full path, ~/..., or a URI",
+                            self.key
+                        ));
+                    }
+                    if !paths.contains(text) {
+                        paths.push(text.clone());
+                    }
+                }
+                Ok((Value::List(paths), None))
             }
             _ => Err(mismatch()),
         }
@@ -497,6 +592,43 @@ mod tests {
                 setting.key
             );
         }
+    }
+
+    #[test]
+    fn sidebar_order_fills_in_and_rejects_strangers() {
+        let order = setting("sidebar.order");
+        let Ok((Value::List(items), None)) =
+            order.coerce(&Raw::List(vec![text("trash"), text("home"), text("trash")]))
+        else {
+            panic!("order did not coerce");
+        };
+        assert_eq!(&items[..3], ["trash", "home", "desktop"]);
+        assert_eq!(items.len(), PLACE_ENTRIES.len());
+        let wrong = order.coerce(&Raw::List(vec![text("hom")])).unwrap_err();
+        assert!(wrong.contains("did you mean \"home\""), "{wrong}");
+    }
+
+    #[test]
+    fn pinned_folders_need_a_full_location() {
+        let pinned = setting("sidebar.pinned");
+        assert_eq!(
+            pinned.coerce(&Raw::List(vec![
+                text("~/Projects"),
+                text("/srv"),
+                text("sftp://host/x"),
+                text("/srv")
+            ])),
+            Ok((
+                Value::List(vec![
+                    "~/Projects".into(),
+                    "/srv".into(),
+                    "sftp://host/x".into()
+                ]),
+                None
+            ))
+        );
+        assert!(pinned.coerce(&Raw::List(vec![text("Projects")])).is_err());
+        assert!(!is_location("://x"));
     }
 
     #[test]

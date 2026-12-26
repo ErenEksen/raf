@@ -329,6 +329,8 @@ raf quit</pre></div></div>
     <p class="sub">Places, network locations and drives, one click away. <kbd>F9</kbd> shows or hides it.</p>
     <h3 id="sidebar-places">Places</h3>
     <p>Your home folder, the folders your desktop names Desktop, Downloads, Templates, Public, Documents, Music, Pictures and Videos, your GTK bookmarks, and the trash. A bookmark added in another file manager or a file chooser appears at once.</p>
+    <h3 id="sidebar-pinned">Pinned</h3>
+    <p>Folders you pin yourself, under Places. Right-click a folder and choose <b>Pin to sidebar</b>; right-click it in the sidebar and choose <b>Remove from sidebar</b> to take it off. Preferences lists them under Pinned, where you can drag them into another order or remove them. They are kept in <a href="#cfg-sidebar-pinned"><code>sidebar.pinned</code></a>.</p>
     <h3 id="sidebar-network">Network</h3>
     <p>Remote locations that are mounted, such as SFTP or SMB shares. The <b>+</b> button takes an address like <code>sftp://host/folder</code> or <code>smb://server/share</code>, mounts it and opens it; a password prompt appears when the server asks for one.</p>
     <h3 id="sidebar-devices">Devices</h3>
@@ -337,6 +339,7 @@ raf quit</pre></div></div>
     <div class="card"><table>
       <tr><td>click</td><td>open in the current tab</td></tr>
       <tr><td>middle click</td><td>open in a new tab</td></tr>
+      <tr><td>drop files on it</td><td>copy or move them there; see <a href="#drag">Drag and drop</a></td></tr>
       <tr><td>drag its edge</td><td>change its width for this window; <a href="#cfg-sidebar-width"><code>sidebar.width</code></a> sets it for new windows</td></tr>
       <tr><td><kbd>F9</kbd></td><td>show or hide it; <a href="#cfg-sidebar-show"><code>sidebar.show</code></a> sets it for new windows</td></tr>
     </table></div>
@@ -347,6 +350,11 @@ raf quit</pre></div></div>
 templates = false
 public = false
 network = false</pre></div></div>
+    <h3 id="sidebar-order">Changing the order</h3>
+    <p>In <a href="#preferences">Preferences</a> under Sidebar, drag a place by its handle to move it up or down; <b>Reset order</b> puts them back. The order is kept in <a href="#cfg-sidebar-order"><code>sidebar.order</code></a>:</p>
+    <div class="card"><div class="code"><pre>[sidebar]
+order = ["downloads", "home", "documents"]
+pinned = ["~/Projects", "/srv/media"]</pre></div></div>
   </section>
 
   <section id="preferences" data-related="config config-edit sidebar">
@@ -602,6 +610,8 @@ accent = "#88c0c8"</pre></div>
       <div class="setting" id="cfg-sidebar-trash"><div class="k"><code>sidebar.trash</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the trash in the sidebar.</p></div></div>
       <div class="setting" id="cfg-sidebar-network"><div class="k"><code>sidebar.network</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the Network section in the sidebar.</p></div></div>
       <div class="setting" id="cfg-sidebar-devices"><div class="k"><code>sidebar.devices</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Show the Devices section in the sidebar.</p></div></div>
+      <div class="setting" id="cfg-sidebar-order"><div class="k"><code>sidebar.order</code><span class="def">default Home, the XDG folders, bookmarks, trash</span><span class="vals">list of names</span></div><div class="d"><p>Order of the places in the sidebar, using the names <code>home</code>, <code>desktop</code>, <code>downloads</code>, <code>templates</code>, <code>public</code>, <code>documents</code>, <code>music</code>, <code>pictures</code>, <code>videos</code>, <code>bookmarks</code> and <code>trash</code>. Names you leave out keep their place at the end.</p></div></div>
+      <div class="setting" id="cfg-sidebar-pinned"><div class="k"><code>sidebar.pinned</code><span class="def">default <code>[]</code></span><span class="vals">list of folders</span></div><div class="d"><p>Folders pinned to the sidebar, in order, as full paths, <code>~/...</code> or URIs.</p></div></div>
     </div>
     <div class="cfg-group" id="cfg-keys">
       <div class="cfg-head"><h3>Keys</h3><span><code>[keys]</code></span></div>
@@ -740,6 +750,7 @@ columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--ra
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li><a href="#sidebar-pinned">Pinned folders</a> in the sidebar from a new right-click menu, and <a href="#sidebar-order">places in any order</a>, dragged into place in Preferences.</li>
             <li><a href="#drag">Drag and drop</a>: copy, move, link and trash onto folders, tabs and the sidebar, with a conflict dialog, progress, undo and atomic copies.</li>
             <li><a href="#sidebar">A sidebar</a> with places, network locations and drives; every entry can be hidden.</li>
             <li><a href="#preferences">A preferences window</a> that writes config.toml and follows it, with a <a href="#preferences-config">Config page</a> for editing the file as text.</li>

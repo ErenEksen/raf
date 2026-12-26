@@ -78,6 +78,7 @@ type Keys = Vec<(String, Option<String>, Mounted, Option<String>)>;
 
 pub struct Places {
     pub places: gio::ListStore,
+    pub pinned: gio::ListStore,
     pub network: gio::ListStore,
     pub devices: gio::ListStore,
     home: gio::File,
@@ -85,7 +86,7 @@ pub struct Places {
     monitor: gio::VolumeMonitor,
     bookmarks: Option<gio::FileMonitor>,
     mountinfo: RefCell<Option<std::fs::File>>,
-    shown: RefCell<[Keys; 3]>,
+    shown: RefCell<[Keys; 4]>,
     pending: Cell<bool>,
 }
 
@@ -209,6 +210,42 @@ fn unescape_hex(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+pub fn pinned_file(text: &str, home: &gio::File) -> gio::File {
+    if text == "~" {
+        return home.clone();
+    }
+    match text.strip_prefix("~/") {
+        Some(rest) => home.resolve_relative_path(rest),
+        None if text.starts_with('/') => gio::File::for_path(text),
+        None => gio::File::for_uri(text),
+    }
+}
+
+pub fn pinned_text(file: &gio::File, home: &gio::File) -> String {
+    if file.equal(home) {
+        return "~".to_string();
+    }
+    if let Some(rest) = home.relative_path(file) {
+        return format!("~/{}", rest.to_string_lossy());
+    }
+    file.path()
+        .map(|path| path.to_string_lossy().into_owned())
+        .unwrap_or_else(|| file.uri().to_string())
+}
+
+fn in_order<T>(mut grouped: Vec<(&str, Vec<T>)>, order: &[&str]) -> Vec<T> {
+    let mut out = Vec::new();
+    for name in order {
+        if let Some(index) = grouped.iter().position(|(entry, _)| entry == name) {
+            out.extend(grouped.remove(index).1);
+        }
+    }
+    for (_, rest) in grouped {
+        out.extend(rest);
+    }
+    out
+}
+
 pub fn bookmarks_file() -> PathBuf {
     glib::user_config_dir().join("gtk-3.0").join("bookmarks")
 }
@@ -243,6 +280,7 @@ impl Places {
             .ok();
         let this = Rc::new(Self {
             places: gio::ListStore::new::<glib::BoxedAnyObject>(),
+            pinned: gio::ListStore::new::<glib::BoxedAnyObject>(),
             network: gio::ListStore::new::<glib::BoxedAnyObject>(),
             devices: gio::ListStore::new::<glib::BoxedAnyObject>(),
             home: home.clone(),
@@ -317,6 +355,7 @@ impl Places {
     fn rebuild(&self) {
         let lists = [
             (&self.places, self.list_places()),
+            (&self.pinned, self.list_pinned()),
             (&self.network, self.list_network()),
             (&self.devices, self.list_devices()),
         ];
@@ -341,8 +380,32 @@ impl Places {
         self.rebuild();
     }
 
+    fn list_pinned(&self) -> Vec<Place> {
+        let sidebar = self.sidebar.borrow();
+        let mut seen: Vec<String> = Vec::new();
+        sidebar
+            .pinned
+            .iter()
+            .filter_map(|text| {
+                let file = pinned_file(text, &self.home);
+                let uri = file.uri().to_string();
+                if seen.contains(&uri) || file.path().is_some_and(|path| !path.is_dir()) {
+                    return None;
+                }
+                seen.push(uri);
+                let icon = if file.is_native() {
+                    "folder-symbolic"
+                } else {
+                    "folder-remote-symbolic"
+                };
+                Some(Place::folder(&base_name(&file), icon, file))
+            })
+            .collect()
+    }
+
     fn list_places(&self) -> Vec<Place> {
         let sidebar = self.sidebar.borrow();
+        let mut grouped: Vec<(&str, Vec<Place>)> = Vec::new();
         let mut places = Vec::new();
         if sidebar.shows("home") {
             places.push(Place::folder(
@@ -351,6 +414,7 @@ impl Places {
                 self.home.clone(),
             ));
         }
+        grouped.push(("home", std::mem::take(&mut places)));
         let mut seen: Vec<PathBuf> = self.home.path().into_iter().collect();
         for (directory, entry, icon) in SPECIAL_FOLDERS {
             let Some(path) = glib::user_special_dir(directory) else {
@@ -363,6 +427,7 @@ impl Places {
                 let file = gio::File::for_path(&path);
                 places.push(Place::folder(&base_name(&file), icon, file));
             }
+            grouped.push((entry, std::mem::take(&mut places)));
             seen.push(path);
         }
         if sidebar.shows("bookmarks") {
@@ -383,6 +448,7 @@ impl Places {
                 seen.extend(path);
             }
         }
+        grouped.push(("bookmarks", std::mem::take(&mut places)));
         if sidebar.shows("trash") {
             places.push(Place::folder(
                 "Trash",
@@ -390,7 +456,8 @@ impl Places {
                 gio::File::for_uri("trash:///"),
             ));
         }
-        places
+        grouped.push(("trash", places));
+        in_order(grouped, &sidebar.order)
     }
 
     fn list_network(&self) -> Vec<Place> {
@@ -483,6 +550,32 @@ impl Places {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn places_follow_the_configured_order() {
+        let grouped = vec![
+            ("home", vec![1]),
+            ("desktop", vec![]),
+            ("bookmarks", vec![2, 3]),
+            ("trash", vec![4]),
+        ];
+        assert_eq!(
+            in_order(grouped, &["trash", "bookmarks", "home"]),
+            [4, 2, 3, 1]
+        );
+    }
+
+    #[test]
+    fn pinned_folders_round_trip_through_home() {
+        let home = gio::File::for_path("/home/u");
+        let inside = gio::File::for_path("/home/u/Projects/raf");
+        assert_eq!(pinned_text(&inside, &home), "~/Projects/raf");
+        assert_eq!(pinned_text(&home, &home), "~");
+        assert_eq!(pinned_text(&gio::File::for_path("/srv"), &home), "/srv");
+        assert_eq!(pinned_file("~/Projects/raf", &home).path(), inside.path());
+        assert_eq!(pinned_file("~", &home).path(), home.path());
+        assert_eq!(pinned_file("sftp://h/x", &home).uri(), "sftp://h/x");
+    }
 
     #[test]
     fn bookmarks_keep_uris_and_labels() {

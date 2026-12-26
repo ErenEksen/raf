@@ -11,6 +11,7 @@ use crate::ui::location::display_location;
 pub type OpenPlace = Rc<dyn Fn(Target, bool)>;
 pub type ConnectServer = Rc<dyn Fn(String)>;
 pub type DropOnPlace = Rc<dyn Fn(&Target) -> gtk::DropTarget>;
+pub type Unpin = Rc<dyn Fn(gio::File)>;
 
 pub struct Sidebar {
     root: gtk::ScrolledWindow,
@@ -93,12 +94,54 @@ fn connect_button(connect: &ConnectServer) -> gtk::MenuButton {
     button
 }
 
+fn unpin_menu(store: &gio::ListStore, unpin: &Unpin) -> gtk::GestureClick {
+    let gesture = gtk::GestureClick::new();
+    gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
+    let items = store.clone();
+    let unpin = Rc::clone(unpin);
+    gesture.connect_pressed(move |gesture, _, x, y| {
+        let Some(list) = gesture.widget().and_downcast::<gtk::ListBox>() else {
+            return;
+        };
+        let Some(row) = list.row_at_y(y as i32) else {
+            return;
+        };
+        let Some(Target::File(folder)) = target_at(&items, row.index()) else {
+            return;
+        };
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        let popover = gtk::Popover::new();
+        popover.add_css_class("raf-drop-menu");
+        popover.set_has_arrow(false);
+        popover.set_parent(&list);
+        popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        let button = gtk::Button::with_label("Remove from sidebar");
+        button.set_has_frame(false);
+        let unpin = Rc::clone(&unpin);
+        let shown = popover.downgrade();
+        button.connect_clicked(move |_| {
+            if let Some(popover) = shown.upgrade() {
+                popover.popdown();
+            }
+            unpin(folder.clone());
+        });
+        popover.set_child(Some(&button));
+        popover.connect_closed(|popover| {
+            let popover = popover.clone();
+            gtk::glib::idle_add_local_once(move || popover.unparent());
+        });
+        popover.popup();
+    });
+    gesture
+}
+
 impl Sidebar {
     pub fn new(
         places: &Places,
         open: &OpenPlace,
         connect: &ConnectServer,
         drops: &DropOnPlace,
+        unpin: &Unpin,
     ) -> Self {
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let current: Rc<RefCell<Option<gio::File>>> = Rc::default();
@@ -106,6 +149,7 @@ impl Sidebar {
         let mut shown_sections = Vec::new();
         let sections = [
             ("places", "Places", &places.places, false),
+            ("pinned", "Pinned", &places.pinned, false),
             ("network", "Network", &places.network, true),
             ("devices", "Devices", &places.devices, false),
         ];
@@ -156,6 +200,29 @@ impl Sidebar {
                 }
             });
             list.add_controller(middle);
+            if section == "pinned" {
+                list.add_controller(unpin_menu(store, unpin));
+                let weak_heading = heading.downgrade();
+                let weak_list = list.downgrade();
+                let follow = move |store: &gio::ListStore| {
+                    let any = store.n_items() > 0;
+                    if let Some(heading) = weak_heading.upgrade() {
+                        heading.set_visible(any);
+                    }
+                    if let Some(list) = weak_list.upgrade() {
+                        list.set_visible(any);
+                    }
+                };
+                follow(store);
+                let handler = store.connect_items_changed(move |store, _, _, _| follow(store));
+                let source = store.clone();
+                let handler = std::cell::Cell::new(Some(handler));
+                list.connect_destroy(move |_| {
+                    if let Some(handler) = handler.take() {
+                        source.disconnect(handler);
+                    }
+                });
+            }
             column.append(&list);
             shown_sections.push((section, heading.clone(), list.clone()));
             lists.push((list, store.clone()));
@@ -179,6 +246,7 @@ impl Sidebar {
                     .iter()
                     .filter(|entry| !matches!(**entry, "network" | "devices"))
                     .any(|entry| sidebar.shows(entry)),
+                "pinned" => !sidebar.pinned.is_empty() && list.row_at_index(0).is_some(),
                 other => sidebar.shows(other),
             };
             heading.set_visible(visible);

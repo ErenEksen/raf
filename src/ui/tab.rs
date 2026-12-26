@@ -18,6 +18,7 @@ use crate::service::runtime::Runtime;
 use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
+use crate::ui::pins;
 use crate::ui::typeahead::Typeahead;
 use crate::ui::views::{self, ViewHooks};
 
@@ -121,7 +122,13 @@ impl Tab {
         let folders = Rc::clone(this);
         let springing = Rc::clone(this);
         let finishing = Rc::clone(this);
+        let menus = Rc::clone(this);
         ViewHooks {
+            menu: Box::new(move |position, widget, point| {
+                if let Some(tab) = tab(&menus) {
+                    tab.show_menu(position, widget, f64::from(point.x()), f64::from(point.y()));
+                }
+            }),
             drag: Box::new(move |position| tab(&dragging)?.drag_files(position)),
             folder_at: Box::new(move |position| tab(&folders)?.folder_at(position)),
             spring: Box::new(move |folder| {
@@ -176,6 +183,110 @@ impl Tab {
             .map(|object| location.child(object.entry().file_name()))
             .collect();
         Some((files, icon_for(dragged.entry().content_type())))
+    }
+
+    fn selected_entries(&self) -> Vec<(gio::File, bool)> {
+        let location = self.location();
+        let chosen = self.selection.selection();
+        (0..chosen.size())
+            .filter_map(|index| self.model.entry_at(chosen.nth(index as u32)))
+            .map(|object| {
+                let entry = object.entry();
+                (location.child(entry.file_name()), entry.is_directory())
+            })
+            .collect()
+    }
+
+    fn show_menu(self: &Rc<Self>, position: u32, widget: &gtk::Widget, x: f64, y: f64) {
+        if !self.selection.is_selected(position) {
+            self.selection.select_item(position, true);
+        }
+        let chosen = self.selected_entries();
+        let folders: Vec<gio::File> = chosen
+            .iter()
+            .filter(|(_, is_directory)| *is_directory)
+            .map(|(file, _)| file.clone())
+            .collect();
+        let only_folders = !chosen.is_empty() && folders.len() == chosen.len();
+
+        let popover = gtk::Popover::new();
+        popover.add_css_class("raf-drop-menu");
+        popover.set_has_arrow(false);
+        popover.set_parent(widget);
+        popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        let column = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        popover.set_child(Some(&column));
+        let add = |title: &str, run: Box<dyn Fn()>| {
+            let button = gtk::Button::with_label(title);
+            button.set_has_frame(false);
+            if let Some(label) = button.child().and_downcast::<gtk::Label>() {
+                label.set_xalign(0.0);
+            }
+            let shown = popover.downgrade();
+            button.connect_clicked(move |_| {
+                if let Some(popover) = shown.upgrade() {
+                    popover.popdown();
+                }
+                run();
+            });
+            column.append(&button);
+        };
+
+        let weak = Rc::downgrade(self);
+        add(
+            "Open",
+            Box::new(move || {
+                if let Some(tab) = weak.upgrade() {
+                    tab.activate(position);
+                }
+            }),
+        );
+        if let [folder] = folders.as_slice()
+            && only_folders
+        {
+            let uri = folder.uri().to_string();
+            let source = widget.downgrade();
+            add(
+                "Open in new tab",
+                Box::new(move || {
+                    if let Some(widget) = source.upgrade() {
+                        let _ = widget.activate_action("win.open-in-tab", Some(&uri.to_variant()));
+                    }
+                }),
+            );
+        }
+        if only_folders {
+            let all_pinned = folders
+                .iter()
+                .all(|folder| pins::is_pinned(&self.runtime, folder));
+            let weak = Rc::downgrade(self);
+            let title = if all_pinned {
+                "Remove from sidebar"
+            } else {
+                "Pin to sidebar"
+            };
+            add(
+                title,
+                Box::new(move || {
+                    let Some(tab) = weak.upgrade() else {
+                        return;
+                    };
+                    let outcome = if all_pinned {
+                        pins::unpin(&tab.runtime, &folders)
+                    } else {
+                        pins::pin(&tab.runtime, &folders)
+                    };
+                    if let Err(problem) = outcome {
+                        tab.show_notice(problem);
+                    }
+                }),
+            );
+        }
+        popover.connect_closed(|popover| {
+            let popover = popover.clone();
+            glib::idle_add_local_once(move || popover.unparent());
+        });
+        popover.popup();
     }
 
     fn folder_at(&self, position: u32) -> Option<gio::File> {

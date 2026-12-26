@@ -15,7 +15,8 @@ use crate::places::mounting::{Attempt, MOUNT_TIMEOUT};
 use crate::service::runtime::Runtime;
 use crate::ui::dnd::{self, Destination, Site};
 use crate::ui::location::{display_location, parse_location};
-use crate::ui::sidebar::{ConnectServer, DropOnPlace, OpenPlace, Sidebar};
+use crate::ui::pins;
+use crate::ui::sidebar::{ConnectServer, DropOnPlace, OpenPlace, Sidebar, Unpin};
 use crate::ui::tab::Tab;
 
 struct Page {
@@ -267,7 +268,15 @@ impl Window {
                     },
                 )
             });
-            let sidebar = Sidebar::new(&runtime.places, &open, &connect, &drops);
+            let unpinner = weak.clone();
+            let unpin: Unpin = Rc::new(move |folder| {
+                if let Some(window) = unpinner.upgrade()
+                    && let Err(problem) = pins::unpin(&window.runtime, &[folder])
+                {
+                    window.status.set_text(&problem);
+                }
+            });
+            let sidebar = Sidebar::new(&runtime.places, &open, &connect, &drops, &unpin);
             sidebar.widget().set_visible(config.sidebar.show);
             sidebar.apply(&config.sidebar);
             let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
@@ -345,6 +354,17 @@ impl Window {
                 }
             })
             .build();
+        let weak = Rc::downgrade(self);
+        let open_in_tab = gio::ActionEntry::builder("open-in-tab")
+            .parameter_type(Some(glib::VariantTy::STRING))
+            .activate(move |_, _, parameter| {
+                let uri = parameter.and_then(|value| value.get::<String>());
+                if let (Some(window), Some(uri)) = (weak.upgrade(), uri) {
+                    window.add_tab(&gio::File::for_uri(&uri), Vec::new());
+                }
+            })
+            .build();
+        self.window.add_action_entries([open_in_tab]);
         self.window.add_action_entries([
             self.tab_action("go-back", Tab::go_back),
             self.tab_action("go-forward", Tab::go_forward),

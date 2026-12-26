@@ -76,6 +76,8 @@ restart for it.
 | `sidebar.trash` | boolean | `true` | Show the trash |
 | `sidebar.network` | boolean | `true` | Show the Network section |
 | `sidebar.devices` | boolean | `true` | Show the Devices section |
+| `sidebar.order` | list of names | the order above | Order of the places: `home`, `desktop`, `downloads`, `templates`, `public`, `documents`, `music`, `pictures`, `videos`, `bookmarks`, `trash`; names you leave out keep their place at the end |
+| `sidebar.pinned` | list of folders | `[]` | Folders pinned to the sidebar, as full paths, `~/...` or URIs |
 | `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
 
 ## Renderer
