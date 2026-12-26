@@ -11,7 +11,7 @@
 
 [Install](#install) · [Get started](#get-started) · [Configuration](docs/CONFIG.md) · [Design](docs/PRD.md)
 
-<img src="docs/screenshots/list.png" alt="Raf showing a folder in the list view with three tabs">
+<img src="docs/screenshots/list.png" alt="Raf showing a folder in the list view with three tabs and the sidebar">
 
 </div>
 
