@@ -1,0 +1,13 @@
+[Unit]
+Description=Raf file manager service
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=dev.erencan.Raf
+ExecStart=@bindir@/raf --gapplication-service
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

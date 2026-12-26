@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=dev.erencan.Raf
+Exec=@bindir@/raf --gapplication-service
+SystemdService=raf.service
