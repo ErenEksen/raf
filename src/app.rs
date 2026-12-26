@@ -9,6 +9,7 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::census;
 use crate::config::check::has_errors;
 use crate::config::{self, Appearance, Config};
 use crate::file_manager1;
@@ -109,6 +110,15 @@ impl Service {
             .activate(|application: &gtk::Application, _, _| application.quit())
             .build();
         self.application.add_action_entries([new_window, quit]);
+        if census::is_requested() {
+            let report = gio::ActionEntry::builder("census")
+                .activate(|_: &gtk::Application, _, _| {
+                    let toplevels = gtk::Window::list_toplevels().len();
+                    eprintln!("raf: census {} gtk-toplevels={toplevels}", census::report());
+                })
+                .build();
+            self.application.add_action_entries([report]);
+        }
     }
 
     fn apply_theme(&self) {

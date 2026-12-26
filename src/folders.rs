@@ -54,6 +54,7 @@ pub struct Folder {
     positions: RefCell<HashMap<OsString, usize>>,
     observers: RefCell<Vec<(ObserverId, Observer)>>,
     next_observer: Cell<u64>,
+    _live: crate::census::FolderCount,
 }
 
 impl Folder {
@@ -69,6 +70,7 @@ impl Folder {
             positions: RefCell::default(),
             observers: RefCell::default(),
             next_observer: Cell::new(0),
+            _live: Default::default(),
         }
     }
 

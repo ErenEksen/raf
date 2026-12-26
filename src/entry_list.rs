@@ -19,6 +19,7 @@ mod imp {
         pub items: RefCell<Vec<EntryObject>>,
         pub spec: Cell<SortSpec>,
         pub show_hidden: Cell<bool>,
+        _live: crate::census::ListModelCount,
     }
 
     #[glib::object_subclass]

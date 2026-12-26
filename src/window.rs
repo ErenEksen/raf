@@ -27,6 +27,7 @@ pub struct Window {
     spinner: gtk::Spinner,
     pages: RefCell<Vec<Page>>,
     shown_location: RefCell<Option<gio::File>>,
+    _live: crate::census::WindowCount,
 }
 
 fn tool_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
@@ -104,6 +105,7 @@ impl Window {
 
         let this = Rc::new(Self {
             runtime: Rc::clone(runtime),
+            _live: Default::default(),
             window,
             notebook,
             location,

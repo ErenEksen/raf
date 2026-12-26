@@ -1,6 +1,7 @@
 mod app;
 mod batching;
 mod cache;
+mod census;
 mod cli;
 mod config;
 mod entry;

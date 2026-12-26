@@ -11,6 +11,7 @@ mod imp {
     #[derive(Default)]
     pub struct EntryObject {
         pub entry: OnceCell<Entry>,
+        _live: crate::census::EntryObjectCount,
     }
 
     #[glib::object_subclass]

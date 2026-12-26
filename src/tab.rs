@@ -46,6 +46,7 @@ pub struct Tab {
     typeahead: RefCell<Typeahead>,
     notice: RefCell<Option<String>>,
     changed: RefCell<Option<Rc<dyn Fn()>>>,
+    _live: crate::census::TabCount,
 }
 
 impl Tab {
@@ -77,6 +78,7 @@ impl Tab {
 
         let tab = Rc::new(Self {
             runtime: Rc::clone(runtime),
+            _live: Default::default(),
             stack,
             column_view,
             grid_scroller,
