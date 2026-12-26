@@ -216,13 +216,14 @@
 
   <section id="install" data-related="first-window service nix">
     <h2>Install</h2>
-    <p class="sub">Raf is built with Nix. The flake gives you the binary, the desktop file, the D-Bus service files and a systemd user unit.</p>
+    <p class="sub">Raf runs on any Linux with GTK 4.20 or newer. Nix and Home Manager, Arch and its family (CachyOS, EndeavourOS, Manjaro) get a package with the binary, the desktop file, the D-Bus service files and a systemd user unit.</p>
 
     <div class="card" data-tabs>
       <div class="title">
         <div class="segmented">
           <button data-tab="hm">Home Manager</button>
           <button data-tab="flake">Nix flake</button>
+          <button data-tab="arch">Arch</button>
           <button data-tab="run">Try it</button>
           <button data-tab="src">Source</button>
         </div>
@@ -240,6 +241,13 @@ programs.raf.enable = true;</pre></div>
 environment.systemPackages = [ inputs.raf.packages.${system}.default ];</pre></div>
         <div class="body"><p class="note">This installs the package only. To start Raf with your session, enable the user unit yourself; see <a href="#service">Start with your session</a>.</p></div>
       </div>
+      <div data-panel="arch" hidden>
+        <div class="code"><pre>sudo pacman -S --needed base-devel git
+git clone https://github.com/erencanucarr/raf
+cd raf/packaging/arch
+makepkg -si</pre></div>
+        <div class="body"><p class="note">For Arch, CachyOS, EndeavourOS, Manjaro and the rest of the family. <code>makepkg</code> builds the latest <code>main</code> into a <code>raf-git</code> package and pacman installs it, so <code>pacman -R raf-git</code> removes it cleanly. Run the same command again to update. Install <code>gvfs</code> for the trash, drives and network locations. Then <code>systemctl --user enable --now raf.service</code> starts Raf with your session; see <a href="#service">Start with your session</a>.</p></div>
+      </div>
       <div data-panel="run" hidden>
         <div class="code"><pre>nix run github:erencanucarr/raf</pre></div>
         <div class="body"><p class="note">Runs Raf once without installing it. The first <code>raf</code> becomes the service; <code>raf quit</code> stops it.</p></div>
@@ -247,9 +255,9 @@ environment.systemPackages = [ inputs.raf.packages.${system}.default ];</pre></d
       <div data-panel="src" hidden>
         <div class="code"><pre>git clone https://github.com/erencanucarr/raf
 cd raf
-nix develop -c cargo build --release
+cargo build --release
 install -Dm755 target/release/raf ~/.local/bin/raf</pre></div>
-        <div class="body"><p class="note">Rust stable and GTK 4.20 or newer; <code>nix develop</code> has everything. <code>nix build</code> produces the full package with the desktop file and service files.</p></div>
+        <div class="body"><p class="note">Needs Rust stable and the GTK 4.20 or newer development files (<code>libgtk-4-dev</code> on Debian and Ubuntu, <code>gtk4-devel</code> on Fedora); <code>nix develop</code> has everything. This installs the binary only: copy the files in <a href="#install-files">What gets installed</a> from <code>data/</code> yourself, replacing <code>@bindir@</code> with the folder that holds <code>raf</code>. <code>nix build</code> and the Arch package do that for you.</p></div>
       </div>
     </div>
 
@@ -259,7 +267,7 @@ install -Dm755 target/release/raf ~/.local/bin/raf</pre></div>
       <tr><td><code>bin/raf</code></td><td>the service and the launcher, in one binary</td></tr>
       <tr><td><code>share/applications/dev.erencan.Raf.desktop</code></td><td>launcher entry and default file manager</td></tr>
       <tr><td><code>share/dbus-1/services/dev.erencan.Raf.service</code></td><td>lets the session bus start Raf on demand</td></tr>
-      <tr><td><code>share/dbus-1/services/org.freedesktop.FileManager1.service</code></td><td>"Show in folder" from other apps</td></tr>
+      <tr><td><code>share/dbus-1/services/org.freedesktop.FileManager1.service</code></td><td>"Show in folder" from other apps; the Arch package names it <code>dev.erencan.Raf.FileManager1.service</code> so it does not clash with the file Nautilus installs</td></tr>
       <tr><td><code>lib/systemd/user/raf.service</code></td><td>starts the service with your session</td></tr>
       <tr><td><code>share/icons/hicolor/scalable/apps/dev.erencan.Raf.svg</code></td><td>the application icon</td></tr>
     </table></div>
@@ -781,6 +789,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li>An <a href="#install">Arch package</a>: <code>makepkg -si</code> in <code>packaging/arch</code> for Arch, CachyOS, EndeavourOS and Manjaro.</li>
             <li><a href="#sidebar-pinned">Pinned folders</a> in the sidebar from a new right-click menu, and <a href="#sidebar-order">places in any order</a>, dragged into place in Preferences.</li>
             <li><a href="#drag">Drag and drop</a>: copy, move, link and trash onto folders, tabs and the sidebar, with a conflict dialog, progress, undo and atomic copies.</li>
             <li>The windows in your language: English and Turkish, chosen from the system or with <a href="#cfg-language"><code>language</code></a>, and a gettext template for <a href="#translating">new translations</a>.</li>

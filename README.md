@@ -49,10 +49,11 @@ current, so going back to a folder shows it at once.
 |---|---|
 | **Nix flake** | `inputs.raf.url = "github:erencanucarr/raf";`, then add `inputs.raf.packages.${system}.default` to your packages, or try it with `nix run github:erencanucarr/raf` |
 | **Home Manager** | import `inputs.raf.homeManagerModules.default` and set `programs.raf.enable = true;` |
-| **From source** | `nix develop -c cargo build --release` in a checkout; the binary is `target/release/raf` |
+| **Arch, CachyOS, EndeavourOS, Manjaro** | `git clone https://github.com/erencanucarr/raf && cd raf/packaging/arch && makepkg -si` builds and installs the `raf-git` package |
+| **From source** | `cargo build --release` in a checkout, with Rust stable and the GTK 4.20 development files; the binary is `target/release/raf` |
 
-The Home Manager module also installs the systemd user unit and the D-Bus service
-files, so Raf starts with your session and answers "Show in folder". Its options are
+The Home Manager module and the Arch package also install the systemd user unit and
+the D-Bus service files, so Raf starts with your session and answers "Show in folder". Its options are
 in [docs/CONFIG.md](docs/CONFIG.md#home-manager).
 
 ## Get started

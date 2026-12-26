@@ -1,0 +1,62 @@
+pkgname=raf-git
+_pkgname=raf
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Fast desktop-integrated Linux file manager'
+arch=('x86_64' 'aarch64')
+url='https://github.com/erencanucarr/raf'
+license=('GPL-3.0-or-later')
+depends=('gtk4' 'glib2' 'glibc' 'gcc-libs' 'cairo' 'pango' 'gdk-pixbuf2' 'graphene' 'hicolor-icon-theme')
+makedepends=('cargo' 'git')
+optdepends=(
+  'gvfs: trash, drives and network locations'
+  'gvfs-smb: SMB shares'
+  'gvfs-mtp: phones and media players'
+)
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+options=('!lto' '!debug')
+source=("$_pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  printf '%s.r%s.%s' \
+    "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" \
+    "$(git rev-list --count HEAD)" \
+    "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$_pkgname"
+  install -Dm755 target/release/raf "$pkgdir/usr/bin/raf"
+  install -Dm644 data/dev.erencan.Raf.desktop "$pkgdir/usr/share/applications/dev.erencan.Raf.desktop"
+  install -Dm644 data/dev.erencan.Raf.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.erencan.Raf.svg"
+  sed 's|@bindir@|/usr/bin|g' data/dev.erencan.Raf.service.in \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/share/dbus-1/services/dev.erencan.Raf.service"
+  sed 's|@bindir@|/usr/bin|g' data/org.freedesktop.FileManager1.service.in \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/share/dbus-1/services/dev.erencan.Raf.FileManager1.service"
+  sed 's|@bindir@|/usr/bin|g' data/raf.service.in \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/raf.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
