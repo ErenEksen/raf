@@ -7,14 +7,14 @@
   --text:   #d4d4d6;
   --bright: #ffffff;
   --dim:    #8e8e93;
-  --accent: #00d4a4;
-  --active: rgba(0,212,164,.12);
-  --active-text: #7cebcb;
+  --accent: #e5ae52;
+  --active: rgba(229,174,82,.12);
+  --active-text: #f0c67e;
   --cool:   #5b93e6;
   --warm:   #e0a030;
   --hot:    #e06b6b;
-  --ok:     #00d4a4;
-  --s1: #00d4a4; --s2: #5b93e6; --s3: #7cebcb; --s4: #c792ea;
+  --ok:     #7fbf6a;
+  --s1: #e5ae52; --s2: #5b93e6; --s3: #7fbf6a; --s4: #c792ea;
   --s5: #e06b6b; --s6: #88c0c8; --s7: #e0a030; --s8: #8e8e93;
 
   --line:  #1f1f1f;
@@ -39,9 +39,9 @@
   --ground: #ffffff; --panel: #ffffff; --raised: #ffffff;
   --rule: #e5e5e5; --grid: #f7f7f7;
   --text: #3a3a3c; --bright: #0a0a0a; --dim: #5a5a5c;
-  --accent: #00b48a; --active: rgba(0,212,164,.12); --active-text: #00916f;
+  --accent: #9a6512; --active: rgba(181,121,26,.12); --active-text: #8a5a10;
   --cool: #3772cf; --warm: #c37d0d; --hot: #d45656; --ok: #1ba673;
-  --s1: #00b48a; --s2: #3772cf; --s3: #1ba673; --s4: #8e4fa8;
+  --s1: #b5791a; --s2: #3772cf; --s3: #1ba673; --s4: #8e4fa8;
   --s5: #d45656; --s6: #2f7f8a; --s7: #c37d0d; --s8: #888888;
   --line: #e5e5e5; --ring: transparent; --lift: transparent;
   --hover: #fafafa; --sel: #f7f7f7; --card: #ffffff;
@@ -844,3 +844,5 @@ body.home .doc > section#overview { padding: 0 clamp(20px, 4vw, 40px) 40px; }
 .seg-pill { top: auto; bottom: 0; height: 2px; border: 0; border-radius: 0; background: var(--bright); box-shadow: none; }
 .setting { border-radius: 0; background: transparent; margin: 0; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .setting .vals { color: var(--cool); background: color-mix(in srgb, var(--cool) 14%, transparent); border-radius: 4px; }
+
+.kb-pill-tag, .kb-btn.accent { background: #e5ae52; border-color: #e5ae52; color: #1a1205; }
