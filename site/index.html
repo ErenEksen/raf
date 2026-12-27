@@ -8,10 +8,10 @@
   <link rel="icon" href="../assets/logo/raf.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script>
-    try { const t = localStorage.getItem("raf-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+    try { const t = localStorage.getItem("raf-theme"); document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch {}
   </script>
 
 <style>
@@ -65,13 +65,19 @@
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
 </svg>
 
+<header class="top">
+  <button class="btn icon" id="fold" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar   ["><svg><use href="#i-panel"/></svg></button>
+  <a class="brand-block" href="#overview"><span class="mark"><img class="logo-dark" src="../assets/logo/raf-light.svg" alt=""><img class="logo-light" src="../assets/logo/raf-dark.svg" alt=""></span><span class="brand-text"><b>Raf</b><span class="brand-tag">Docs</span></span></a>
+  <nav class="top-nav" aria-label="Site"><a href="#overview">Home</a><a href="#install">Get started</a><a href="#shortcuts">Reference</a><a href="#changelog">Changelog</a></nav>
+  <span class="actions">
+    <button class="btn search" id="search-open"><svg><use href="#i-search"/></svg><span class="search-label">Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+    <button class="btn icon" id="theme-toggle" type="button" aria-label="Light or dark" title="Light or dark"><svg><use href="#i-contrast"/></svg></button>
+    <a class="btn gh" href="https://github.com/erencanucarr/raf"><svg><use href="#i-code"/></svg>GitHub</a>
+  </span>
+</header>
 <div class="shell">
 
 <nav class="side" id="side" aria-label="Navigation">
-  <a class="brand-block tip" data-tip="Raf" href="#overview">
-    <span class="mark"><img class="logo-dark" src="../assets/logo/raf-light.svg" alt=""><img class="logo-light" src="../assets/logo/raf-dark.svg" alt=""></span>
-    <span class="brand-text fades"><b>Raf</b><small>v0.1.0 · for Linux</small></span>
-  </a>
   <span class="side-pill" aria-hidden="true"></span>
   <div class="group">
     <button class="head fades" type="button" aria-expanded="true">Get started<svg aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -88,7 +94,9 @@
     <a class="item tip" data-tip="List and grid views" href="#views"><svg><use href="#i-grid"/></svg><span class="label fades">List and grid views</span></a>
     <a class="item tip" data-tip="Tabs and navigation" href="#tabs"><svg><use href="#i-tabs"/></svg><span class="label fades">Tabs and navigation</span></a>
     <a class="item tip" data-tip="The sidebar" href="#sidebar"><svg><use href="#i-panel"/></svg><span class="label fades">The sidebar</span></a>
+    <a class="item tip" data-tip="Preferences" href="#preferences"><svg><use href="#i-sliders"/></svg><span class="label fades">Preferences</span></a>
     <a class="item tip" data-tip="Drag and drop" href="#drag"><svg><use href="#i-pointer"/></svg><span class="label fades">Drag and drop</span></a>
+    <a class="item tip" data-tip="Compress and convert" href="#compress"><svg><use href="#i-box"/></svg><span class="label fades">Compress and convert</span></a>
     <a class="item tip" data-tip="Show in folder" href="#show-in-folder"><svg><use href="#i-folder"/></svg><span class="label fades">Show in folder</span></a>
     <a class="item tip" data-tip="How it stays fast" href="#speed"><svg><use href="#i-bolt"/></svg><span class="label fades">How it stays fast</span></a>
     </div></div>
@@ -126,92 +134,87 @@
     <a class="item tip" data-tip="Design" href="https://github.com/erencanucarr/raf/blob/main/docs/PRD.md"><svg><use href="#i-tag"/></svg><span class="label fades">Design</span></a>
     </div></div>
   </div>
-  <div class="group foot">
-    <button class="item tip" id="theme-toggle" data-tip="Light or dark"><svg><use href="#i-contrast"/></svg><span class="label fades">Light or dark</span></button>
-  </div>
 </nav>
 <div class="rail-tip" id="rail-tip" aria-hidden="true"></div>
 
 <main class="panel">
-  <header>
-    <button class="btn icon" id="fold" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar   ["><svg><use href="#i-panel"/></svg></button>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="#overview">Raf</a><span class="slash">/</span><span class="crumb-group" id="crumb-group">Get started</span><span class="slash crumb-group">/</span><span id="crumb" aria-current="page">Overview</span></nav>
-    <span class="actions">
-      <button class="btn search" id="search-open"><svg><use href="#i-search"/></svg><span class="search-label">Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
-      <a class="btn" href="https://github.com/erencanucarr/raf"><svg><use href="#i-code"/></svg>GitHub</a>
-    </span>
-  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="#overview">Docs</a><span class="slash">/</span><span class="crumb-group" id="crumb-group">Get started</span><span class="slash crumb-group">/</span><span id="crumb" aria-current="page">Overview</span></nav>
 
   <div class="scroll" id="scroll">
   <div class="doc">
   <section id="overview">
-    <div class="hero">
-      <div>
-        <div class="badges">
-          <span class="badge warn"><svg><use href="#i-bang"/></svg>beta</span>
-          <span class="badge">Rust · GTK 4 · no libadwaita</span>
-        </div>
-        <h1>A file manager that is already running when you ask for it.</h1>
-        <p class="lead">Raf stays in memory as a small service and keeps a window built and hidden, so it is on screen in about 25 ms. This guide explains every part of it, one topic per page.</p>
-        <button class="kb-search" id="search-hero" type="button"><svg><use href="#i-search"/></svg><span>Search the guide: a key, a setting, a command, a question…</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
-        <div class="row">
-          <a class="btn" href="#install"><svg><use href="#i-download"/></svg>Install</a>
-          <a class="btn" href="#first-window"><svg><use href="#i-pointer"/></svg>Your first window</a>
-          <a class="btn" href="#config"><svg><use href="#i-sliders"/></svg>Configuration</a>
-        </div>
-      </div>
-      <img class="shot" src="../docs/screenshots/list.png" width="1280" height="800" alt="Raf showing a folder in the list view with three tabs and the sidebar">
+    <div class="kb-hero">
+      <div class="kb-glow" aria-hidden="true"></div>
+      <a class="kb-pill" href="#changelog"><span class="kb-pill-tag">New</span>Split view, quick preview and a history you can rewind<svg><use href="#i-chev"/></svg></a>
+      <h1>How can we help you<br>with <span class="grad">Raf</span>?</h1>
+      <p class="lead">Guides, references and answers for the Linux file manager that is already open when you ask for it.</p>
+      <button class="kb-search" id="search-hero" type="button"><svg><use href="#i-search"/></svg><span>Search for a key, a setting, a command or a question</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+      <div class="kb-tags"><span>Popular</span><a href="#install">Install</a><a href="#shortcuts">Shortcuts</a><a href="#config">config.toml</a><a href="#theme">Colours</a><a href="#help">Troubleshooting</a></div>
     </div>
 
-    <div class="over-head"><h3>Browse the guide</h3><span>18 articles in 5 categories</span></div>
-    <div class="cats">
-      <div class="cat">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-pointer"/></svg></span><div class="cat-t"><b>Get started<span>3 articles</span></b><span>From nothing to your first window.</span></div></div>
-        <div class="cat-list">
-          <a href="#install">Install</a>
-          <a href="#first-window">Your first window</a>
-          <a href="#service">Start with your session</a>
-        </div>
+    <div class="kb-head"><h3>Browse by topic</h3><p>Everything is one click away, or press <kbd>Ctrl</kbd><kbd>K</kbd> from any page.</p></div>
+    <div class="kb-cats" id="features">
+      <div class="kb-cat c-blue">
+        <a class="kb-cat-top" href="#install"><span class="kb-ic"><svg><use href="#i-download"/></svg></span><b>Get started</b><p>Install Raf, open your first window and start it with your session.</p></a>
+        <div class="kb-links"><a href="#install">Install</a><a href="#first-window">Your first window</a><a href="#service">Start with your session</a></div>
       </div>
-      <div class="cat wide" id="features">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-folder"/></svg></span><div class="cat-t"><b>Features<span>7 articles</span></b><span>What Raf does, one article each.</span></div></div>
-        <div class="cat-list">
-          <a href="#views">List and grid views</a>
-          <a href="#tabs">Tabs and navigation</a>
-          <a href="#sidebar">The sidebar</a>
-          <a href="#preferences">Preferences</a>
-          <a href="#drag">Drag and drop</a>
-          <a href="#show-in-folder">Show in folder</a>
-          <a href="#speed">How it stays fast</a>
-        </div>
+      <div class="kb-cat c-violet">
+        <a class="kb-cat-top" href="#views"><span class="kb-ic"><svg><use href="#i-grid"/></svg></span><b>Features</b><p>Views, tabs, the sidebar, drag and drop, archives and more.</p></a>
+        <div class="kb-links"><a href="#views">List and grid views</a><a href="#tabs">Tabs and navigation</a><a href="#drag">Drag and drop</a></div>
       </div>
-      <div class="cat">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-box"/></svg></span><div class="cat-t"><b>Set up<span>1 article</span></b><span>Fit Raf into your system.</span></div></div>
-        <div class="cat-list">
-          <a href="#nix">Nix and Home Manager</a>
-        </div>
+      <div class="kb-cat c-green">
+        <a class="kb-cat-top" href="#nix"><span class="kb-ic"><svg><use href="#i-box"/></svg></span><b>Set up</b><p>Fit Raf into NixOS and Home Manager, declared like the rest of your system.</p></a>
+        <div class="kb-links"><a href="#nix">Nix and Home Manager</a><a href="#show-in-folder">Show in folder</a><a href="#speed">How it stays fast</a></div>
       </div>
-      <div class="cat">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-sliders"/></svg></span><div class="cat-t"><b>Reference<span>5 articles</span></b><span>Look something up.</span></div></div>
-        <div class="cat-list">
-          <a href="#commands">Commands</a>
-          <a href="#shortcuts">Keyboard shortcuts</a>
-          <a href="#config">Configuration</a>
-          <a href="#config-edit">Editing the configuration</a>
-          <a href="#theme">Theme</a>
-        </div>
+      <div class="kb-cat c-orange">
+        <a class="kb-cat-top" href="#shortcuts"><span class="kb-ic"><svg><use href="#i-keyboard"/></svg></span><b>Reference</b><p>Every command, shortcut and setting, with defaults and examples.</p></a>
+        <div class="kb-links"><a href="#commands">Commands</a><a href="#shortcuts">Keyboard shortcuts</a><a href="#config">Configuration</a></div>
       </div>
-      <div class="cat">
-        <div class="cat-head"><span class="ic"><svg><use href="#i-help"/></svg></span><div class="cat-t"><b>Help<span>4 articles</span></b><span>When something doesn't work.</span></div></div>
-        <div class="cat-list">
-          <a href="#help">Troubleshooting</a>
-          <a href="#report">Reporting a problem</a>
-          <a href="#translating">Translating Raf</a>
-          <a href="#changelog">Changelog</a>
-        </div>
+      <div class="kb-cat c-pink">
+        <a class="kb-cat-top" href="#theme"><span class="kb-ic"><svg><use href="#i-palette"/></svg></span><b>Look and feel</b><p>Colours of your GTK theme, six palettes, your own CSS and icon themes.</p></a>
+        <div class="kb-links"><a href="#theme">Theme</a><a href="#preferences">Preferences</a><a href="#config-edit">Editing the configuration</a></div>
+      </div>
+      <div class="kb-cat c-teal">
+        <a class="kb-cat-top" href="#help"><span class="kb-ic"><svg><use href="#i-help"/></svg></span><b>Help</b><p>Answers to common questions, and how to report a problem.</p></a>
+        <div class="kb-links"><a href="#help">Troubleshooting</a><a href="#report">Reporting a problem</a><a href="#changelog">Changelog</a></div>
       </div>
     </div>
-    <p class="over-note">Raf is in beta. It browses, copies, moves, links, renames and deletes, by drag and drop, the right-click menu or the keyboard, with undo where it can. <a href="#changelog">What is planned</a></p>
+
+    <div class="kb-show">
+      <div class="kb-show-text">
+        <span class="kb-eyebrow">Why Raf</span>
+        <h3>On screen in about 25&nbsp;ms.</h3>
+        <p>Raf stays in memory as a small service and keeps a window built and hidden. Folders are listed on worker threads and kept in a cache that file monitors keep current, so going back is instant.</p>
+        <ul class="kb-points">
+          <li><b>25 ms</b><span>to a window</span></li>
+          <li><b>100k</b><span>entries, still smooth</span></li>
+          <li><b>40 MB</b><span>before the first window</span></li>
+        </ul>
+        <a class="kb-link" href="#speed">How it stays fast<svg><use href="#i-chev"/></svg></a>
+      </div>
+      <div class="kb-show-shot">
+        <img class="shot shot-dark" src="../docs/screenshots/list.png" width="1280" height="800" alt="Raf showing a folder in the list view with three tabs and the sidebar">
+        <img class="shot shot-light" src="../docs/screenshots/list-light.png" width="1280" height="800" alt="Raf showing a folder in the list view with the light colours">
+      </div>
+    </div>
+
+    <div class="kb-head"><h3>Start in three steps</h3><p>From nothing to a window, whatever your distribution.</p></div>
+    <ol class="kb-steps">
+      <li><span class="kb-n">1</span><b>Install</b><p>With Home Manager, a Nix flake, the Arch package or from source.</p><code>nix run github:erencanucarr/raf</code><a href="#install">Install guide</a></li>
+      <li><span class="kb-n">2</span><b>Open a window</b><p>The first <code>raf</code> becomes the service; every later one is instant.</p><code>raf ~/Music /tmp</code><a href="#first-window">Your first window</a></li>
+      <li><span class="kb-n">3</span><b>Make it yours</b><p>One TOML file, applied the moment you save it.</p><code>raf config set view.default grid</code><a href="#config">Configuration</a></li>
+    </ol>
+
+    <div class="kb-help">
+      <div>
+        <h3>Still stuck?</h3>
+        <p>Raf is in beta. If something does not work the way this guide says, we want to hear about it.</p>
+      </div>
+      <div class="kb-help-actions">
+        <a class="kb-btn ghost" href="#help">Troubleshooting</a>
+        <a class="kb-btn" href="https://github.com/erencanucarr/raf/issues">Open an issue<svg><use href="#i-chev"/></svg></a>
+      </div>
+    </div>
   </section>
 
   <section id="install" data-related="first-window service nix">
@@ -970,15 +973,16 @@ raf config set language de</pre></div></div>
   };
   let stored = null;
   try { stored = localStorage.getItem("raf-rail"); } catch {}
-  setRail(phone.matches ? true : stored === "1", false);
+  setRail(phone.matches, false);
+  phone.addEventListener("change", () => setRail(phone.matches, false));
   fold.addEventListener("click", () => setRail(!side.classList.contains("rail"), true));
   addEventListener("keydown", (e) => {
-    if (e.key !== "[" || e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.key !== "[" || !phone.matches || e.target.closest("input, textarea, select, [contenteditable]")) return;
     setRail(!side.classList.contains("rail"), true);
   });
 
   const links = [...side.querySelectorAll('.group a[href^="#"]')];
-  side.querySelector(".brand-block").addEventListener("click", () => { if (phone.matches) setRail(true, false); });
+  document.querySelector(".brand-block").addEventListener("click", () => { if (phone.matches) setRail(true, false); });
   document.querySelector("main.panel").addEventListener("click", (e) => {
     if (phone.matches && !side.classList.contains("rail") && !e.target.closest("#fold")) setRail(true, false);
   });
@@ -999,6 +1003,7 @@ raf config set language de</pre></div></div>
     setGroup(links[i].closest(".group"), true, true);
     document.querySelectorAll(".crumb-group").forEach((n) => { n.hidden = i === 0; });
     document.getElementById("crumb-group").textContent = group;
+    document.body.classList.toggle("home", i === 0);
     placeSidePill(false);
     if (!side.classList.contains("rail") || !phone.matches) links[i].scrollIntoView({ block: "nearest" });
     document.title = i > 0 ? `${links[i].textContent.trim()} · ${baseTitle}` : baseTitle;
