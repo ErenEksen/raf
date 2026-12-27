@@ -81,7 +81,12 @@ pub const ACTIONS: &[KeyAction] = &[
         &["<Control>v"],
         "Paste the copied or cut items here.",
     ),
-    key("rename", "win.rename", &["F2"], "Rename the selected item."),
+    key(
+        "rename",
+        "win.rename",
+        &["F2"],
+        "Rename the selected items, one or many at once.",
+    ),
     key(
         "trash",
         "win.trash",

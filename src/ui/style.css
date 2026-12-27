@@ -980,10 +980,16 @@ flowbox.raf-pref-palettes > flowboxchild {
   margin-top: 12px;
 }
 
+.raf-bulk-preview {
+  margin-top: 12px;
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+}
+
 .raf-bulk-changes {
   font-family: monospace;
   font-size: 0.9em;
-  margin-top: 12px;
+  padding: 8px 10px;
 }
 
 .raf-bulk-old,

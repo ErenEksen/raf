@@ -83,6 +83,10 @@ fn show_changes(grid: &gtk::Grid, check: &Check) {
     while let Some(child) = grid.first_child() {
         grid.remove(&child);
     }
+    if check.changes.is_empty() {
+        let empty = label(tr("Changed names show up here."), "raf-bulk-old");
+        grid.attach(&empty, 0, 0, 1, 1);
+    }
     for (row, change) in check.changes.iter().take(SHOWN).enumerate() {
         let row = row as i32;
         let old = label(&change.old, "raf-bulk-old");
@@ -201,8 +205,9 @@ pub fn ask_rename_all(parent: Option<&gtk::Window>, chosen: Vec<(gio::File, bool
     let changes = gtk::ScrolledWindow::new();
     changes.set_child(Some(&grid));
     changes.set_hscrollbar_policy(gtk::PolicyType::Never);
-    changes.set_propagate_natural_height(true);
-    changes.set_max_content_height(160);
+    changes.add_css_class("raf-bulk-preview");
+    changes.set_min_content_height(132);
+    changes.set_max_content_height(132);
     content.append(&changes);
 
     let message = label("", "raf-bulk-status");
@@ -217,16 +222,14 @@ pub fn ask_rename_all(parent: Option<&gtk::Window>, chosen: Vec<(gio::File, bool
     let refresh: Rc<dyn Fn()> = {
         let view = view.downgrade();
         let grid = grid.downgrade();
-        let changes = changes.downgrade();
         let message = message.downgrade();
         let go = go.downgrade();
         let names = names.clone();
         let latest = Rc::clone(&latest);
         Rc::new(move || {
-            let (Some(view), Some(grid), Some(changes), Some(message), Some(go)) = (
+            let (Some(view), Some(grid), Some(message), Some(go)) = (
                 view.upgrade(),
                 grid.upgrade(),
-                changes.upgrade(),
                 message.upgrade(),
                 go.upgrade(),
             ) else {
@@ -239,7 +242,6 @@ pub fn ask_rename_all(parent: Option<&gtk::Window>, chosen: Vec<(gio::File, bool
                     .or_insert_with(|| folder.child(name).query_exists(None::<&gio::Cancellable>))
             });
             show_changes(&grid, &check);
-            changes.set_visible(!check.changes.is_empty());
             let (text, wrong) = status(&check);
             message.set_text(&text);
             if wrong {

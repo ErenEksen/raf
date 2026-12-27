@@ -126,6 +126,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/bulk.rs
+msgid "Changed names show up here."
+msgstr ""
+
+#: src/ui/bulk.rs
 #, python-brace-format
 msgid "and {count} more"
 msgid_plural "and {count} more"

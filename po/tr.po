@@ -991,3 +991,7 @@ msgstr[0] "{count} öğe yeniden adlandırılacak."
 msgid "and {count} more"
 msgid_plural "and {count} more"
 msgstr[0] "ve {count} tane daha"
+
+#: src/ui/bulk.rs
+msgid "Changed names show up here."
+msgstr "Değişen adlar burada görünür."
