@@ -245,6 +245,11 @@ tooltip {
   border-radius: var(--raf-radius);
 }
 
+.raf-pane-active {
+  outline: 2px solid var(--raf-accent);
+  outline-offset: -2px;
+}
+
 paned.raf-paned > separator {
   background-color: var(--raf-rule);
   background-image: none;

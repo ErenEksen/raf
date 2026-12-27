@@ -54,6 +54,7 @@ pub struct Tab {
     arrivals_until: Cell<Option<Instant>>,
     hooks: Rc<ViewHooks>,
     wants_focus: Cell<bool>,
+    active: Cell<bool>,
     awaits_first_rows: Cell<bool>,
     typeahead: RefCell<Typeahead>,
     notice: RefCell<Option<String>>,
@@ -108,6 +109,7 @@ impl Tab {
             arrivals_until: Cell::new(None),
             hooks,
             wants_focus: Cell::new(false),
+            active: Cell::new(true),
             awaits_first_rows: Cell::new(false),
             typeahead: RefCell::default(),
             notice: RefCell::default(),
@@ -643,7 +645,7 @@ impl Tab {
         let focus = self.stack.root().and_then(|root| root.focus());
         let strayed = focus
             .is_none_or(|widget| !widget.is_ancestor(&self.stack) && !widget.is::<gtk::Text>());
-        if strayed && self.stack.is_mapped() {
+        if strayed && self.active.get() && self.stack.is_mapped() {
             self.request_focus();
         }
         if folder.equal(&self.location()) {
@@ -963,6 +965,13 @@ impl Tab {
                 .is_some_and(|rows| rows.grab_focus()),
         };
         if focused && self.model.n_items() > 0 {
+            self.wants_focus.set(false);
+        }
+    }
+
+    pub fn set_active(&self, active: bool) {
+        self.active.set(active);
+        if !active {
             self.wants_focus.set(false);
         }
     }

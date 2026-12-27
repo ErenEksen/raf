@@ -963,6 +963,10 @@ msgid "Toggle sidebar"
 msgstr ""
 
 #: src/config/settings.rs
+msgid "Split view"
+msgstr ""
+
+#: src/config/settings.rs
 msgid "Font family; empty keeps the desktop font."
 msgstr ""
 

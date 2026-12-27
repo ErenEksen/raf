@@ -122,12 +122,18 @@ mod tests {
     #[test]
     fn open_windows_survive_the_round_trip() {
         let windows = vec![
-            vec!["file:///home/a".to_string(), "file:///tmp".to_string()],
+            vec![
+                "file:///home/a".to_string(),
+                "file:///tmp|file:///srv".to_string(),
+            ],
             vec![],
             vec!["sftp://host/my%20files".to_string()],
         ];
         let text = encode(&windows);
-        assert_eq!(text, "file:///home/a file:///tmp\nsftp://host/my%20files\n");
+        assert_eq!(
+            text,
+            "file:///home/a file:///tmp|file:///srv\nsftp://host/my%20files\n"
+        );
         assert_eq!(decode(&text), [windows[0].clone(), windows[2].clone()]);
         assert!(decode("\n\n").is_empty());
     }

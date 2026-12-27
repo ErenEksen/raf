@@ -328,6 +328,8 @@ raf quit</pre></div></div>
       <tr><td><kbd>Ctrl</kbd> <kbd>Tab</kbd> / <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Tab</kbd></td><td>next and previous tab</td></tr>
       <tr><td><kbd>Alt</kbd> <kbd>1</kbd> … <kbd>9</kbd></td><td>go to a tab by its number</td></tr>
     </table></div>
+    <h3 id="tabs-split">Split view</h3>
+    <p><kbd>F3</kbd> splits the tab into two panes side by side, both at the same folder. The pane you last clicked has an accent outline, and the location, the toolbar, the status bar and the keys act on it. <kbd>F3</kbd> again closes the other pane. Drag files from one pane to the other to copy or move them.</p>
     <h3 id="tabs-history">History</h3>
     <p><kbd>Alt</kbd> <kbd>←</kbd> and <kbd>Alt</kbd> <kbd>→</kbd> go back and forward in the tab's history. Going up a folder selects the folder you came from, so <kbd>Backspace</kbd> then <kbd>Enter</kbd> takes you back in.</p>
     <h3 id="tabs-location">Typing a location</h3>
@@ -674,6 +676,7 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>toggle_hidden</code></td><td><code>&lt;Control&gt;h</code></td></tr>
         <tr><td><code>preferences</code></td><td><code>&lt;Control&gt;comma</code></td></tr>
         <tr><td><code>toggle_sidebar</code></td><td><code>F9</code></td></tr>
+        <tr><td><code>split_view</code></td><td><code>F3</code></td></tr>
         <tr><td><code>list_view</code></td><td><code>&lt;Control&gt;1</code></td></tr>
         <tr><td><code>grid_view</code></td><td><code>&lt;Control&gt;2</code></td></tr>
         <tr><td><code>tab_1</code> to <code>tab_9</code></td><td><code>&lt;Alt&gt;1</code> to <code>&lt;Alt&gt;9</code></td></tr>
@@ -802,7 +805,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Next</h4><span class="meta">planned</span></div>
           <div class="body"><ul>
-          <li>Thumbnails; split view; remote mounts.</li>
+          <li>Thumbnails; remote mounts.</li>
         </ul></div>
         </div>
       </li>
@@ -811,6 +814,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li><a href="#tabs-split">Split view</a>: <kbd>F3</kbd> splits a tab into two panes, and <kbd>F3</kbd> again closes the other one.</li>
             <li>Rename with <kbd>F2</kbd>, move to the trash with <kbd>Delete</kbd>, delete for good with <kbd>Shift</kbd>+<kbd>Delete</kbd> after asking, and copy, cut and paste with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd>, also between Raf and other file managers. The same actions are in the right-click menu.</li>
             <li>Typing selects names the way Windows does: from the selected file onwards, the same letter again steps to the next match, and Turkish I and i match.</li>
             <li>An <a href="#install">Arch package</a>: <code>makepkg -si</code> in <code>packaging/arch</code> for Arch, CachyOS, EndeavourOS and Manjaro.</li>

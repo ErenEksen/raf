@@ -172,6 +172,7 @@ toggle_hidden = []
 | `toggle_hidden` | `<Control>h` |
 | `preferences` | `<Control>comma` |
 | `toggle_sidebar` | `F9` |
+| `split_view` | `F3` |
 | `list_view` | `<Control>1` |
 | `grid_view` | `<Control>2` |
 | `tab_1` to `tab_9` | `<Alt>1` to `<Alt>9` |

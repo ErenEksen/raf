@@ -125,6 +125,12 @@ pub const ACTIONS: &[KeyAction] = &[
         "Show or hide the sidebar.",
     ),
     key(
+        "split_view",
+        "win.toggle-split",
+        &["F3"],
+        "Split the tab into two panes, or close the pane you are not in.",
+    ),
+    key(
         "list_view",
         "win.view-list",
         &["<Control>1"],

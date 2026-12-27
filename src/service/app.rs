@@ -453,11 +453,21 @@ pub fn run(arguments: &[OsString], as_service: bool) -> glib::ExitCode {
         move |application| {
             let started = Service::start(application);
             for tabs in restart::take_reopen() {
-                let locations = tabs
+                let (locations, seconds): (Locations, Vec<Option<gio::File>>) = tabs
                     .iter()
-                    .map(|uri| (gio::File::for_uri(uri), Vec::new()))
-                    .collect();
+                    .map(|entry| match entry.split_once('|') {
+                        Some((first, second)) => (
+                            (gio::File::for_uri(first), Vec::new()),
+                            Some(gio::File::for_uri(second)),
+                        ),
+                        None => ((gio::File::for_uri(entry), Vec::new()), None),
+                    })
+                    .unzip();
                 started.show(locations, None);
+                let shown = started.windows.borrow().last().cloned();
+                if let Some(window) = shown {
+                    window.split_tabs(seconds);
+                }
             }
             let _ = service.set(started);
         }

@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 use std::rc::Rc;
 
@@ -21,9 +21,49 @@ use crate::ui::sidebar::{ConnectServer, DropOnPlace, OpenPlace, Sidebar, Unpin};
 use crate::ui::tab::Tab;
 
 struct Page {
-    tab: Rc<Tab>,
+    root: gtk::Box,
+    panes: RefCell<Vec<Rc<Tab>>>,
+    active: Cell<usize>,
+    split: RefCell<Option<gtk::Paned>>,
     title: gtk::Label,
     close: gtk::Button,
+}
+
+impl Page {
+    fn tabs(&self) -> Vec<Rc<Tab>> {
+        self.panes.borrow().clone()
+    }
+
+    fn active_tab(&self) -> Rc<Tab> {
+        let panes = self.panes.borrow();
+        Rc::clone(&panes[self.active.get().min(panes.len() - 1)])
+    }
+
+    fn holds(&self, tab: &Rc<Tab>) -> bool {
+        self.panes.borrow().iter().any(|pane| Rc::ptr_eq(pane, tab))
+    }
+
+    fn heading(&self) -> String {
+        self.panes
+            .borrow()
+            .iter()
+            .map(|pane| pane.title())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    fn mark_active(&self) {
+        let panes = self.panes.borrow();
+        let split = panes.len() > 1;
+        for (index, pane) in panes.iter().enumerate() {
+            pane.set_active(index == self.active.get());
+            if split && index == self.active.get() {
+                pane.widget().add_css_class("raf-pane-active");
+            } else {
+                pane.widget().remove_css_class("raf-pane-active");
+            }
+        }
+    }
 }
 
 pub struct Window {
@@ -37,7 +77,7 @@ pub struct Window {
     spinner: gtk::Spinner,
     progress: Progress,
     watcher: RefCell<Option<Rc<dyn Fn()>>>,
-    pages: RefCell<Vec<Page>>,
+    pages: RefCell<Vec<Rc<Page>>>,
     tooltips: Vec<(gtk::Button, &'static str)>,
     shown_location: RefCell<Option<gio::File>>,
     id: u64,
@@ -436,8 +476,13 @@ impl Window {
                 window.add_tab(&location, Vec::new());
             }),
             self.action("close-tab", |window| {
-                if let Some(tab) = window.current_tab() {
-                    window.close_tab(&tab);
+                if let Some(page) = window.current_page() {
+                    window.close_page(&page);
+                }
+            }),
+            self.action("toggle-split", |window| {
+                if let Some(page) = window.current_page() {
+                    window.toggle_split(&page);
                 }
             }),
             self.action("next-tab", |window| window.step_tab(1)),
@@ -507,17 +552,124 @@ impl Window {
         ));
     }
 
-    fn tab_for(&self, page: &gtk::Widget) -> Option<Rc<Tab>> {
+    fn page_for(&self, widget: &gtk::Widget) -> Option<Rc<Page>> {
         self.pages
             .borrow()
             .iter()
-            .find(|candidate| candidate.tab.widget().upcast_ref::<gtk::Widget>() == page)
-            .map(|candidate| Rc::clone(&candidate.tab))
+            .find(|candidate| candidate.root.upcast_ref::<gtk::Widget>() == widget)
+            .cloned()
+    }
+
+    fn page_of(&self, tab: &Rc<Tab>) -> Option<Rc<Page>> {
+        self.pages
+            .borrow()
+            .iter()
+            .find(|candidate| candidate.holds(tab))
+            .cloned()
+    }
+
+    fn tab_for(&self, widget: &gtk::Widget) -> Option<Rc<Tab>> {
+        self.page_for(widget).map(|page| page.active_tab())
+    }
+
+    fn current_page(&self) -> Option<Rc<Page>> {
+        let widget = self.notebook.nth_page(self.notebook.current_page())?;
+        self.page_for(&widget)
     }
 
     pub fn current_tab(&self) -> Option<Rc<Tab>> {
-        let page = self.notebook.nth_page(self.notebook.current_page())?;
-        self.tab_for(&page)
+        self.current_page().map(|page| page.active_tab())
+    }
+
+    fn all_tabs(&self) -> Vec<Rc<Tab>> {
+        self.pages
+            .borrow()
+            .iter()
+            .flat_map(|page| page.tabs())
+            .collect()
+    }
+
+    fn activate(&self, tab: &Rc<Tab>) {
+        let Some(page) = self.page_of(tab) else {
+            return;
+        };
+        let index = page
+            .panes
+            .borrow()
+            .iter()
+            .position(|pane| Rc::ptr_eq(pane, tab));
+        if let Some(index) = index
+            && index != page.active.get()
+        {
+            page.active.set(index);
+            page.mark_active();
+            self.refresh();
+        }
+    }
+
+    fn toggle_split(self: &Rc<Self>, page: &Rc<Page>) {
+        if page.panes.borrow().len() > 1 {
+            self.unsplit(page);
+        } else {
+            let location = page.active_tab().location();
+            self.split(page, &location);
+        }
+        page.active_tab().request_focus();
+    }
+
+    fn split(self: &Rc<Self>, page: &Rc<Page>, location: &gio::File) {
+        let first = page.active_tab();
+        if page.panes.borrow().len() > 1 {
+            return;
+        }
+        let second = self.new_pane(
+            location,
+            first.view_mode(),
+            first.sort_spec(),
+            first.show_hidden(),
+        );
+        let width = page.root.width();
+        let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+        paned.add_css_class("raf-paned");
+        paned.set_hexpand(true);
+        page.root.remove(first.widget());
+        paned.set_start_child(Some(first.widget()));
+        paned.set_end_child(Some(second.widget()));
+        if width > 0 {
+            paned.set_position(width / 2);
+        }
+        page.root.append(&paned);
+        page.panes.borrow_mut().push(second);
+        page.split.replace(Some(paned));
+        page.active.set(0);
+        page.mark_active();
+        self.refresh();
+    }
+
+    fn unsplit(&self, page: &Rc<Page>) {
+        let keep = page.active_tab();
+        let paned = page.split.take();
+        if let Some(paned) = &paned {
+            paned.set_start_child(None::<&gtk::Widget>);
+            paned.set_end_child(None::<&gtk::Widget>);
+            page.root.remove(paned);
+        }
+        page.root.append(keep.widget());
+        let removed = page.panes.replace(vec![Rc::clone(&keep)]);
+        page.active.set(0);
+        page.mark_active();
+        drop(removed);
+        self.runtime.folders.trim();
+        self.refresh();
+    }
+
+    pub fn split_tabs(self: &Rc<Self>, seconds: Vec<Option<gio::File>>) {
+        let pages: Vec<Rc<Page>> = self.pages.borrow().clone();
+        for (page, second) in pages.iter().zip(seconds) {
+            if let Some(second) = second {
+                self.split(page, &second);
+            }
+        }
     }
 
     fn step_tab(&self, step: i32) {
@@ -575,11 +727,11 @@ impl Window {
 
     pub fn after_operation(&self, folder: Option<&gio::File>, report: &Report) {
         if let Some(folder) = folder {
-            for page in self.pages.borrow().iter() {
-                if !page.tab.location().equal(folder) {
+            for tab in self.all_tabs() {
+                if !tab.location().equal(folder) {
                     continue;
                 }
-                page.tab.after_operation(folder, report);
+                tab.after_operation(folder, report);
             }
         }
         if let Some(first) = report.failures.first() {
@@ -598,9 +750,9 @@ impl Window {
         }
     }
 
-    fn tab_drops(self: &Rc<Self>, tab: &Rc<Tab>) -> gtk::DropTarget {
-        let resolving = Rc::downgrade(tab);
-        let springing = Rc::downgrade(tab);
+    fn tab_drops(self: &Rc<Self>, page: &Rc<Page>) -> gtk::DropTarget {
+        let resolving = Rc::downgrade(page);
+        let springing = Rc::downgrade(page);
         let finishing = Rc::downgrade(self);
         let switcher = Rc::downgrade(self);
         dnd::drop_target(
@@ -609,12 +761,12 @@ impl Window {
                 resolve: Rc::new(move || {
                     resolving
                         .upgrade()
-                        .map(|tab| Destination::Folder(tab.location()))
+                        .map(|page| Destination::Folder(page.active_tab().location()))
                 }),
                 spring: Some(Rc::new(move || {
-                    if let (Some(window), Some(tab)) = (switcher.upgrade(), springing.upgrade()) {
-                        let page = window.notebook.page_num(tab.widget());
-                        window.notebook.set_current_page(page);
+                    if let (Some(window), Some(page)) = (switcher.upgrade(), springing.upgrade()) {
+                        let number = window.notebook.page_num(&page.root);
+                        window.notebook.set_current_page(number);
                     }
                 })),
                 done: Rc::new(move |folder, report| {
@@ -626,30 +778,63 @@ impl Window {
         )
     }
 
-    fn tab_label(self: &Rc<Self>, tab: &Rc<Tab>) -> (gtk::Box, gtk::Label, gtk::Button) {
-        let title = gtk::Label::new(Some(&tab.title()));
-        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        title.set_width_chars(12);
-        title.set_hexpand(true);
-        let close = gtk::Button::from_icon_name("window-close-symbolic");
-        close.set_has_frame(false);
-        close.set_focus_on_click(false);
-        close.set_tooltip_text(Some(tr("Close tab")));
-        let weak_tab = Rc::downgrade(tab);
-        close.connect_clicked(glib::clone!(
+    fn tab_label(self: &Rc<Self>, page: &Rc<Page>) -> gtk::Box {
+        let weak_page = Rc::downgrade(page);
+        page.close.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
             self,
             move |_| {
-                if let Some(tab) = weak_tab.upgrade() {
-                    window.close_tab(&tab);
+                if let Some(page) = weak_page.upgrade() {
+                    window.close_page(&page);
                 }
             }
         ));
         let label = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        label.append(&title);
-        label.append(&close);
-        label.add_controller(self.tab_drops(tab));
-        (label, title, close)
+        label.append(&page.title);
+        label.append(&page.close);
+        label.add_controller(self.tab_drops(page));
+        label
+    }
+
+    fn new_pane(
+        self: &Rc<Self>,
+        location: &gio::File,
+        view_mode: ViewMode,
+        spec: crate::folder::sorting::SortSpec,
+        show_hidden: bool,
+    ) -> Rc<Tab> {
+        let tab = Tab::new(&self.runtime, location, view_mode, spec, show_hidden);
+        tab.connect_changed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || window.refresh()
+        ));
+        let focus = gtk::EventControllerFocus::new();
+        let (window, pane) = (Rc::downgrade(self), Rc::downgrade(&tab));
+        focus.connect_enter(move |_| {
+            if let (Some(window), Some(pane)) = (window.upgrade(), pane.upgrade()) {
+                window.activate(&pane);
+            }
+        });
+        tab.widget().add_controller(focus);
+        let click = gtk::GestureClick::new();
+        click.set_button(0);
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let (window, pane) = (Rc::downgrade(self), Rc::downgrade(&tab));
+        click.connect_pressed(move |_, _, _, _| {
+            if let (Some(window), Some(pane)) = (window.upgrade(), pane.upgrade()) {
+                window.activate(&pane);
+                if !pane
+                    .widget()
+                    .state_flags()
+                    .contains(gtk::StateFlags::FOCUS_WITHIN)
+                {
+                    pane.request_focus();
+                }
+            }
+        });
+        tab.widget().add_controller(click);
+        tab
     }
 
     pub fn add_tab(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) -> Rc<Tab> {
@@ -668,45 +853,53 @@ impl Window {
                 )
             }
         };
-        let tab = Tab::new(&self.runtime, location, view_mode, spec, show_hidden);
+        let tab = self.new_pane(location, view_mode, spec, show_hidden);
         if !selection.is_empty() {
             tab.replace_location(location, selection);
         }
-        tab.connect_changed(glib::clone!(
-            #[weak(rename_to = window)]
-            self,
-            move || window.refresh()
-        ));
-        let (label, title, close) = self.tab_label(&tab);
-        self.pages.borrow_mut().push(Page {
-            tab: Rc::clone(&tab),
+        let title = gtk::Label::new(Some(&tab.title()));
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        title.set_width_chars(12);
+        title.set_hexpand(true);
+        let close = gtk::Button::from_icon_name("window-close-symbolic");
+        close.set_has_frame(false);
+        close.set_focus_on_click(false);
+        close.set_tooltip_text(Some(tr("Close tab")));
+        let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        root.append(tab.widget());
+        let page = Rc::new(Page {
+            root,
+            panes: RefCell::new(vec![Rc::clone(&tab)]),
+            active: Cell::new(0),
+            split: RefCell::default(),
             title,
             close,
         });
-        let page = self
-            .notebook
-            .append_page(tab.widget(), None::<&gtk::Widget>);
-        self.notebook.set_tab_label(tab.widget(), Some(&label));
-        self.notebook.set_tab_reorderable(tab.widget(), true);
+        let label = self.tab_label(&page);
+        self.pages.borrow_mut().push(Rc::clone(&page));
+        let number = self.notebook.append_page(&page.root, None::<&gtk::Widget>);
+        self.notebook.set_tab_label(&page.root, Some(&label));
+        self.notebook.set_tab_reorderable(&page.root, true);
         self.notebook.set_show_tabs(self.notebook.n_pages() > 1);
-        self.notebook.set_current_page(Some(page));
+        self.notebook.set_current_page(Some(number));
         self.refresh();
         tab
     }
 
-    fn close_tab(&self, tab: &Rc<Tab>) {
+    fn close_page(&self, page: &Rc<Page>) {
         let removed = {
             let mut pages = self.pages.borrow_mut();
             pages
                 .iter()
-                .position(|page| Rc::ptr_eq(&page.tab, tab))
+                .position(|candidate| Rc::ptr_eq(candidate, page))
                 .map(|position| pages.remove(position))
         };
         let Some(page) = removed else {
             return;
         };
         self.notebook
-            .remove_page(self.notebook.page_num(page.tab.widget()));
+            .remove_page(self.notebook.page_num(&page.root));
+        page.panes.borrow_mut().clear();
         drop(page);
         self.runtime.folders.trim();
         if self.notebook.n_pages() == 0 {
@@ -732,7 +925,13 @@ impl Window {
         self.pages
             .borrow()
             .iter()
-            .map(|page| page.tab.location().uri().to_string())
+            .map(|page| {
+                page.tabs()
+                    .iter()
+                    .map(|tab| tab.location().uri().to_string())
+                    .collect::<Vec<_>>()
+                    .join("|")
+            })
             .collect()
     }
 
@@ -759,13 +958,7 @@ impl Window {
         if previous.sidebar.hidden != current.sidebar.hidden {
             self.sidebar.apply(&current.sidebar);
         }
-        let tabs: Vec<Rc<Tab>> = self
-            .pages
-            .borrow()
-            .iter()
-            .map(|page| Rc::clone(&page.tab))
-            .collect();
-        for tab in tabs {
+        for tab in self.all_tabs() {
             tab.apply_config(previous, current);
         }
         if previous.language != current.language {
@@ -779,7 +972,9 @@ impl Window {
         }
         for page in self.pages.borrow().iter() {
             page.close.set_tooltip_text(Some(tr("Close tab")));
-            page.tab.retranslate();
+        }
+        for tab in self.all_tabs() {
+            tab.retranslate();
         }
         self.sidebar.retranslate();
         self.refresh();
@@ -916,7 +1111,7 @@ impl Window {
 
     fn refresh(&self) {
         for page in self.pages.borrow().iter() {
-            page.title.set_text(&page.tab.title());
+            page.title.set_text(&page.heading());
         }
         if let Some(tab) = self.current_tab() {
             self.show_state_of(&tab);
