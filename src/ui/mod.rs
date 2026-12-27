@@ -13,6 +13,7 @@ pub mod preferences;
 mod preview;
 mod reorder;
 mod sidebar;
+mod smooth;
 pub mod styles;
 mod tab;
 mod typeahead;

@@ -26,6 +26,7 @@ use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
 use crate::ui::pins;
 use crate::ui::preview;
+use crate::ui::smooth;
 use crate::ui::typeahead::{self, Typeahead};
 use crate::ui::views::{self, ViewHooks};
 
@@ -80,6 +81,8 @@ impl Tab {
         let list_scroller = gtk::ScrolledWindow::new();
         list_scroller.set_child(Some(&column_view));
         let grid_scroller = gtk::ScrolledWindow::new();
+        smooth::attach(&list_scroller);
+        smooth::attach(&grid_scroller);
         grid_scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         let message = gtk::Label::new(None);
         message.set_wrap(true);

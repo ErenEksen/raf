@@ -8,6 +8,7 @@ use crate::config::{SIDEBAR_ENTRIES, SidebarConfig};
 use crate::locale::{fill, heading, noop, tr};
 use crate::places::{Mounted, Place, Places, Target, place_of};
 use crate::ui::location::display_location;
+use crate::ui::smooth;
 
 pub type OpenPlace = Rc<dyn Fn(Target, bool)>;
 pub type ConnectServer = Rc<dyn Fn(String)>;
@@ -237,6 +238,7 @@ impl Sidebar {
         let root = gtk::ScrolledWindow::new();
         root.add_css_class("raf-sidebar");
         root.set_hscrollbar_policy(gtk::PolicyType::Never);
+        smooth::attach(&root);
         root.set_child(Some(&column));
         Self {
             root,
