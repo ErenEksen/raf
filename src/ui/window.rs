@@ -507,6 +507,7 @@ impl Window {
                     tab.trash_selected();
                 }
             }),
+            self.action("preview", |window| window.preview()),
             self.action("toggle-sidebar", |window| {
                 let sidebar = window.sidebar.widget();
                 sidebar.set_visible(!sidebar.is_visible());
@@ -723,6 +724,34 @@ impl Window {
         if !started {
             self.status.set_text(tr("Nothing to undo"));
         }
+    }
+
+    fn preview(&self) {
+        if let Some(text) = self.editing() {
+            text.emit_by_name::<()>("insert-at-cursor", &[&" "]);
+            return;
+        }
+        let Some(tab) = self.current_tab() else {
+            return;
+        };
+        let focus = gtk::prelude::GtkWindowExt::focus(&self.window);
+        if let Some(focus) = focus.filter(|focus| !focus.is_ancestor(tab.widget())) {
+            focus.activate();
+            return;
+        }
+        if tab.continue_typeahead(' ') {
+            return;
+        }
+        let keys = self
+            .runtime
+            .config()
+            .keys
+            .iter()
+            .filter(|binding| binding.action == "win.preview")
+            .flat_map(|binding| binding.accelerators.iter())
+            .filter_map(gtk::accelerator_parse)
+            .collect();
+        tab.preview(keys);
     }
 
     pub fn after_operation(&self, folder: Option<&gio::File>, report: &Report) {

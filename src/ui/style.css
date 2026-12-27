@@ -982,6 +982,49 @@ flowbox.raf-pref-palettes > flowboxchild {
 
 .raf-bulk-preview {
   margin-top: 12px;
+.raf-preview-header {
+  background-color: var(--raf-panel);
+  border-bottom: 1px solid var(--raf-rule);
+  padding: 10px 14px;
+}
+
+.raf-preview-name {
+  color: var(--raf-bright);
+  font-weight: 500;
+  font-size: 1.05em;
+}
+
+.raf-preview-info,
+.raf-preview-fact,
+.raf-preview-note {
+  color: var(--raf-dim);
+}
+
+.raf-preview-info,
+.raf-preview-note {
+  font-size: 0.92em;
+}
+
+.raf-preview-body {
+  padding: 16px;
+}
+
+.raf-preview-big {
+  color: var(--raf-bright);
+  font-size: 1.3em;
+  font-weight: 500;
+}
+
+.raf-preview-value {
+  color: var(--raf-text);
+}
+
+.raf-preview-note {
+  margin-top: 6px;
+}
+
+scrolledwindow.raf-preview-scroller {
+  background-color: var(--raf-raised);
   border: 1px solid var(--raf-edge);
   border-radius: var(--raf-radius);
 }
@@ -1007,4 +1050,17 @@ flowbox.raf-pref-palettes > flowboxchild {
 
 .raf-bulk-status {
   margin-top: 10px;
+textview.raf-preview-text,
+textview.raf-preview-text > text {
+  background-color: transparent;
+  color: var(--raf-text);
+}
+
+textview.raf-preview-text > text selection {
+  background-color: var(--raf-select-raised);
+  color: var(--raf-bright);
+}
+
+window.raf-preview video {
+  border-radius: var(--raf-radius);
 }

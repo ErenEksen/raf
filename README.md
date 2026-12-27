@@ -31,6 +31,7 @@ current, so going back to a folder shows it at once.
 - **Opens at once**: a resident service with a spare window and a thin launcher.
 - **List and grid views** that stay smooth in folders with 100 000 entries.
 - **Tabs**, a **split view** (F3) and full **keyboard navigation**, with type-to-jump.
+- **Quick preview** with Space: pictures, videos, sound, the first page of a PDF, text files and folders, stepping through them with the arrow keys.
 - **Opens files** with their default application.
 - **"Show in folder"** from browsers and other apps, through `org.freedesktop.FileManager1`.
 - **Configurable**: one TOML file for views, sorting, keys and colours, applied the moment you save it.

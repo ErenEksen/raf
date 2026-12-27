@@ -1,6 +1,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::OsString;
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gtk::gdk;
@@ -24,6 +25,7 @@ use crate::ui::edit;
 use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
 use crate::ui::pins;
+use crate::ui::preview;
 use crate::ui::typeahead::{self, Typeahead};
 use crate::ui::views::{self, ViewHooks};
 
@@ -1213,6 +1215,73 @@ impl Tab {
                 glib::Propagation::Stop
             }
             None => glib::Propagation::Proceed,
+        }
+    }
+
+    pub fn continue_typeahead(&self, character: char) -> bool {
+        let now = Instant::now();
+        if !self.typeahead.borrow().is_active(now) {
+            return false;
+        }
+        let typed = self
+            .typeahead
+            .borrow_mut()
+            .push(character, now)
+            .map(str::to_string);
+        if let Some(prefix) = typed {
+            self.search(&prefix);
+        }
+        true
+    }
+
+    pub fn preview(self: &Rc<Self>, keys: preview::Keys) {
+        let chosen = self.selection.selection();
+        if chosen.is_empty() {
+            return;
+        }
+        preview::show(
+            self.parent_window().as_ref(),
+            Box::new(PreviewSource(Rc::downgrade(self))),
+            chosen.minimum(),
+            keys,
+        );
+    }
+
+    fn preview_item(&self, position: u32) -> Option<preview::Item> {
+        let object = self.model.entry_at(position)?;
+        let entry = object.entry();
+        Some(preview::Item {
+            file: self.location().child(entry.file_name()),
+            name: entry.display_name().into_owned(),
+            is_directory: entry.is_directory(),
+            content_type: Arc::clone(entry.content_type()),
+            size: entry.size(),
+            modified: entry.modified(),
+        })
+    }
+}
+
+struct PreviewSource(Weak<Tab>);
+
+impl preview::Source for PreviewSource {
+    fn count(&self) -> u32 {
+        self.0.upgrade().map_or(0, |tab| tab.model.n_items())
+    }
+
+    fn item(&self, position: u32) -> Option<preview::Item> {
+        self.0.upgrade()?.preview_item(position)
+    }
+
+    fn select(&self, position: u32) {
+        if let Some(tab) = self.0.upgrade() {
+            let flags = gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT;
+            tab.scroll_to(position, flags);
+        }
+    }
+
+    fn open(&self, position: u32) {
+        if let Some(tab) = self.0.upgrade() {
+            tab.activate(position);
         }
     }
 }

@@ -995,3 +995,40 @@ msgstr[0] "ve {count} tane daha"
 #: src/ui/bulk.rs
 msgid "Changed names show up here."
 msgstr "Değişen adlar burada görünür."
+msgid "Preview"
+msgstr "Önizleme"
+
+msgid "The image is empty."
+msgstr "Resim boş."
+
+msgid "Cannot show it: {reason}"
+msgstr "Gösterilemiyor: {reason}"
+
+msgid "Install poppler-utils to see the first page."
+msgstr "İlk sayfayı görmek için poppler-utils kurun."
+
+msgid "Cannot play it: {reason}"
+msgstr "Oynatılamıyor: {reason}"
+
+msgid "Cannot read it: {reason}"
+msgstr "Okunamıyor: {reason}"
+
+msgid "Only the first {size} are shown."
+msgstr "Yalnızca ilk {size} gösteriliyor."
+
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "{count} klasör"
+
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} dosya"
+
+msgid "{size} in all"
+msgstr "toplam {size}"
+
+msgid "Modified {time}"
+msgstr "Değiştirilme: {time}"
+
+msgid "There are too many items to count them all."
+msgstr "Hepsini saymak için çok fazla öğe var."

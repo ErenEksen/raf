@@ -136,6 +136,12 @@ pub const ACTIONS: &[KeyAction] = &[
         "Split the tab into two panes, or close the pane you are not in.",
     ),
     key(
+        "preview",
+        "win.preview",
+        &["space"],
+        "Preview the selected item; Space or Escape closes the preview.",
+    ),
+    key(
         "list_view",
         "win.view-list",
         &["<Control>1"],
@@ -251,9 +257,9 @@ pub fn parse_accelerator(text: &str) -> Result<String, String> {
         return Err(format!("\"{rest}\" is not a key name"));
     };
     let holds_command_modifier = held[0] || held[2] || held[3];
-    if !holds_command_modifier && !is_function_key(&name) && name != "Delete" {
+    if !holds_command_modifier && !is_function_key(&name) && name != "Delete" && name != "space" {
         return Err(format!(
-            "\"{text}\" needs <Control>, <Alt> or <Super>; without one only function keys and Delete can be bound"
+            "\"{text}\" needs <Control>, <Alt> or <Super>; without one only function keys, Delete and Space can be bound"
         ));
     }
     let modifiers: String = MODIFIERS
@@ -281,6 +287,13 @@ mod tests {
         assert_eq!(parse_accelerator("<Super>e").unwrap(), "<Super>e");
         assert_eq!(parse_accelerator("F5").unwrap(), "F5");
         assert_eq!(parse_accelerator("<Shift>F10").unwrap(), "<Shift>F10");
+        assert_eq!(parse_accelerator("space").unwrap(), "space");
+        assert_eq!(parse_accelerator(" space ").unwrap(), "space");
+        assert_eq!(parse_accelerator("<Shift>space").unwrap(), "<Shift>space");
+        assert_eq!(
+            parse_accelerator("<Control>space").unwrap(),
+            "<Control>space"
+        );
     }
 
     #[test]
@@ -310,7 +323,7 @@ mod tests {
 
     #[test]
     fn typing_keys_need_a_command_modifier() {
-        for accelerator in ["a", "<Shift>a", "BackSpace", "Return", "Down", "space"] {
+        for accelerator in ["a", "<Shift>a", "BackSpace", "Return", "Down", "Tab"] {
             assert!(parse_accelerator(accelerator).is_err(), "{accelerator}");
         }
     }

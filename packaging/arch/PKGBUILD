@@ -17,6 +17,8 @@ optdepends=(
   'libheif: converting to and from HEIC and AVIF'
   'poppler: converting PDF pages to images'
   'libreoffice-fresh: converting documents to PDF'
+  'gst-plugins-good: previewing videos and sound'
+  'gst-libav: previewing more video formats'
 )
 provides=("$_pkgname")
 conflicts=("$_pkgname")

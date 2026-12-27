@@ -139,8 +139,8 @@ Each action takes one key or a list of keys; `[]` unbinds it. A key is written a
 modifiers in angle brackets followed by a key name: `"<Control>t"`,
 `"<Control><Shift>Tab"`, `"<Alt>Left"`, `"F5"`. The modifiers are `<Control>`,
 `<Shift>`, `<Alt>`, `<Super>` and `<Meta>`; `<Ctrl>` and `<Primary>` are accepted for
-Control. A key without Control, Alt or Super must be a function key, because plain letters jump
-to a name in the list.
+Control. A key without Control, Alt or Super must be a function key, `Delete` or `space`, because
+plain letters jump to a name in the list.
 
 ```toml
 [keys]
@@ -174,6 +174,7 @@ toggle_hidden = []
 | `preferences` | `<Control>comma` |
 | `toggle_sidebar` | `F9` |
 | `split_view` | `F3` |
+| `preview` | `space` |
 | `list_view` | `<Control>1` |
 | `grid_view` | `<Control>2` |
 | `tab_1` to `tab_9` | `<Alt>1` to `<Alt>9` |

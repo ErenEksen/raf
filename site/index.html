@@ -330,6 +330,8 @@ raf quit</pre></div></div>
     </table></div>
     <h3 id="tabs-split">Split view</h3>
     <p><kbd>F3</kbd> splits the tab into two panes side by side, both at the same folder. The pane you last clicked has an accent outline, and the location, the toolbar, the status bar and the keys act on it. <kbd>F3</kbd> again closes the other pane. Drag files from one pane to the other to copy or move them.</p>
+    <h3 id="tabs-preview">Quick preview</h3>
+    <p><kbd>Space</kbd> previews the selected item over the window: pictures, videos and sound, the first page of a PDF, text and source files, and a count of what a folder holds. The arrow keys step to the previous and next item, <kbd>Enter</kbd> opens it, and <kbd>Space</kbd> or <kbd>Esc</kbd> closes the preview. While you are typing a name, <kbd>Space</kbd> is part of the name.</p>
     <h3 id="tabs-history">History</h3>
     <p><kbd>Alt</kbd> <kbd>←</kbd> and <kbd>Alt</kbd> <kbd>→</kbd> go back and forward in the tab's history. Going up a folder selects the folder you came from, so <kbd>Backspace</kbd> then <kbd>Enter</kbd> takes you back in.</p>
     <h3 id="tabs-location">Typing a location</h3>
@@ -647,7 +649,7 @@ accent = "#88c0c8"</pre></div>
     </div>
     <div class="cfg-group" id="cfg-keys">
       <div class="cfg-head"><h3>Keys</h3><span><code>[keys]</code></span></div>
-      <p>Each action takes one key or a list of keys; <code>[]</code> unbinds it. Write modifiers in angle brackets before the key name: <code>"&lt;Control&gt;t"</code>, <code>"&lt;Control&gt;&lt;Shift&gt;Tab"</code>, <code>"&lt;Alt&gt;Left"</code>, <code>"F5"</code>. A key without Control, Alt or Super must be a function key, because plain letters jump to a name.</p>
+      <p>Each action takes one key or a list of keys; <code>[]</code> unbinds it. Write modifiers in angle brackets before the key name: <code>"&lt;Control&gt;t"</code>, <code>"&lt;Control&gt;&lt;Shift&gt;Tab"</code>, <code>"&lt;Alt&gt;Left"</code>, <code>"F5"</code>. A key without Control, Alt or Super must be a function key, <code>Delete</code> or <code>space</code>, because plain letters jump to a name.</p>
       <div class="card"><div class="code"><pre>[keys]
 reload = "F5"
 new_tab = ["&lt;Control&gt;t", "&lt;Control&gt;&lt;Shift&gt;n"]
@@ -677,6 +679,7 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>preferences</code></td><td><code>&lt;Control&gt;comma</code></td></tr>
         <tr><td><code>toggle_sidebar</code></td><td><code>F9</code></td></tr>
         <tr><td><code>split_view</code></td><td><code>F3</code></td></tr>
+        <tr><td><code>preview</code></td><td><code>space</code></td></tr>
         <tr><td><code>list_view</code></td><td><code>&lt;Control&gt;1</code></td></tr>
         <tr><td><code>grid_view</code></td><td><code>&lt;Control&gt;2</code></td></tr>
         <tr><td><code>tab_1</code> to <code>tab_9</code></td><td><code>&lt;Alt&gt;1</code> to <code>&lt;Alt&gt;9</code></td></tr>
@@ -817,6 +820,7 @@ raf config set language de</pre></div></div>
           <div class="body"><ul>
             <li>An icon theme for Raf alone with <a href="#cfg-theme-icon_theme"><code>theme.icon_theme</code></a>, picked in Preferences under Appearance from the themes installed; <code>"system"</code> keeps following the desktop.</li>
             <li>Rename many items at once: <kbd>F2</kbd> with several selected opens their names one per line, with find and replace, numbering, a preview of every change, and one undo for all of them.</li>
+            <li><a href="#tabs-preview">Quick preview</a>: <kbd>Space</kbd> shows the selected picture, video, sound, PDF page, text file or folder over the window, and the arrow keys step through the folder.</li>
             <li><a href="#tabs-split">Split view</a>: <kbd>F3</kbd> splits a tab into two panes, and <kbd>F3</kbd> again closes the other one.</li>
             <li>The <a href="#theme-palettes"><code>system</code> palette</a>, now the default: Raf takes its colours from the GTK theme, such as the KDE colour scheme or Adwaita, and follows it as it changes. Without a theme it looks like graphite, the previous default.</li>
             <li>Rename with <kbd>F2</kbd>, move to the trash with <kbd>Delete</kbd>, delete for good with <kbd>Shift</kbd>+<kbd>Delete</kbd> after asking, and copy, cut and paste with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd>, also between Raf and other file managers. The same actions are in the right-click menu.</li>

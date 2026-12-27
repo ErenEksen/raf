@@ -9,6 +9,7 @@ mod icons;
 pub mod location;
 mod pins;
 pub mod preferences;
+mod preview;
 mod reorder;
 mod sidebar;
 pub mod styles;
