@@ -76,6 +76,23 @@ fn position_of(item: &glib::Object) -> Option<u32> {
     (position != gtk::INVALID_LIST_POSITION).then_some(position)
 }
 
+fn set_rubberband(gesture: &gtk::GestureDrag, enabled: bool) {
+    let list = gesture
+        .widget()
+        .and_then(|widget| widget.ancestor(gtk::ListBase::static_type()));
+    if let Some(list) = list {
+        list.set_property("enable-rubberband", enabled);
+    }
+}
+
+fn hold_rubberband() -> gtk::GestureDrag {
+    let gesture = gtk::GestureDrag::new();
+    gesture.set_button(0);
+    gesture.connect_begin(|gesture, _| set_rubberband(gesture, false));
+    gesture.connect_end(|gesture, _| set_rubberband(gesture, true));
+    gesture
+}
+
 fn attach_dnd(
     widget: &gtk::Widget,
     item: &glib::Object,
@@ -101,6 +118,7 @@ fn attach_dnd(
         );
     });
     widget.add_controller(menu);
+    widget.add_controller(hold_rubberband());
     let dragged = item.downgrade();
     let drag_hooks = Rc::clone(hooks);
     widget.add_controller(dnd::drag_source(move |_, _| {
