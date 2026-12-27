@@ -183,6 +183,10 @@ msgid "Tab {number}"
 msgstr "{number}. sekme"
 
 #: src/ui/preferences.rs
+msgid "System"
+msgstr "Sistem"
+
+#: src/ui/preferences.rs
 msgid "Desktop font"
 msgstr "Masaüstü yazı tipi"
 
@@ -279,10 +283,6 @@ msgstr "config.toml dosyasında hata var, Raf son geçerli ayarlarla devam ediyo
 #: src/ui/preferences.rs
 msgid "Has errors"
 msgstr "Hatalı"
-
-#: src/ui/preferences.rs
-msgid "System"
-msgstr "Sistem"
 
 #: src/ui/preferences.rs
 msgid "Follows the desktop"
@@ -626,6 +626,14 @@ msgstr "Satır aralığı"
 #: src/config/settings.rs
 msgid "Space above and below each list row, in pixels."
 msgstr "Her liste satırının üstünde ve altında kalan boşluk, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Icon theme"
+msgstr "İkon teması"
+
+#: src/config/settings.rs
+msgid "Icon theme of Raf's windows: the name of an installed icon theme; \"system\" follows the desktop."
+msgstr "Raf pencerelerinin ikon teması: kurulu bir ikon temasının adı. Sistem, masaüstünün seçimini izler."
 
 #: src/config/settings.rs
 msgid "Ground"

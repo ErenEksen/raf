@@ -9,6 +9,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::check;
+use crate::config::icon_themes;
 use crate::config::palettes::{self, Palette, Palettes};
 use crate::config::settings::{self, Kind, Setting, Value};
 use crate::config::store;
@@ -109,10 +110,11 @@ const PAGES: &[PageSpec] = &[
                     | "theme.font_size"
                     | "theme.radius"
                     | "theme.row_spacing"
+                    | "theme.icon_theme"
             )
         },
         groups: &[
-            group(noop("Theme"), &["appearance"]),
+            group(noop("Theme"), &["appearance", "theme.icon_theme"]),
             group(noop("Language"), &["language"]),
             group(noop("Text"), &["theme.font_family", "theme.font_size"]),
             group(noop("Shape"), &["theme.radius", "theme.row_spacing"]),
@@ -308,6 +310,7 @@ enum Control {
     Segments(Vec<gtk::ToggleButton>, &'static [&'static str]),
     Entry(gtk::Entry),
     Colour(gtk::ColorDialogButton, gtk::Label),
+    Pick(gtk::DropDown, Vec<String>),
 }
 
 struct Row {
@@ -354,7 +357,22 @@ pub struct Preferences {
     me: RefCell<Weak<Preferences>>,
 }
 
+fn icon_theme_control() -> Control {
+    let themes = icon_themes::installed();
+    let mut ids = vec![icon_themes::SYSTEM.to_string()];
+    let mut names = vec![tr("System").to_string()];
+    for theme in themes {
+        ids.push(theme.id);
+        names.push(theme.name);
+    }
+    let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+    Control::Pick(gtk::DropDown::from_strings(&shown), ids)
+}
+
 fn control_for(setting: &Setting) -> Control {
+    if setting.key == "theme.icon_theme" {
+        return icon_theme_control();
+    }
     match setting.kind {
         Kind::Bool => Control::Switch(gtk::Switch::new()),
         Kind::Int { min, max } => {
@@ -415,6 +433,7 @@ impl Control {
                 pair.append(button);
                 pair.upcast()
             }
+            Self::Pick(drop_down, _) => drop_down.clone().upcast(),
         }
     }
 
@@ -435,6 +454,10 @@ impl Control {
                 }
                 hex.set_text(text);
             }
+            (Self::Pick(drop_down, ids), Some(Value::Text(text))) => {
+                let index = ids.iter().position(|id| id == text).unwrap_or(0);
+                drop_down.set_selected(u32::try_from(index).unwrap_or(0));
+            }
             _ => {}
         }
     }
@@ -450,6 +473,12 @@ impl Control {
                 .map_or_else(String::new, |choice| choice.to_string()),
             Self::Entry(entry) => entry.text().to_string(),
             Self::Colour(button, _) => colour_text(&button.rgba()),
+            Self::Pick(drop_down, ids) => usize::try_from(drop_down.selected())
+                .ok()
+                .and_then(|index| ids.get(index))
+                .or(ids.first())
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 }
@@ -1308,6 +1337,9 @@ impl Preferences {
             }
             Control::Colour(button, _) => {
                 button.connect_rgba_notify(move |_| commit());
+            }
+            Control::Pick(drop_down, _) => {
+                drop_down.connect_selected_notify(move |_| commit());
             }
             Control::Entry(entry) => {
                 let on_enter = commit.clone();

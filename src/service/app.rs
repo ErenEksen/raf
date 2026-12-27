@@ -10,6 +10,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::config::check::has_errors;
+use crate::config::icon_themes;
 use crate::config::palettes::{Origin, Palettes};
 use crate::config::system::{self, Found};
 use crate::config::{self, Appearance, Config};
@@ -40,6 +41,7 @@ struct Service {
     styles: Option<Styles>,
     desktop: Option<Desktop>,
     forces_colour_scheme: Cell<bool>,
+    forces_icon_theme: Cell<bool>,
     windows: RefCell<Vec<Rc<Window>>>,
     spare: RefCell<Option<Rc<Window>>>,
     preferences: preferences::Shared,
@@ -119,6 +121,7 @@ impl Service {
             styles: gdk::Display::default().map(|display| Styles::install(&display)),
             desktop: gdk::Display::default().map(|_| Desktop::new()),
             forces_colour_scheme: Cell::new(false),
+            forces_icon_theme: Cell::new(false),
             windows: RefCell::default(),
             spare: RefCell::default(),
             preferences: Rc::default(),
@@ -129,6 +132,7 @@ impl Service {
         }
         service.install_actions();
         service.apply_theme();
+        service.apply_icon_theme();
         service.apply_keys();
         service.follow_desktop_appearance();
         service.follow_config_files(directory);
@@ -270,6 +274,26 @@ impl Service {
         }
     }
 
+    fn apply_icon_theme(&self) {
+        let Some(settings) = gtk::Settings::default() else {
+            return;
+        };
+        let config = self.runtime.config();
+        let chosen = config.theme.icon_theme.as_str();
+        if chosen == icon_themes::SYSTEM {
+            if self.forces_icon_theme.replace(false) {
+                settings.reset_property("gtk-icon-theme-name");
+            }
+            return;
+        }
+        if self.forces_icon_theme.get() && settings.gtk_icon_theme_name().as_deref() == Some(chosen)
+        {
+            return;
+        }
+        self.forces_icon_theme.set(true);
+        settings.set_gtk_icon_theme_name(Some(chosen));
+    }
+
     fn apply_keys(&self) {
         for binding in &self.runtime.config().keys {
             let accelerators: Vec<&str> = binding.accelerators.iter().map(String::as_str).collect();
@@ -358,6 +382,7 @@ impl Service {
             );
         }
         self.apply_theme();
+        self.apply_icon_theme();
         self.apply_keys();
         self.runtime.places.set_sidebar(&current.sidebar);
         self.runtime

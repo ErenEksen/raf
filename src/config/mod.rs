@@ -1,5 +1,6 @@
 pub mod check;
 pub mod edit;
+pub mod icon_themes;
 mod keys;
 pub mod palettes;
 pub mod settings;
@@ -261,6 +262,7 @@ impl Config {
                 font_size: read.number("theme.font_size"),
                 radius: read.number("theme.radius"),
                 row_spacing: read.number("theme.row_spacing"),
+                icon_theme: read.text("theme.icon_theme").to_string(),
             },
         }
     }
@@ -507,6 +509,7 @@ mod tests {
             "font_size",
             "radius",
             "row_spacing",
+            "icon_theme",
         ]
         .map(String::from);
         plain.chain(keys).chain(tokens).chain(metrics).collect()

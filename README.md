@@ -34,7 +34,7 @@ current, so going back to a folder shows it at once.
 - **Opens files** with their default application.
 - **"Show in folder"** from browsers and other apps, through `org.freedesktop.FileManager1`.
 - **Configurable**: one TOML file for views, sorting, keys and colours, applied the moment you save it.
-- **Light and dark**, in the colours of your GTK theme by default, or with six colour palettes, your own palette files, colour tokens and your own GTK CSS.
+- **Light and dark**, in the colours of your GTK theme by default, or with six colour palettes, your own palette files, colour tokens and your own GTK CSS, and an icon theme of its own if you want one.
 - **In your language**: English and Turkish so far, with a gettext template for more.
 - **GTK 4 without libadwaita**, written in Rust.
 

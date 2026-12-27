@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::PathBuf;
 
 use toml_edit::{Document, Item, TableLike};
 
+use super::icon_themes;
 use super::settings::{self, Raw, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,10 +103,39 @@ fn tables_in(section: &str) -> Vec<&'static str> {
 struct Checker<'t> {
     text: &'t str,
     palettes: Option<&'t [String]>,
+    icon_dirs: Option<&'t [PathBuf]>,
     checked: Checked,
 }
 
 impl Checker<'_> {
+    fn icon_theme_is_usable(
+        &mut self,
+        span: Option<std::ops::Range<usize>>,
+        value: &Value,
+    ) -> bool {
+        let (Some(dirs), Value::Text(name)) = (self.icon_dirs, value) else {
+            return true;
+        };
+        if name == icon_themes::SYSTEM {
+            return true;
+        }
+        let themes = icon_themes::scan(dirs);
+        if themes.iter().any(|theme| theme.id == *name) {
+            return true;
+        }
+        let hint = settings::suggest(name, themes.iter().map(|theme| theme.id.as_str()))
+            .map(|close| format!("; did you mean \"{close}\"?"))
+            .unwrap_or_default();
+        self.report(
+            span,
+            Severity::Warning,
+            format!(
+                "theme.icon_theme = \"{name}\" is not an installed icon theme; using the system one{hint}"
+            ),
+        );
+        false
+    }
+
     fn palette(&mut self, span: Option<std::ops::Range<usize>>, value: &Value) {
         let (Some(names), Value::Text(name)) = (self.palettes, value) else {
             return;
@@ -179,6 +210,8 @@ impl Checker<'_> {
                 }
                 if path == "theme.palette" {
                     self.palette(span, &value);
+                } else if path == "theme.icon_theme" && !self.icon_theme_is_usable(span, &value) {
+                    return;
                 }
                 self.checked.values.insert(path, value);
             }
@@ -222,17 +255,22 @@ impl Checker<'_> {
 }
 
 pub fn check(text: &str) -> Checked {
-    run(text, None)
+    run(text, None, None)
 }
 
 pub fn check_with_palettes(text: &str, palettes: &[String]) -> Checked {
-    run(text, Some(palettes))
+    check_installed(text, palettes, &icon_themes::search_dirs())
 }
 
-fn run(text: &str, palettes: Option<&[String]>) -> Checked {
+pub fn check_installed(text: &str, palettes: &[String], icon_dirs: &[PathBuf]) -> Checked {
+    run(text, Some(palettes), Some(icon_dirs))
+}
+
+fn run(text: &str, palettes: Option<&[String]>, icon_dirs: Option<&[PathBuf]>) -> Checked {
     let mut checker = Checker {
         text,
         palettes,
+        icon_dirs,
         checked: Checked::default(),
     };
     match Document::parse(text) {
@@ -363,6 +401,47 @@ mod tests {
                 "line 3: error: keys.new_tab expects a key such as \"<Control>t\", or a list of keys; [] unbinds",
                 "line 5: error: theme.accent: \"amber\" is not a colour; use \"#RRGGBB\" or \"#RRGGBBAA\"",
             ]
+        );
+    }
+
+    #[test]
+    fn a_missing_icon_theme_warns_and_falls_back_to_the_system_one() {
+        let root = tempfile::tempdir().unwrap();
+        let theme = root.path().join("Papirus");
+        std::fs::create_dir_all(&theme).unwrap();
+        std::fs::write(
+            theme.join("index.theme"),
+            "[Icon Theme]\nName=Papirus\nDirectories=16x16/apps\n",
+        )
+        .unwrap();
+        let dirs = [root.path().to_path_buf()];
+        let installed = check_installed("[theme]\nicon_theme = \"Papirus\"\n", &[], &dirs);
+        assert!(installed.diagnostics.is_empty());
+        assert_eq!(
+            installed.values["theme.icon_theme"],
+            Value::Text("Papirus".into())
+        );
+        assert!(
+            check_installed("[theme]\nicon_theme = \"system\"\n", &[], &dirs)
+                .diagnostics
+                .is_empty()
+        );
+        let missing = check_installed("[theme]\n\nicon_theme = \"Papyrus\"\n", &[], &dirs);
+        assert_eq!(
+            missing
+                .diagnostics
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            [
+                "line 3: warning: theme.icon_theme = \"Papyrus\" is not an installed icon theme; using the system one; did you mean \"Papirus\"?"
+            ]
+        );
+        assert!(!missing.values.contains_key("theme.icon_theme"));
+        assert!(
+            check("[theme]\nicon_theme = \"Papyrus\"\n")
+                .diagnostics
+                .is_empty()
         );
     }
 }

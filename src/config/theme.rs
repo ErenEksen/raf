@@ -147,6 +147,7 @@ pub struct Theme {
     pub font_size: i64,
     pub radius: i64,
     pub row_spacing: i64,
+    pub icon_theme: String,
 }
 
 impl Default for Theme {
@@ -161,6 +162,7 @@ impl Default for Theme {
             font_size: 0,
             radius: 4,
             row_spacing: 2,
+            icon_theme: super::icon_themes::SYSTEM.to_string(),
         }
     }
 }

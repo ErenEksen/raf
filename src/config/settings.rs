@@ -267,6 +267,12 @@ const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[
         Preset::Int(2),
         "Space above and below each list row, in pixels.",
     ),
+    (
+        "theme.icon_theme",
+        Kind::Text,
+        Preset::Text("system"),
+        "Icon theme of Raf's windows: the name of an installed icon theme; \"system\" follows the desktop.",
+    ),
 ];
 
 fn plain(entries: &[(&str, Kind, Preset, &str)]) -> impl Iterator<Item = Setting> {

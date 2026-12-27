@@ -52,7 +52,8 @@ writes it and restarts Raf with the same folders open, no writes nothing. It is
 read-only when Home Manager manages the file.
 
 `raf config check` without a file also checks every file in `~/.config/raf/palettes`, and
-warns when `theme.palette` names a palette that does not exist.
+warns when `theme.palette` names a palette that does not exist, or `theme.icon_theme`
+an icon theme that is not installed.
 
 When the file sets `service.renderer`, `check` adds a note that the service has to
 restart for it.
@@ -203,6 +204,7 @@ ground = "#000000"
 | `theme.font_size` | 0 to 48 | `0` | Points; 0 keeps the desktop size |
 | `theme.radius` | 0 to 24 | `4` | Corner radius in pixels |
 | `theme.row_spacing` | 0 to 24 | `2` | Space above and below each list row, in pixels |
+| `theme.icon_theme` | an icon theme name | `"system"` | See [Icon theme](#icon-theme) |
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
@@ -354,6 +356,23 @@ the MIT licence:
 > CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 `graphite`, `espresso`, `fjord` and `moss` are Raf's own.
+
+## Icon theme
+
+`theme.icon_theme` picks the icon theme of Raf's windows only; the rest of the
+desktop keeps its own. `"system"`, the default, follows the desktop, also when the
+desktop changes its icon theme later. Any other value is the folder name of an
+installed icon theme, for example `"Papirus-Dark"` or `"breeze"`. Raf looks in
+`$XDG_DATA_HOME/icons`, `~/.icons` and `icons` in each folder of `$XDG_DATA_DIRS`,
+the same places GTK does, and lists what it finds in Preferences under Appearance.
+
+```toml
+[theme]
+icon_theme = "Papirus-Dark"
+```
+
+A change applies at once to every open window. When the theme is not installed, Raf
+uses the system one and `raf config check` warns, suggesting a close name.
 
 ## style.css
 

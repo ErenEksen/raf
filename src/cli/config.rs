@@ -4,6 +4,7 @@ use std::path::Path;
 use super::palette;
 use super::{FAILURE, SUCCESS, USAGE_ERROR, text};
 use crate::config::check::{self, has_errors};
+use crate::config::icon_themes;
 use crate::config::palettes::{self, Palettes};
 use crate::config::settings::Value;
 use crate::config::store::{self, read};
@@ -75,6 +76,21 @@ fn set(path: &Path, key: &str, input: &str) -> Result<u8, String> {
         };
         if !palettes.names().contains(&decoded) {
             eprintln!("raf: there is no palette {chosen} yet; graphite is used until there is");
+        }
+    }
+    if key == "theme.icon_theme" {
+        let decoded = match check::check(&written.text).values.get(key) {
+            Some(Value::Text(name)) => name.clone(),
+            _ => String::new(),
+        };
+        let installed = icon_themes::installed();
+        if decoded != icon_themes::SYSTEM && installed.iter().all(|theme| theme.id != decoded) {
+            let names: Vec<&str> = installed.iter().map(|theme| theme.id.as_str()).collect();
+            eprintln!(
+                "raf: there is no icon theme {} installed; the system one is used until there is. Installed: {}",
+                edit::get(&written.text, key)?,
+                names.join(", ")
+            );
         }
     }
     println!("{key} = {}", edit::get(&written.text, key)?);

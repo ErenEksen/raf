@@ -815,6 +815,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li>An icon theme for Raf alone with <a href="#cfg-theme-icon_theme"><code>theme.icon_theme</code></a>, picked in Preferences under Appearance from the themes installed; <code>"system"</code> keeps following the desktop.</li>
             <li><a href="#tabs-split">Split view</a>: <kbd>F3</kbd> splits a tab into two panes, and <kbd>F3</kbd> again closes the other one.</li>
             <li>The <a href="#theme-palettes"><code>system</code> palette</a>, now the default: Raf takes its colours from the GTK theme, such as the KDE colour scheme or Adwaita, and follows it as it changes. Without a theme it looks like graphite, the previous default.</li>
             <li>Rename with <kbd>F2</kbd>, move to the trash with <kbd>Delete</kbd>, delete for good with <kbd>Shift</kbd>+<kbd>Delete</kbd> after asking, and copy, cut and paste with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd>, also between Raf and other file managers. The same actions are in the right-click menu.</li>
@@ -1158,6 +1159,7 @@ raf config set language de</pre></div></div>
     ["font_size", "font size in points, 0 to 48; 0 keeps the desktop size", "0"],
     ["radius", "corner radius in pixels, 0 to 24", "4"],
     ["row_spacing", "space above and below each list row, in pixels, 0 to 24", "2"],
+    ["icon_theme", "icon theme of Raf's windows: the folder name of an installed icon theme; \"system\" follows the desktop", '"system"'],
   ];
   document.getElementById("tokens").insertAdjacentHTML("beforeend", tokens.map(([k, d, dark, light]) =>
     `<tr id="cfg-theme-${k}"><td><code>${k}</code></td><td>${d}</td><td>${swatch(dark)}</td><td>${swatch(light)}</td></tr>`).join(""));

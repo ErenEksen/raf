@@ -66,7 +66,7 @@ pub fn template() -> String {
             }
         }
         entry(&mut out, setting);
-        if setting.key == "theme.row_spacing" {
+        if setting.key == "theme.icon_theme" {
             out.push('\n');
             out.push_str(SHARED_COLOURS_NOTE);
         }

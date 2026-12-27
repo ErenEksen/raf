@@ -354,6 +354,10 @@ msgid "Tab {number}"
 msgstr ""
 
 #: src/ui/preferences.rs
+msgid "System"
+msgstr ""
+
+#: src/ui/preferences.rs
 msgid "Desktop font"
 msgstr ""
 
@@ -474,10 +478,6 @@ msgstr ""
 #: src/ui/preferences.rs
 #, python-brace-format
 msgid "The palette {palette} has errors, so Raf keeps the previous colours. Run raf config check to see them."
-msgstr ""
-
-#: src/ui/preferences.rs
-msgid "System"
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -996,6 +996,14 @@ msgstr ""
 
 #: src/config/settings.rs
 msgid "Space above and below each list row, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Icon theme"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Icon theme of Raf's windows: the name of an installed icon theme; \"system\" follows the desktop."
 msgstr ""
 
 #: src/config/settings.rs
