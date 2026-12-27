@@ -6,6 +6,7 @@ use crate::config::Density;
 
 const BASE: &str = include_str!("style.css");
 const MODERN: &str = include_str!("modern.css");
+const PLAIN: &str = "window.raf-window, window.raf-window .view { background-image: none; }";
 
 pub struct Styles {
     tokens: gtk::CssProvider,
@@ -27,9 +28,12 @@ impl Styles {
         let tokens = gtk::CssProvider::new();
         let base = gtk::CssProvider::new();
         let user = gtk::CssProvider::new();
+        let plain = gtk::CssProvider::new();
+        plain.load_from_string(PLAIN);
         for (provider, priority) in [
             (&tokens, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION),
             (&base, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION),
+            (&plain, gtk::STYLE_PROVIDER_PRIORITY_USER),
             (&user, gtk::STYLE_PROVIDER_PRIORITY_USER),
         ] {
             gtk::style_context_add_provider_for_display(display, provider, priority);
