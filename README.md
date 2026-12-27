@@ -25,6 +25,7 @@ Raf stays in memory as a small service and keeps one window built and hidden. `r
 only asks that service for a window over D-Bus, so it is on screen in about 25 ms.
 Folders are listed on worker threads and kept in a RAM cache that file monitors keep
 current, so going back to a folder shows it at once.
+With `service.stay_running = false` it quits when its last window closes instead.
 
 ## Features
 

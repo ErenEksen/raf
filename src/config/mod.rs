@@ -130,6 +130,7 @@ impl SidebarConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceConfig {
     pub renderer: Renderer,
+    pub stay_running: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,6 +287,7 @@ impl Config {
             },
             service: ServiceConfig {
                 renderer: Renderer::from_name(read.text("service.renderer")),
+                stay_running: read.flag("service.stay_running"),
             },
             history: HistoryConfig {
                 enabled: read.flag("history.enabled"),

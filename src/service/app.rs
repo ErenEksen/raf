@@ -46,6 +46,10 @@ struct Service {
     spare: RefCell<Option<Rc<Window>>>,
     preferences: preferences::Shared,
     palettes: RefCell<Rc<Palettes>>,
+    as_service: bool,
+    keep_alive: RefCell<Option<gio::ApplicationHoldGuard>>,
+    busy: RefCell<Option<gio::ApplicationHoldGuard>>,
+    operations_watcher: OnceCell<Rc<dyn Fn()>>,
 }
 
 fn log_diagnostics(file: &str, diagnostics: &[config::check::Diagnostic]) {
@@ -94,7 +98,7 @@ fn forget<T>(open: &mut Vec<Rc<T>>, closing: &Weak<T>) {
 }
 
 impl Service {
-    fn start(application: &gtk::Application) -> Rc<Self> {
+    fn start(application: &gtk::Application, as_service: bool) -> Rc<Self> {
         timing::mark("service-startup");
         log::write_to_file();
         let directory = config::config_directory();
@@ -126,6 +130,10 @@ impl Service {
             spare: RefCell::default(),
             preferences: Rc::default(),
             palettes,
+            as_service,
+            keep_alive: RefCell::default(),
+            busy: RefCell::default(),
+            operations_watcher: OnceCell::new(),
         });
         if let Some(styles) = &service.styles {
             styles.set_user_styles(&snapshot.user_styles);
@@ -137,8 +145,8 @@ impl Service {
         service.follow_desktop_appearance();
         service.follow_config_files(directory);
         service.export_file_manager();
-        std::mem::forget(application.hold());
-        service.prepare_spare_window(Duration::ZERO);
+        service.follow_operations();
+        service.set_staying(service.stays_running());
         log::info(
             "service",
             "started",
@@ -329,7 +337,7 @@ impl Service {
         ));
     }
 
-    fn apply_snapshot(&self, snapshot: Snapshot) {
+    fn apply_snapshot(self: &Rc<Self>, snapshot: Snapshot) {
         log_diagnostics("config.toml", &snapshot.diagnostics);
         if **self.palettes.borrow() != snapshot.palettes {
             report_palettes(&snapshot.palettes);
@@ -369,18 +377,21 @@ impl Service {
         }
     }
 
-    fn apply_config(&self, previous: &Config, current: &Config) {
+    fn apply_config(self: &Rc<Self>, previous: &Config, current: &Config) {
         if previous.language != current.language {
             locale::set_language(&current.language);
             self.runtime.places.relabel();
             preferences::rebuild(&self.preferences, &self.application);
         }
-        if previous.service != current.service {
+        if previous.service.renderer != current.service.renderer {
             log::info(
                 "renderer",
                 "service.renderer changed; it takes effect when the service is restarted",
                 &[],
             );
+        }
+        if previous.service.stay_running != current.service.stay_running {
+            self.set_staying(self.stays_running());
         }
         self.apply_theme();
         self.apply_icon_theme();
@@ -453,6 +464,46 @@ impl Service {
         window
     }
 
+    fn stays_running(&self) -> bool {
+        self.as_service || self.runtime.config().service.stay_running
+    }
+
+    fn set_staying(self: &Rc<Self>, stays: bool) {
+        if stays {
+            if self.keep_alive.borrow().is_none() {
+                self.keep_alive.replace(Some(self.application.hold()));
+            }
+            self.prepare_spare_window(Duration::ZERO);
+            return;
+        }
+        if let Some(spare) = self.spare.take() {
+            spare.widget().destroy();
+        }
+        let released = self.keep_alive.take();
+        drop(released);
+    }
+
+    fn follow_operations(self: &Rc<Self>) {
+        let watcher: Rc<dyn Fn()> = Rc::new(glib::clone!(
+            #[weak(rename_to = service)]
+            self,
+            move || service.hold_while_busy()
+        ));
+        self.runtime.operations.watch(&watcher);
+        let _ = self.operations_watcher.set(watcher);
+    }
+
+    fn hold_while_busy(&self) {
+        let busy = !self.runtime.operations.jobs().is_empty();
+        let held = self.busy.borrow().is_some();
+        if busy && !held {
+            self.busy.replace(Some(self.application.hold()));
+        } else if !busy && held {
+            let released = self.busy.take();
+            drop(released);
+        }
+    }
+
     fn prepare_spare_window(self: &Rc<Self>, delay: Duration) {
         glib::timeout_add_local_once(
             delay,
@@ -460,7 +511,7 @@ impl Service {
                 #[weak(rename_to = service)]
                 self,
                 move || {
-                    if service.spare.borrow().is_none() {
+                    if service.spare.borrow().is_none() && service.stays_running() {
                         let window = service.build_window();
                         WidgetExt::realize(window.widget());
                         service.spare.replace(Some(window));
@@ -528,7 +579,7 @@ pub fn run(arguments: &[OsString], as_service: bool) -> glib::ExitCode {
         #[strong]
         service,
         move |application| {
-            let started = Service::start(application);
+            let started = Service::start(application, as_service);
             for tabs in restart::take_reopen() {
                 let (locations, seconds): (Locations, Vec<Option<gio::File>>) = tabs
                     .iter()

@@ -307,6 +307,9 @@ raf service disable   # back to starting on demand</pre></div></div>
     <p><code>enable</code> stops a service that was started on demand and runs <code>systemctl --user enable --now raf.service</code>. Packages install the unit; with a source build <code>enable</code> writes one to <code>~/.config/systemd/user</code>, and <code>disable</code> removes it again. The unit starts with <code>graphical-session.target</code>; <code>enable</code> tells you when your session does not provide it.</p>
     <p>The Home Manager module does this for you with <a href="#nix"><code>programs.raf.service.enable</code></a>, on by default. With the D-Bus service files installed, the session bus also starts Raf by itself, for example when a browser asks to show a download in its folder.</p>
     <p>Without either, the first <code>raf</code> you run becomes the service and stays in the terminal that started it. <code>raf daemon</code> starts it without a window, <code>raf ping</code> tells you whether it runs, and <code>raf quit</code> stops it.</p>
+    <h3 id="service-without">Without the service</h3>
+    <p>If you open a file manager a few times a day and would rather not keep it in memory, turn <a href="#cfg-service-stay_running"><code>service.stay_running</code></a> off, or Stay running in Preferences under Advanced. Raf then quits when its last window closes, and each <code>raf</code> starts it again, without the spare window and the cached folders that make a warm start fast. Windows opened while it runs still share one process.</p>
+    <p>It waits before quitting while a copy or move is running, and while files it copied or cut are still on the clipboard, so pasting them in another application works after the window is gone; copying something else lets it go. A service started with the session, by D-Bus or by <code>raf daemon</code> ignores the setting and stays.</p>
     <h3 id="service-memory">Memory</h3>
     <p>Raf draws with GTK's software renderer by default. The service then uses about 40 MB before its first window and 60 to 70 MB in use, and it does not grow: 200 windows opened and closed and 500 folder changes left it where it was.</p>
     <p>GTK's GPU renderers draw a 4K window in about half the time, and cost about 125 MB before the first window, 240 MB in use, and some GPU memory. To use one, set <a href="#cfg-service-renderer"><code>service.renderer</code></a> and restart the service:</p>
@@ -645,6 +648,7 @@ accent = "#88c0c8"</pre></div>
     </div>
     <div class="cfg-group" id="cfg-service">
       <div class="cfg-head"><h3>Service</h3><span><code>[service]</code></span></div>
+      <div class="setting" id="cfg-service-stay_running"><div class="k"><code>service.stay_running</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Keep Raf running after its last window closes, so the next window opens at once. With <code>false</code>, Raf quits when its last window closes, once no copy or move is running and nothing it copied is still on the clipboard. A service started with the session, by D-Bus or by <code>raf daemon</code> always stays. See <a href="#service-without">Without the service</a>.</p></div></div>
       <div class="setting" id="cfg-service-renderer"><div class="k"><code>service.renderer</code><span class="def">default <code>"cairo"</code></span><span class="vals"><code>"cairo"</code> <code>"gl"</code> <code>"vulkan"</code> <code>"auto"</code></span></div><div class="d"><p>What GTK draws with. <code>"cairo"</code> draws on the CPU and uses the least memory; <code>"gl"</code> and <code>"vulkan"</code> draw on the GPU; <code>"auto"</code> lets GTK choose. Read when the service starts, so run <code>raf quit</code> after a change. <code>GSK_RENDERER</code> in the environment wins. See <a href="#service-memory">Memory</a>.</p></div></div>
     </div>
     <div class="cfg-group" id="cfg-sidebar">
@@ -840,6 +844,7 @@ raf config set language de</pre></div></div>
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
             <li>Filter by typing: with <a href="#cfg-view-typing"><code>view.typing = "filter"</code></a>, typing in a folder leaves only the names that contain what you typed, and <kbd>Esc</kbd> shows everything again. Also in Preferences under View.</li>
+            <li>Raf without the service: with <a href="#cfg-service-stay_running"><code>service.stay_running = false</code></a>, it quits when its last window closes, after any copy or move and while nothing it copied is on the clipboard. Also in Preferences under Advanced.</li>
           </ul></div>
         </div>
       </li>

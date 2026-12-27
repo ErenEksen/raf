@@ -1,12 +1,34 @@
 use gtk::gdk;
 use gtk::gio;
 use gtk::glib;
+use std::cell::{Cell, RefCell};
+
 use gtk::prelude::*;
 
 const GNOME: &str = "x-special/gnome-copied-files";
 const KDE_CUT: &str = "application/x-kde-cutselection";
 const URI_LIST: &str = "text/uri-list";
 const PLAIN: &str = "text/plain;charset=utf-8";
+
+thread_local! {
+    static HOLD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
+    static WATCHED: Cell<bool> = const { Cell::new(false) };
+}
+
+fn hold_while_owned(clipboard: &gdk::Clipboard) {
+    if !WATCHED.replace(true) {
+        clipboard.connect_changed(|clipboard| {
+            if !clipboard.is_local() {
+                let released = HOLD.with_borrow_mut(Option::take);
+                drop(released);
+            }
+        });
+    }
+    if let Some(application) = gio::Application::default() {
+        let previous = HOLD.with_borrow_mut(|hold| hold.replace(application.hold()));
+        drop(previous);
+    }
+}
 
 pub fn gnome_payload(files: &[gio::File], cut: bool) -> String {
     let mut text = String::from(if cut { "cut" } else { "copy" });
@@ -63,7 +85,12 @@ pub fn put(clipboard: &gdk::Clipboard, files: &[gio::File], cut: bool) {
             &bytes("1".to_string()),
         ));
     }
-    let _ = clipboard.set_content(Some(&gdk::ContentProvider::new_union(&providers)));
+    if clipboard
+        .set_content(Some(&gdk::ContentProvider::new_union(&providers)))
+        .is_ok()
+    {
+        hold_while_owned(clipboard);
+    }
 }
 
 async fn read(clipboard: &gdk::Clipboard, mime: &str) -> Option<String> {

@@ -638,6 +638,10 @@ msgid "Cache"
 msgstr ""
 
 #: src/ui/preferences.rs
+msgid "Running"
+msgstr ""
+
+#: src/ui/preferences.rs
 msgid "Drawing"
 msgstr ""
 
@@ -1379,6 +1383,14 @@ msgstr ""
 
 #: src/config/settings.rs
 msgid "Vulkan"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Stay running"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Keep running after the last window closes, so the next window opens at once. When off, Raf quits once its last window is closed, no copy or move is running and nothing it copied is still on the clipboard. A service started with the session, by D-Bus or by raf daemon always stays."
 msgstr ""
 
 #: src/config/settings.rs

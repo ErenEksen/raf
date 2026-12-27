@@ -97,6 +97,7 @@ restart for it.
 | `history.enabled` | boolean | `true` | Keep a history of file operations on disk; see [History](#history) |
 | `history.keep_days` | 1 to 90 | `7` | Days a finished operation stays in the history |
 | `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
+| `service.stay_running` | boolean | `true` | Keep running after the last window closes. Off, Raf quits when its last window closes, once no copy or move runs and nothing it copied is on the clipboard. A service started with the session, by D-Bus or by `raf daemon` always stays |
 
 ## Density
 

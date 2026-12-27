@@ -270,6 +270,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         Preset::Text("cairo"),
         "Renderer GTK draws with: \"cairo\" on the CPU, \"gl\" or \"vulkan\" on the GPU; \"auto\" lets GTK choose. Read when the service starts; GSK_RENDERER in the environment wins.",
     ),
+    (
+        "service.stay_running",
+        Kind::Bool,
+        Preset::Bool(true),
+        "Keep running after the last window closes, so the next window opens at once. When off, Raf quits once its last window is closed, no copy or move is running and nothing it copied is still on the clipboard. A service started with the session, by D-Bus or by raf daemon always stays.",
+    ),
 ];
 
 const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[

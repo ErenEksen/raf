@@ -589,6 +589,18 @@ msgstr "Yer imleri"
 msgid "Renderer GTK draws with: \"cairo\" on the CPU, \"gl\" or \"vulkan\" on the GPU; \"auto\" lets GTK choose. Read when the service starts; GSK_RENDERER in the environment wins."
 msgstr "GTK'nın çizerken kullandığı motor: Cairo işlemcide, GL ya da Vulkan ekran kartında çizer; Otomatik seçimi GTK'ya bırakır. Hizmet başlarken okunur; ortamdaki GSK_RENDERER bu ayarın önüne geçer."
 
+#: src/ui/preferences.rs
+msgid "Running"
+msgstr "Çalışma"
+
+#: src/config/settings.rs
+msgid "Stay running"
+msgstr "Açık kal"
+
+#: src/config/settings.rs
+msgid "Keep running after the last window closes, so the next window opens at once. When off, Raf quits once its last window is closed, no copy or move is running and nothing it copied is still on the clipboard. A service started with the session, by D-Bus or by raf daemon always stays."
+msgstr "Son pencere kapandıktan sonra da çalışmaya devam eder, böylece sonraki pencere anında açılır. Kapalıyken Raf, son penceresi kapanınca, süren bir kopyalama ya da taşıma yoksa ve kopyaladığı bir şey panoda durmuyorsa kapanır. Oturumla, D-Bus ile ya da raf daemon ile başlatılan hizmet her zaman açık kalır."
+
 #: src/config/settings.rs
 msgid "Cairo"
 msgstr "Cairo"

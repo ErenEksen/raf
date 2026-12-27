@@ -199,6 +199,7 @@ const PAGES: &[PageSpec] = &[
             group(noop("New windows"), &["window.width", "window.height"]),
             group(noop("Cache"), &["cache.max_folders", "cache.max_entries"]),
             group(noop("History"), &["history.enabled", "history.keep_days"]),
+            group(noop("Running"), &["service.stay_running"]),
             group(noop("Drawing"), &["service.renderer"]),
         ],
     },
