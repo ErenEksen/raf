@@ -195,10 +195,15 @@
     </ol>
 
     <div class="kb-facts">
-      <div><b>25 ms</b><span>from asking to a window on screen</span></div>
-      <div><b>100 000</b><span>entries in one folder, still smooth</span></div>
-      <div><b>40 MB</b><span>of memory before the first window</span></div>
-      <a href="#speed">How it stays fast<svg><use href="#i-chev"/></svg></a>
+      <div class="kb-facts-intro">
+        <span class="kb-eyebrow">Why Raf</span>
+        <h3>Fast because it never closes</h3>
+        <p>Raf stays in memory as a small service with a window built and hidden, and lists folders on worker threads.</p>
+        <a href="#speed">How it stays fast<svg><use href="#i-chev"/></svg></a>
+      </div>
+      <div class="kb-fact"><span class="kb-fact-k">Startup</span><b>25<small>ms</small></b><span>from asking to a window on screen</span></div>
+      <div class="kb-fact"><span class="kb-fact-k">Scale</span><b>100<small>k</small></b><span>entries in one folder, still smooth</span></div>
+      <div class="kb-fact"><span class="kb-fact-k">Memory</span><b>40<small>MB</small></b><span>before the first window opens</span></div>
     </div>
 
     <div class="kb-help">
@@ -879,8 +884,24 @@ raf config set language de</pre></div></div>
 
   </div>
   <footer class="foot-note">
-    <span>Raf · GPL-3.0-or-later · by <a href="https://github.com/erencanucarr">Eren Can Uçar</a></span>
-    <span><a href="https://github.com/erencanucarr/raf">Source</a> · <a href="https://github.com/erencanucarr/raf/issues">Issues</a></span>
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="foot-logo" href="#overview"><span class="mark"><img class="logo-dark" src="../assets/logo/raf-light.svg" alt=""><img class="logo-light" src="../assets/logo/raf-dark.svg" alt=""></span><b>Raf</b></a>
+        <p>A fast file manager for Linux, already open when you ask for it.</p>
+        <div class="foot-meta"><span class="foot-ver">v0.1.0 beta</span><span>GTK 4</span><span>GPL-3.0-or-later</span></div>
+      </div>
+      <nav class="foot-cols" aria-label="Footer">
+        <div><h4>Get started</h4><a href="#install">Install</a><a href="#first-window">Your first window</a><a href="#service">Start with your session</a><a href="#nix">Nix and Home Manager</a></div>
+        <div><h4>Reference</h4><a href="#commands">Commands</a><a href="#shortcuts">Keyboard shortcuts</a><a href="#config">Configuration</a><a href="#theme">Theme</a></div>
+        <div><h4>Help</h4><a href="#help">Troubleshooting</a><a href="#report">Reporting a problem</a><a href="#translating">Translating Raf</a><a href="#changelog">Changelog</a></div>
+        <div><h4>Project</h4><a href="https://github.com/erencanucarr/raf">Source</a><a href="https://github.com/erencanucarr/raf/issues">Issues</a><a href="https://github.com/erencanucarr/raf/releases">Releases</a><a href="https://github.com/erencanucarr">Eren Can Uçar</a></div>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 Eren Can Uçar. Free software under the GPL.</span>
+      <a class="foot-up" href="#overview">Back to the start<svg><use href="#i-chev"/></svg></a>
+    </div>
+    <div class="foot-word" aria-hidden="true">raf</div>
   </footer>
   </div>
 </main>
