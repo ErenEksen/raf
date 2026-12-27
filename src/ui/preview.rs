@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use gtk::gdk;
 use gtk::gdk_pixbuf;
@@ -25,6 +26,12 @@ const PAGE_SIDE: &str = "1600";
 const COUNT_LIMIT: u64 = 100_000;
 const READ_CHUNK: usize = 64 * 1024;
 const ICON_SIZE: i32 = 128;
+const ANIMATION_SIDE: i32 = 1600;
+const ANIMATION_FRAMES: usize = 400;
+const ANIMATION_BYTES: f64 = 192.0 * 1024.0 * 1024.0;
+const ANIMATION_FILE: usize = 64 * 1024 * 1024;
+const SHORTEST_DELAY: u32 = 20;
+const DEFAULT_DELAY: u32 = 100;
 
 static NEXT_PAGE: AtomicU64 = AtomicU64::new(0);
 
@@ -145,6 +152,16 @@ struct Decoded {
     alpha: bool,
     pixels: glib::Bytes,
     original: (i32, i32),
+    frames: Vec<Frame>,
+}
+
+struct Frame {
+    width: i32,
+    height: i32,
+    stride: usize,
+    alpha: bool,
+    pixels: glib::Bytes,
+    delay: u32,
 }
 
 #[derive(Default)]
@@ -184,6 +201,7 @@ struct Preview {
     current: RefCell<Option<Item>>,
     load: RefCell<Option<Load>>,
     media: RefCell<Option<gtk::MediaFile>>,
+    animation: RefCell<Option<glib::SourceId>>,
 }
 
 fn label(text: &str, class: &str) -> gtk::Label {
@@ -242,6 +260,7 @@ fn decode(
             loader.set_size(wanted.0, wanted.1);
         }
     });
+    let mut kept: Option<Vec<u8>> = (!enlarge).then(Vec::new);
     loop {
         let chunk = stream
             .read_bytes(READ_CHUNK, Some(cancellable))
@@ -249,23 +268,219 @@ fn decode(
         if chunk.is_empty() {
             break;
         }
+        if let Some(bytes) = kept.as_mut() {
+            let starts = bytes.is_empty();
+            bytes.extend_from_slice(&chunk);
+            if (starts && !may_animate(bytes)) || bytes.len() > ANIMATION_FILE {
+                kept = None;
+            }
+        }
         if let Err(error) = loader.write_bytes(&chunk) {
             let _ = loader.close();
             return Err(reason(&error));
         }
     }
     loader.close().map_err(|error| reason(&error))?;
-    let pixbuf = loader
-        .pixbuf()
+    let animation = loader
+        .animation()
+        .filter(|animation| !animation.is_static_image());
+    let pixbuf = animation
+        .as_ref()
+        .and_then(first_frame)
+        .or_else(|| loader.pixbuf())
         .ok_or_else(|| tr("The image is empty.").to_string())?;
-    Ok(Decoded {
+    let mut decoded = Decoded {
         width: pixbuf.width(),
         height: pixbuf.height(),
         stride: usize::try_from(pixbuf.rowstride()).unwrap_or_default(),
         alpha: pixbuf.has_alpha(),
         pixels: pixbuf.read_pixel_bytes(),
         original: original.get(),
-    })
+        frames: Vec::new(),
+    };
+    let (width, height) = decoded.original;
+    if width.max(height) <= LARGEST_SIDE {
+        decoded.frames = kept
+            .as_deref()
+            .and_then(frame_count)
+            .zip(animation)
+            .map(|(count, animation)| frames_of(&animation, count, cancellable))
+            .unwrap_or_default();
+    }
+    Ok(decoded)
+}
+
+fn first_frame(animation: &gdk_pixbuf::PixbufAnimation) -> Option<gdk_pixbuf::Pixbuf> {
+    let shown = animation
+        .iter(Some(SystemTime::UNIX_EPOCH + Duration::from_secs(1)))
+        .pixbuf();
+    let (width, height) = fitted(shown.width(), shown.height(), LARGEST_SIDE, false);
+    if (width, height) == (shown.width(), shown.height()) {
+        Some(shown)
+    } else {
+        shown.scale_simple(width, height, gdk_pixbuf::InterpType::Bilinear)
+    }
+}
+
+fn frames_of(
+    animation: &gdk_pixbuf::PixbufAnimation,
+    count: usize,
+    cancellable: &gio::Cancellable,
+) -> Vec<Frame> {
+    if animation.is_static_image() {
+        return Vec::new();
+    }
+    let Some((width, height)) = animation_size(animation.width(), animation.height(), count) else {
+        return Vec::new();
+    };
+    let mut moment = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
+    let frames = animation.iter(Some(moment));
+    let mut decoded = Vec::with_capacity(count);
+    for _ in 0..count {
+        if cancellable.is_cancelled() {
+            return Vec::new();
+        }
+        let shown = frames.pixbuf();
+        let scaled = if (shown.width(), shown.height()) == (width, height) {
+            Some(shown)
+        } else {
+            shown.scale_simple(width, height, gdk_pixbuf::InterpType::Bilinear)
+        };
+        let Some(scaled) = scaled else {
+            return Vec::new();
+        };
+        let held = frames
+            .delay_time()
+            .map(|delay| u32::try_from(delay.as_millis()).unwrap_or(u32::MAX));
+        decoded.push(Frame {
+            width,
+            height,
+            stride: usize::try_from(scaled.rowstride()).unwrap_or_default(),
+            alpha: scaled.has_alpha(),
+            pixels: scaled.read_pixel_bytes(),
+            delay: frame_delay(held),
+        });
+        let Some(held) = held else {
+            break;
+        };
+        moment += Duration::from_millis(u64::from(held));
+        frames.advance(moment);
+    }
+    if decoded.len() > 1 {
+        decoded
+    } else {
+        Vec::new()
+    }
+}
+
+fn may_animate(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"GIF8") || bytes.starts_with(b"RIFF")
+}
+
+fn skip_blocks(bytes: &[u8], mut position: usize) -> Option<usize> {
+    loop {
+        let size = usize::from(*bytes.get(position)?);
+        position += 1;
+        if size == 0 {
+            return Some(position);
+        }
+        position += size;
+    }
+}
+
+fn colour_table(packed: u8) -> usize {
+    if packed & 0x80 == 0 {
+        0
+    } else {
+        3 << ((packed & 7) + 1)
+    }
+}
+
+fn gif_frames(bytes: &[u8]) -> Option<usize> {
+    if !bytes.starts_with(b"GIF87a") && !bytes.starts_with(b"GIF89a") {
+        return None;
+    }
+    let mut position = 13 + colour_table(*bytes.get(10)?);
+    let mut count = 0;
+    loop {
+        let next = match bytes.get(position) {
+            Some(0x2c) => {
+                let after = bytes
+                    .get(position + 9)
+                    .map(|packed| position + 11 + colour_table(*packed))
+                    .and_then(|data| skip_blocks(bytes, data));
+                count += usize::from(after.is_some());
+                after
+            }
+            Some(0x21) => skip_blocks(bytes, position + 2),
+            _ => None,
+        };
+        match next {
+            Some(after) => position = after,
+            None => break,
+        }
+    }
+    Some(count)
+}
+
+fn webp_frames(bytes: &[u8]) -> Option<usize> {
+    if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+        return None;
+    }
+    let mut position = 12;
+    let mut count = 0;
+    while let Some(header) = bytes.get(position..position + 8) {
+        let size = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+        if &header[..4] == b"ANMF" {
+            count += 1;
+        }
+        let size = usize::try_from(size).ok()?;
+        position += 8 + size + size % 2;
+    }
+    Some(count)
+}
+
+pub fn frame_count(bytes: &[u8]) -> Option<usize> {
+    gif_frames(bytes)
+        .or_else(|| webp_frames(bytes))
+        .filter(|count| *count > 1)
+}
+
+pub fn frame_delay(delay: Option<u32>) -> u32 {
+    match delay {
+        Some(delay) if delay >= SHORTEST_DELAY => delay,
+        _ => DEFAULT_DELAY,
+    }
+}
+
+pub fn animation_size(width: i32, height: i32, frames: usize) -> Option<(i32, i32)> {
+    if width <= 0 || height <= 0 || width.max(height) > LARGEST_SIDE || frames > ANIMATION_FRAMES {
+        return None;
+    }
+    let (width, height) = fitted(width, height, ANIMATION_SIDE, false);
+    let needed = f64::from(width) * f64::from(height) * 4.0 * frames as f64;
+    if needed <= ANIMATION_BYTES {
+        return Some((width, height));
+    }
+    let scale = (ANIMATION_BYTES / needed).sqrt();
+    let shrink = |length: i32| ((f64::from(length) * scale).floor() as i32).max(1);
+    Some((shrink(width), shrink(height)))
+}
+
+fn frame_texture(frame: &Frame) -> gdk::Texture {
+    let format = if frame.alpha {
+        gdk::MemoryFormat::R8g8b8a8
+    } else {
+        gdk::MemoryFormat::R8g8b8
+    };
+    gdk::MemoryTexture::new(
+        frame.width,
+        frame.height,
+        format,
+        &frame.pixels,
+        frame.stride,
+    )
+    .upcast()
 }
 
 fn texture(decoded: &Decoded) -> gdk::Texture {
@@ -415,6 +630,7 @@ pub fn show(parent: Option<&gtk::Window>, source: Box<dyn Source>, position: u32
         current: RefCell::default(),
         load: RefCell::default(),
         media: RefCell::default(),
+        animation: RefCell::default(),
     });
 
     let weak = Rc::downgrade(&preview);
@@ -496,6 +712,9 @@ impl Preview {
     }
 
     fn stop(&self) {
+        if let Some(source) = self.animation.take() {
+            source.remove();
+        }
         if let Some(load) = self.load.take() {
             load.cancellable.cancel();
             load.task.abort();
@@ -617,7 +836,7 @@ impl Preview {
         }
     }
 
-    fn show_picture(&self, item: &Item, decoded: &Decoded, dimensions: bool) {
+    fn show_picture(self: &Rc<Self>, item: &Item, decoded: &Decoded, dimensions: bool) {
         let picture = gtk::Picture::for_paintable(&texture(decoded));
         picture.set_content_fit(gtk::ContentFit::ScaleDown);
         picture.set_can_shrink(true);
@@ -627,6 +846,41 @@ impl Preview {
         if dimensions && decoded.original.0 > 0 {
             self.info.set_text(&info_line(item, Some(decoded.original)));
         }
+        if decoded.frames.len() > 1 {
+            let frames: Rc<Vec<(gdk::Texture, u32)>> = Rc::new(
+                decoded
+                    .frames
+                    .iter()
+                    .map(|frame| (frame_texture(frame), frame.delay))
+                    .collect(),
+            );
+            picture.set_paintable(Some(&frames[0].0));
+            self.animate(picture, frames, 0);
+        }
+    }
+
+    fn animate(
+        self: &Rc<Self>,
+        picture: gtk::Picture,
+        frames: Rc<Vec<(gdk::Texture, u32)>>,
+        shown: usize,
+    ) {
+        let generation = self.generation.get();
+        let weak = Rc::downgrade(self);
+        let delay = Duration::from_millis(u64::from(frames[shown].1));
+        let source = glib::timeout_add_local_once(delay, move || {
+            let Some(preview) = weak.upgrade() else {
+                return;
+            };
+            preview.animation.replace(None);
+            if !preview.is_current(generation) {
+                return;
+            }
+            let next = (shown + 1) % frames.len();
+            picture.set_paintable(Some(&frames[next].0));
+            preview.animate(picture, frames, next);
+        });
+        self.animation.replace(Some(source));
     }
 
     fn show_image(self: &Rc<Self>, item: Item, vector: bool) {
@@ -987,6 +1241,73 @@ mod tests {
         );
         assert_eq!(short_reason("No such file"), "No such file");
         assert_eq!(short_reason("ends with: "), "ends with:");
+    }
+
+    fn gif(frames: usize) -> Vec<u8> {
+        let mut bytes = b"GIF89a".to_vec();
+        bytes.extend_from_slice(&[1, 0, 1, 0, 0x80, 0, 0]);
+        bytes.extend_from_slice(&[0, 0, 0, 255, 255, 255]);
+        bytes.extend_from_slice(&[0x21, 0xff, 11]);
+        bytes.extend_from_slice(b"NETSCAPE2.0");
+        bytes.extend_from_slice(&[3, 1, 0, 0, 0]);
+        for _ in 0..frames {
+            bytes.extend_from_slice(&[0x21, 0xf9, 4, 0, 10, 0, 0, 0]);
+            bytes.extend_from_slice(&[0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0x80]);
+            bytes.extend_from_slice(&[0, 0, 0, 255, 255, 255]);
+            bytes.extend_from_slice(&[2, 2, 0x44, 1, 0]);
+        }
+        bytes.push(0x3b);
+        bytes
+    }
+
+    fn webp(chunks: &[&[u8; 4]]) -> Vec<u8> {
+        let mut body = b"WEBP".to_vec();
+        for chunk in chunks {
+            body.extend_from_slice(*chunk);
+            body.extend_from_slice(&3u32.to_le_bytes());
+            body.extend_from_slice(&[1, 2, 3, 0]);
+        }
+        let mut bytes = b"RIFF".to_vec();
+        bytes.extend_from_slice(&u32::try_from(body.len()).unwrap().to_le_bytes());
+        bytes.extend_from_slice(&body);
+        bytes
+    }
+
+    #[test]
+    fn animated_gif_and_webp_frames_are_counted() {
+        assert_eq!(frame_count(&gif(3)), Some(3));
+        assert_eq!(frame_count(&gif(1)), None);
+        let cut = gif(4);
+        assert_eq!(frame_count(&cut[..cut.len() - 20]), Some(3));
+        assert_eq!(
+            frame_count(&webp(&[b"VP8X", b"ANIM", b"ANMF", b"ANMF"])),
+            Some(2)
+        );
+        assert_eq!(frame_count(&webp(&[b"VP8 "])), None);
+        assert_eq!(frame_count(b"\x89PNG\r\n\x1a\n"), None);
+        assert_eq!(frame_count(b"GIF89a"), None);
+    }
+
+    #[test]
+    fn frame_delays_follow_the_browsers() {
+        assert_eq!(frame_delay(Some(70)), 70);
+        assert_eq!(frame_delay(Some(20)), 20);
+        assert_eq!(frame_delay(Some(10)), 100);
+        assert_eq!(frame_delay(Some(0)), 100);
+        assert_eq!(frame_delay(None), 100);
+    }
+
+    #[test]
+    fn animations_are_capped() {
+        assert_eq!(animation_size(320, 240, 10), Some((320, 240)));
+        assert_eq!(animation_size(3200, 1600, 10), Some((1600, 800)));
+        assert_eq!(animation_size(5000, 100, 2), None);
+        assert_eq!(animation_size(100, 100, 401), None);
+        assert_eq!(animation_size(0, 100, 2), None);
+        let (width, height) = animation_size(1600, 1600, 400).unwrap();
+        assert!(width < 1600 && width == height);
+        let bytes = f64::from(width) * f64::from(height) * 4.0 * 400.0;
+        assert!(bytes <= 192.0 * 1024.0 * 1024.0);
     }
 
     #[test]
