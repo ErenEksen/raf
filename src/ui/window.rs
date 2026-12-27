@@ -230,6 +230,11 @@ const TOOLS: &[(&str, &str, &str)] = &[
     ("view-grid-symbolic", noop("Grid view"), "win.view-grid"),
     ("list-add-symbolic", noop("New tab"), "win.new-tab"),
     (
+        "document-open-recent-symbolic",
+        noop("History"),
+        "win.history",
+    ),
+    (
         "emblem-system-symbolic",
         noop("Preferences"),
         "app.preferences",
@@ -492,6 +497,7 @@ impl Window {
             }),
             self.action("close-window", |window| window.window.close()),
             self.action("undo", |window| window.undo()),
+            self.action("history", |window| window.show_history()),
             self.edit_action("copy", "clipboard.copy", |tab| tab.copy_selected(false)),
             self.edit_action("cut", "clipboard.cut", |tab| tab.copy_selected(true)),
             self.edit_action("paste", "clipboard.paste", Tab::paste),
@@ -709,6 +715,47 @@ impl Window {
         let jobs = self.runtime.operations.jobs();
         self.progress.show(&jobs);
         self.set_action_enabled("undo", self.runtime.operations.can_undo());
+        let keeps = self.runtime.operations.keeps_history();
+        self.set_action_enabled("history", keeps);
+        if let Some(button) = self.history_button() {
+            button.set_visible(keeps);
+        }
+    }
+
+    fn history_button(&self) -> Option<&gtk::Button> {
+        self.tooltips
+            .iter()
+            .find(|(button, _)| button.action_name().as_deref() == Some("win.history"))
+            .map(|(button, _)| button)
+    }
+
+    fn show_history(self: &Rc<Self>) {
+        let Some(button) = self.history_button() else {
+            return;
+        };
+        if !self.runtime.operations.keeps_history() || !button.is_mapped() {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let undo: crate::ui::history::UndoEntry = Rc::new(move |id| {
+            if let Some(window) = weak.upgrade() {
+                window.undo_entry(id);
+            }
+        });
+        crate::ui::history::open(button.upcast_ref(), &self.runtime.operations, undo);
+    }
+
+    fn undo_entry(self: &Rc<Self>, id: u64) {
+        let weak = Rc::downgrade(self);
+        self.runtime.operations.undo_entry(
+            id,
+            dnd::asker(self.window.upcast_ref()),
+            move |report| {
+                if let Some(window) = weak.upgrade() {
+                    window.after_operation(None, report);
+                }
+            },
+        );
     }
 
     fn undo(self: &Rc<Self>) {

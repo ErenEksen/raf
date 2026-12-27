@@ -14,6 +14,26 @@ msgstr ""
 msgid "This folder no longer exists."
 msgstr ""
 
+#: src/operations/mod.rs
+#, python-brace-format
+msgid "{name} is no longer where it was, so this cannot be undone"
+msgstr ""
+
+#: src/operations/mod.rs
+#, python-brace-format
+msgid "Something named {name} is already in its old place, so this cannot be undone"
+msgstr ""
+
+#: src/operations/mod.rs
+#, python-brace-format
+msgid "{name} has changed since, so Raf leaves it alone"
+msgstr ""
+
+#: src/operations/mod.rs
+#, python-brace-format
+msgid "{name} is no longer in the trash, so this cannot be undone"
+msgstr ""
+
 #: src/places/mod.rs src/config/settings.rs
 msgid "Home"
 msgstr ""
@@ -276,6 +296,247 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
+#: src/ui/history.rs
+msgid "January"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "February"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "March"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "April"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "May"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "June"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "July"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "August"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "September"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "October"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "November"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "December"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Copied {name} to {folder}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Copied {count} item to {folder}"
+msgid_plural "Copied {count} items to {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Moved {name} to {folder}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Moved {count} item to {folder}"
+msgid_plural "Moved {count} items to {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Linked {name} in {folder}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Linked {count} item in {folder}"
+msgid_plural "Linked {count} items in {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Moved {name} to the trash"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Moved {count} item to the trash"
+msgid_plural "Moved {count} items to the trash"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Restored {name} from the trash"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Restored {count} item from the trash"
+msgid_plural "Restored {count} items from the trash"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Put {name} back"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Put {count} item back"
+msgid_plural "Put {count} items back"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Created {result} in {folder}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Created {count} item in {folder}"
+msgid_plural "Created {count} items in {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Compressed {name} into {result}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Compressed {count} item into {result}"
+msgid_plural "Compressed {count} items into {result}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Converted {name} to {result}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Converted {count} item in {folder}"
+msgid_plural "Converted {count} items in {folder}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Renamed {name} to {new}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Renamed {count} item"
+msgid_plural "Renamed {count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Deleted {name} for good"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "Deleted {count} item for good"
+msgid_plural "Deleted {count} items for good"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+msgid "Today"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "Yesterday"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "{month} {day}"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "{month} {day}, {year}"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "Just now"
+msgstr ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "{count} minute ago"
+msgid_plural "{count} minutes ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs
+#, python-brace-format
+msgid "{count} hour ago"
+msgid_plural "{count} hours ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/history.rs src/ui/window.rs
+#, python-brace-format
+msgid "(+{count} more)"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "No file operations yet"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "Undone"
+msgstr ""
+
+#: src/ui/history.rs
+msgid "Can't undo"
+msgstr ""
+
+#: src/ui/history.rs src/config/settings.rs
+msgid "Undo"
+msgstr ""
+
+#: src/ui/history.rs src/ui/preferences.rs src/ui/window.rs src/config/settings.rs
+msgid "History"
+msgstr ""
+
 #: src/ui/preferences.rs
 msgid "View"
 msgstr ""
@@ -430,6 +691,14 @@ msgstr ""
 
 #: src/ui/preferences.rs src/config/settings.rs
 msgid "Renderer"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Keep a history"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
+msgid "Days to keep"
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -849,11 +1118,6 @@ msgstr ""
 
 #: src/ui/window.rs
 #, python-brace-format
-msgid "(+{count} more)"
-msgstr ""
-
-#: src/ui/window.rs
-#, python-brace-format
 msgid "{seconds} s left"
 msgstr ""
 
@@ -1055,6 +1319,14 @@ msgid "Bookmarks"
 msgstr ""
 
 #: src/config/settings.rs
+msgid "Keep a history of file operations on disk, so any of them can be undone later, even after a restart."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Days that finished file operations stay in the history."
+msgstr ""
+
+#: src/config/settings.rs
 msgid "Renderer GTK draws with: \"cairo\" on the CPU, \"gl\" or \"vulkan\" on the GPU; \"auto\" lets GTK choose. Read when the service starts; GSK_RENDERER in the environment wins."
 msgstr ""
 
@@ -1088,10 +1360,6 @@ msgstr ""
 
 #: src/config/settings.rs
 msgid "Up"
-msgstr ""
-
-#: src/config/settings.rs
-msgid "Undo"
 msgstr ""
 
 #: src/config/settings.rs

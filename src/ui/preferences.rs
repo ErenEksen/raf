@@ -179,11 +179,15 @@ const PAGES: &[PageSpec] = &[
         icon: "preferences-other-symbolic",
         summary: noop("Window size, caching and drawing."),
         holds: |key| {
-            key.starts_with("window.") || key.starts_with("cache.") || key.starts_with("service.")
+            key.starts_with("window.")
+                || key.starts_with("cache.")
+                || key.starts_with("service.")
+                || key.starts_with("history.")
         },
         groups: &[
             group(noop("New windows"), &["window.width", "window.height"]),
             group(noop("Cache"), &["cache.max_folders", "cache.max_entries"]),
+            group(noop("History"), &["history.enabled", "history.keep_days"]),
             group(noop("Drawing"), &["service.renderer"]),
         ],
     },
@@ -212,6 +216,8 @@ const TITLES: &[(&str, &str)] = &[
     ("cache.max_folders", noop("Cached folders")),
     ("cache.max_entries", noop("Cached entries")),
     ("service.renderer", noop("Renderer")),
+    ("history.enabled", noop("Keep a history")),
+    ("history.keep_days", noop("Days to keep")),
 ];
 
 const ICONS: &[(&str, &str)] = &[

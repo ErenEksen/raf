@@ -229,6 +229,18 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         "Show the Devices section in the sidebar.",
     ),
     (
+        "history.enabled",
+        Kind::Bool,
+        Preset::Bool(true),
+        "Keep a history of file operations on disk, so any of them can be undone later, even after a restart.",
+    ),
+    (
+        "history.keep_days",
+        int(1, 90),
+        Preset::Int(7),
+        "Days that finished file operations stay in the history.",
+    ),
+    (
         "service.renderer",
         Kind::Choice(renderer::NAMES),
         Preset::Text("cairo"),

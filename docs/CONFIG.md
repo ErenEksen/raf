@@ -92,6 +92,8 @@ restart for it.
 | `sidebar.devices` | boolean | `true` | Show the Devices section |
 | `sidebar.order` | list of names | the order above | Order of the places: `home`, `desktop`, `downloads`, `templates`, `public`, `documents`, `music`, `pictures`, `videos`, `bookmarks`, `trash`; names you leave out keep their place at the end |
 | `sidebar.pinned` | list of folders | `[]` | Folders pinned to the sidebar, as full paths, `~/...` or URIs. A folder that cannot be reached, such as one on a network share that is down, is hidden until it answers again |
+| `history.enabled` | boolean | `true` | Keep a history of file operations on disk; see [History](#history) |
+| `history.keep_days` | 1 to 90 | `7` | Days a finished operation stays in the history |
 | `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
 
 ## Renderer
@@ -124,6 +126,39 @@ Measured on one desktop (Ryzen 7 7800X3D, RTX 3060), paging through a folder of
 Neither renderer grew during that run. At 3840×2160 `cairo` is close to the 16 ms a
 60 Hz frame allows, so if paging stutters on a 4K or high refresh rate screen, set
 `renderer = "gl"`.
+
+## History
+
+Every copy, move, link, rename, trash, restore, delete, compress and convert that
+finishes goes into a history. The History button in the toolbar, or
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd>, lists it newest first, grouped by day,
+with an Undo button on each step that can still be undone. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+undoes the newest step that is not undone yet, also after a restart.
+
+Raf keeps the history in `$XDG_STATE_HOME/raf/history` (`~/.local/state/raf/history`
+when `XDG_STATE_HOME` is unset), a TOML file it replaces whole on every change. It
+holds the last 200 steps from the last `history.keep_days` days. A file it cannot read
+counts as an empty history.
+
+`history.enabled = false` writes nothing to disk and deletes the file; the toolbar
+button and the key go away, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the last 20 steps of
+the running service, as before there was a history.
+
+Undo is careful about steps that are older than the files around them. Before it
+starts, it checks that everything is still as the step left it, and refuses with a
+message in the status bar when it is not, instead of undoing half:
+
+- A move or rename goes back only when the moved item is still where it went and its
+  old place is free. A rename of many items at once is one step, judged by where each
+  item ended up: names the batch swapped count as free.
+- A trashed item comes back only while it is still in the trash and nothing has taken
+  its old name.
+- Undoing a copy, link, new file, archive, conversion or restore moves what it made
+  to the trash, and only when that is unchanged: Raf records the size, the number of
+  files and the newest modification time when the step finishes, and compares them.
+  An item that changed since keeps its place, and the step shows Changed since
+  instead of Undo.
+- Delete for good cannot be undone and has no Undo button.
 
 ## Language
 
@@ -162,6 +197,7 @@ toggle_hidden = []
 | `up` | `<Alt>Up` |
 | `home` | `<Alt>Home` |
 | `undo` | `<Control>z` |
+| `history` | `<Control><Alt>z` |
 | `copy` | `<Control>c` |
 | `cut` | `<Control>x` |
 | `paste` | `<Control>v` |

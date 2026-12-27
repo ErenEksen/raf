@@ -1070,3 +1070,90 @@ textview.raf-preview-text > text selection {
 window.raf-preview video {
   border-radius: var(--raf-radius);
 }
+
+popover.raf-history > contents {
+  background-color: var(--raf-raised);
+  border: 1px solid var(--raf-edge);
+  border-radius: calc(var(--raf-radius) + 4px);
+  padding: 4px;
+}
+
+popover.raf-history scrolledwindow,
+popover.raf-history viewport {
+  background: none;
+}
+
+.raf-history-title {
+  color: var(--raf-bright);
+  font-weight: 600;
+  padding: 6px 10px 4px 10px;
+}
+
+.raf-history-day {
+  color: var(--raf-dim);
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  margin: 10px 0 2px 0;
+  padding: 0 10px 4px 10px;
+  border-bottom: 1px solid var(--raf-rule);
+}
+
+.raf-history-row {
+  border-radius: var(--raf-radius);
+  padding: 5px 6px 5px 10px;
+  min-height: 34px;
+}
+
+.raf-history-row:hover {
+  background-color: var(--raf-hover);
+}
+
+.raf-history-icon {
+  color: var(--raf-dim);
+}
+
+.raf-history-text {
+  color: var(--raf-text);
+}
+
+.raf-history-time {
+  color: var(--raf-dim);
+  font-size: 0.85em;
+}
+
+.raf-history-row.undone .raf-history-text {
+  color: var(--raf-dim);
+  text-decoration: line-through;
+}
+
+.raf-history-state {
+  color: var(--raf-dim);
+  font-size: 0.85em;
+  padding: 0 8px;
+}
+
+button.raf-history-undo {
+  background: none;
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+  box-shadow: none;
+  color: var(--raf-accent);
+  font-size: 0.9em;
+  min-height: 24px;
+  padding: 0 10px;
+}
+
+button.raf-history-undo:hover {
+  background-color: color-mix(in srgb, var(--raf-accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--raf-accent) 60%, var(--raf-edge));
+}
+
+button.raf-history-undo:disabled {
+  opacity: 0.5;
+}
+
+.raf-history-empty {
+  color: var(--raf-dim);
+  padding: 24px 16px;
+}

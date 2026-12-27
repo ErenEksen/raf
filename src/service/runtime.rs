@@ -19,12 +19,18 @@ pub struct Runtime {
 impl Runtime {
     pub fn new(config: Config, folders: FolderCache, home: gio::File) -> Self {
         let places = Places::new(&home, &config.sidebar);
+        let operations: Rc<Operations> = Rc::default();
+        operations.keep_history(
+            config.history.enabled,
+            config.history.keep_days,
+            crate::operations::history::file_path(),
+        );
         Self {
             config: RefCell::new(Rc::new(config)),
             folders,
             places,
             home,
-            operations: Rc::default(),
+            operations,
         }
     }
 

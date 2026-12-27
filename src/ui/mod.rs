@@ -5,6 +5,7 @@ mod conflict;
 pub mod desktop;
 mod dnd;
 mod edit;
+mod history;
 mod icons;
 pub mod location;
 mod pins;

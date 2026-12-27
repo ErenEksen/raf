@@ -33,6 +33,7 @@ current, so going back to a folder shows it at once.
 - **Tabs**, a **split view** (F3) and full **keyboard navigation**, with type-to-jump.
 - **Quick preview** with Space: pictures, videos, sound, the first page of a PDF, text files and folders, stepping through them with the arrow keys.
 - **Opens files** with their default application.
+- **A history of file operations** (Ctrl+Alt+Z) that survives a restart, where any step can be undone, not only the last; it can be turned off.
 - **"Show in folder"** from browsers and other apps, through `org.freedesktop.FileManager1`.
 - **Configurable**: one TOML file for views, sorting, keys and colours, applied the moment you save it.
 - **Light and dark**, in the colours of your GTK theme by default, or with six colour palettes, your own palette files, colour tokens and your own GTK CSS, and an icon theme of its own if you want one.

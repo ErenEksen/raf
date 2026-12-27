@@ -1032,3 +1032,175 @@ msgstr "Değiştirilme: {time}"
 
 msgid "There are too many items to count them all."
 msgstr "Hepsini saymak için çok fazla öğe var."
+
+msgid "{name} is no longer where it was, so this cannot be undone"
+msgstr "{name} artık eski yerinde değil, bu yüzden geri alınamaz"
+
+msgid "Something named {name} is already in its old place, so this cannot be undone"
+msgstr "Eski yerinde zaten {name} adında bir şey var, bu yüzden geri alınamaz"
+
+msgid "{name} has changed since, so Raf leaves it alone"
+msgstr "{name} o zamandan beri değişti, Raf ona dokunmuyor"
+
+msgid "{name} is no longer in the trash, so this cannot be undone"
+msgstr "{name} artık çöpte değil, bu yüzden geri alınamaz"
+
+msgid "January"
+msgstr "Ocak"
+
+msgid "February"
+msgstr "Şubat"
+
+msgid "March"
+msgstr "Mart"
+
+msgid "April"
+msgstr "Nisan"
+
+msgid "May"
+msgstr "Mayıs"
+
+msgid "June"
+msgstr "Haziran"
+
+msgid "July"
+msgstr "Temmuz"
+
+msgid "August"
+msgstr "Ağustos"
+
+msgid "September"
+msgstr "Eylül"
+
+msgid "October"
+msgstr "Ekim"
+
+msgid "November"
+msgstr "Kasım"
+
+msgid "December"
+msgstr "Aralık"
+
+msgid "Copied {name} to {folder}"
+msgstr "{name}, {folder} klasörüne kopyalandı"
+
+msgid "Copied {count} item to {folder}"
+msgid_plural "Copied {count} items to {folder}"
+msgstr[0] "{count} öğe {folder} klasörüne kopyalandı"
+
+msgid "Moved {name} to {folder}"
+msgstr "{name}, {folder} klasörüne taşındı"
+
+msgid "Moved {count} item to {folder}"
+msgid_plural "Moved {count} items to {folder}"
+msgstr[0] "{count} öğe {folder} klasörüne taşındı"
+
+msgid "Linked {name} in {folder}"
+msgstr "{name} için {folder} klasöründe bağlantı oluşturuldu"
+
+msgid "Linked {count} item in {folder}"
+msgid_plural "Linked {count} items in {folder}"
+msgstr[0] "{count} öğe için {folder} klasöründe bağlantı oluşturuldu"
+
+msgid "Moved {name} to the trash"
+msgstr "{name} çöpe taşındı"
+
+msgid "Moved {count} item to the trash"
+msgid_plural "Moved {count} items to the trash"
+msgstr[0] "{count} öğe çöpe taşındı"
+
+msgid "Restored {name} from the trash"
+msgstr "{name} çöpten geri yüklendi"
+
+msgid "Restored {count} item from the trash"
+msgid_plural "Restored {count} items from the trash"
+msgstr[0] "{count} öğe çöpten geri yüklendi"
+
+msgid "Put {name} back"
+msgstr "{name} yerine geri kondu"
+
+msgid "Put {count} item back"
+msgid_plural "Put {count} items back"
+msgstr[0] "{count} öğe yerine geri kondu"
+
+msgid "Created {result} in {folder}"
+msgstr "{folder} klasöründe {result} oluşturuldu"
+
+msgid "Created {count} item in {folder}"
+msgid_plural "Created {count} items in {folder}"
+msgstr[0] "{folder} klasöründe {count} öğe oluşturuldu"
+
+msgid "Compressed {name} into {result}"
+msgstr "{name}, {result} olarak sıkıştırıldı"
+
+msgid "Compressed {count} item into {result}"
+msgid_plural "Compressed {count} items into {result}"
+msgstr[0] "{count} öğe {result} olarak sıkıştırıldı"
+
+msgid "Converted {name} to {result}"
+msgstr "{name}, {result} olarak dönüştürüldü"
+
+msgid "Converted {count} item in {folder}"
+msgid_plural "Converted {count} items in {folder}"
+msgstr[0] "{folder} klasöründe {count} öğe dönüştürüldü"
+
+msgid "Renamed {name} to {new}"
+msgstr "{name} adı {new} olarak değiştirildi"
+
+msgid "Renamed {count} item"
+msgid_plural "Renamed {count} items"
+msgstr[0] "{count} öğenin adı değiştirildi"
+
+msgid "Deleted {name} for good"
+msgstr "{name} kalıcı olarak silindi"
+
+msgid "Deleted {count} item for good"
+msgid_plural "Deleted {count} items for good"
+msgstr[0] "{count} öğe kalıcı olarak silindi"
+
+msgid "Today"
+msgstr "Bugün"
+
+msgid "Yesterday"
+msgstr "Dün"
+
+msgid "{month} {day}"
+msgstr "{day} {month}"
+
+msgid "{month} {day}, {year}"
+msgstr "{day} {month} {year}"
+
+msgid "Just now"
+msgstr "Az önce"
+
+msgid "{count} minute ago"
+msgid_plural "{count} minutes ago"
+msgstr[0] "{count} dakika önce"
+
+msgid "{count} hour ago"
+msgid_plural "{count} hours ago"
+msgstr[0] "{count} saat önce"
+
+msgid "No file operations yet"
+msgstr "Henüz dosya işlemi yok"
+
+msgid "Undone"
+msgstr "Geri alındı"
+
+msgid "Can't undo"
+msgstr "Geri alınamaz"
+
+msgid "History"
+msgstr "Geçmiş"
+
+msgid "Keep a history"
+msgstr "Geçmişi tut"
+
+msgid "Days to keep"
+msgstr "Saklanacak gün"
+
+msgid "Keep a history of file operations on disk, so any of them can be undone later, even after a restart."
+msgstr "Dosya işlemlerinin geçmişini diskte tutar; böylece herhangi biri sonradan, yeniden başlatmadan sonra bile geri alınabilir."
+
+msgid "Days that finished file operations stay in the history."
+msgstr "Biten dosya işlemlerinin geçmişte kalacağı gün sayısı."

@@ -69,6 +69,12 @@ pub const ACTIONS: &[KeyAction] = &[
         "Undo the last copy, move, link, rename or trash.",
     ),
     key(
+        "history",
+        "win.history",
+        &["<Control><Alt>z"],
+        "Show the history of file operations, where any of them can be undone.",
+    ),
+    key(
         "copy",
         "win.copy",
         &["<Control>c"],

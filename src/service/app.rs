@@ -388,6 +388,13 @@ impl Service {
         self.runtime
             .folders
             .set_limits(current.cache.max_folders, current.cache.max_entries);
+        if previous.history != current.history {
+            self.runtime.operations.keep_history(
+                current.history.enabled,
+                current.history.keep_days,
+                crate::operations::history::file_path(),
+            );
+        }
         let spare = self.spare.borrow().clone();
         if let Some(spare) = &spare {
             spare

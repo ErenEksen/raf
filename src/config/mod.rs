@@ -110,6 +110,12 @@ pub struct ServiceConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryConfig {
+    pub enabled: bool,
+    pub keep_days: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyBinding {
     pub action: &'static str,
     pub accelerators: Vec<String>,
@@ -125,6 +131,7 @@ pub struct Config {
     pub window: WindowConfig,
     pub sidebar: SidebarConfig,
     pub service: ServiceConfig,
+    pub history: HistoryConfig,
     pub keys: Vec<KeyBinding>,
     pub theme: Theme,
 }
@@ -244,6 +251,10 @@ impl Config {
             },
             service: ServiceConfig {
                 renderer: Renderer::from_name(read.text("service.renderer")),
+            },
+            history: HistoryConfig {
+                enabled: read.flag("history.enabled"),
+                keep_days: read.number("history.keep_days"),
             },
             keys: keys::ACTIONS
                 .iter()

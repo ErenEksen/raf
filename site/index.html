@@ -402,6 +402,8 @@ pinned = ["~/Projects", "/srv/media"]</pre></div></div>
     <h3 id="drag-safety">Nothing half-finished</h3>
     <p>A copy is written to a hidden <code>.name.raf-partial</code> next to the target and renamed when it is complete, so a cancelled or failed copy leaves no broken file. A move to another drive copies first and deletes the original only after the copy is whole. The status bar shows progress, speed and time left, with a button to stop.</p>
     <p><kbd>Ctrl</kbd> <kbd>Z</kbd> undoes the last operation: a copy goes to the trash, a move or a link goes back, a file sent to the trash comes back out.</p>
+    <h3 id="drag-history">History</h3>
+    <p>Every finished operation goes into a history that survives a restart. The clock button in the toolbar, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Z</kbd>, lists it by day, newest first, with an <b>Undo</b> button on each step that can still be undone, not only the last. Before undoing, Raf checks that the files are still as the step left them and refuses with a message otherwise: a moved file must still be where it went, its old place must be free, a trashed file must still be in the trash, and a copy, archive or conversion goes to the trash only if it has not changed since. Delete for good cannot be undone. The history lives in <code>~/.local/state/raf/history</code>, keeps 200 steps for <a href="#cfg-history-keep_days"><code>history.keep_days</code></a> days, and <a href="#cfg-history-enabled"><code>history.enabled</code></a> turns it off.</p>
     <p>A link dragged from a browser is downloaded into the folder. Dragged text becomes <code>Dropped text.txt</code>.</p>
   </section>
 
@@ -543,6 +545,7 @@ pinned = ["~/Projects", "/srv/media"]</pre></div></div>
         <tr><td><kbd>Alt</kbd> <kbd>↑</kbd></td><td>parent folder</td></tr>
         <tr><td><kbd>Alt</kbd> <kbd>Home</kbd></td><td>home folder</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>undo the last file operation</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Z</kbd></td><td>history of file operations</td></tr>
         <tr><td><kbd>F5</kbd></td><td>reload</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>edit the location</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>H</kbd></td><td>show or hide hidden files</td></tr>
@@ -624,6 +627,11 @@ accent = "#88c0c8"</pre></div>
       <div class="setting" id="cfg-window-width"><div class="k"><code>window.width</code><span class="def">default <code>960</code></span><span class="vals">320 to 7680</span></div><div class="d"><p>Width of a new window, in pixels.</p></div></div>
       <div class="setting" id="cfg-window-height"><div class="k"><code>window.height</code><span class="def">default <code>640</code></span><span class="vals">240 to 4320</span></div><div class="d"><p>Height of a new window, in pixels.</p></div></div>
     </div>
+    <div class="cfg-group" id="cfg-history">
+      <div class="cfg-head"><h3>History</h3><span><code>[history]</code></span></div>
+      <div class="setting" id="cfg-history-enabled"><div class="k"><code>history.enabled</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>Keep a <a href="#drag-history">history of file operations</a> on disk, so any of them can be undone later, even after a restart. <code>false</code> writes nothing, deletes the file and hides the History button; <kbd>Ctrl</kbd> <kbd>Z</kbd> then undoes the last 20 steps of the running service.</p></div></div>
+      <div class="setting" id="cfg-history-keep_days"><div class="k"><code>history.keep_days</code><span class="def">default <code>7</code></span><span class="vals">1 to 90</span></div><div class="d"><p>Days a finished operation stays in the history. It also never holds more than 200.</p></div></div>
+    </div>
     <div class="cfg-group" id="cfg-service">
       <div class="cfg-head"><h3>Service</h3><span><code>[service]</code></span></div>
       <div class="setting" id="cfg-service-renderer"><div class="k"><code>service.renderer</code><span class="def">default <code>"cairo"</code></span><span class="vals"><code>"cairo"</code> <code>"gl"</code> <code>"vulkan"</code> <code>"auto"</code></span></div><div class="d"><p>What GTK draws with. <code>"cairo"</code> draws on the CPU and uses the least memory; <code>"gl"</code> and <code>"vulkan"</code> draw on the GPU; <code>"auto"</code> lets GTK choose. Read when the service starts, so run <code>raf quit</code> after a change. <code>GSK_RENDERER</code> in the environment wins. See <a href="#service-memory">Memory</a>.</p></div></div>
@@ -668,6 +676,7 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>up</code></td><td><code>&lt;Alt&gt;Up</code></td></tr>
         <tr><td><code>home</code></td><td><code>&lt;Alt&gt;Home</code></td></tr>
         <tr><td><code>undo</code></td><td><code>&lt;Control&gt;z</code></td></tr>
+        <tr><td><code>history</code></td><td><code>&lt;Control&gt;&lt;Alt&gt;z</code></td></tr>
         <tr><td><code>copy</code></td><td><code>&lt;Control&gt;c</code></td></tr>
         <tr><td><code>cut</code></td><td><code>&lt;Control&gt;x</code></td></tr>
         <tr><td><code>paste</code></td><td><code>&lt;Control&gt;v</code></td></tr>
@@ -822,6 +831,7 @@ raf config set language de</pre></div></div>
             <li>An icon theme for Raf alone with <a href="#cfg-theme-icon_theme"><code>theme.icon_theme</code></a>, picked in Preferences under Appearance from the themes installed; <code>"system"</code> keeps following the desktop.</li>
             <li>Rename many items at once: <kbd>F2</kbd> with several selected opens their names one per line, with find and replace, numbering, a preview of every change, and one undo for all of them.</li>
             <li><a href="#tabs-preview">Quick preview</a>: <kbd>Space</kbd> shows the selected picture, video, sound, PDF page, text file or folder over the window, and the arrow keys step through the folder.</li>
+            <li>A <a href="#drag-history">history of file operations</a> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd>) that survives a restart: undo any step, not only the last, after Raf checks that nothing changed since. <a href="#cfg-history-enabled"><code>history.enabled</code></a> turns it off.</li>
             <li><a href="#tabs-split">Split view</a>: <kbd>F3</kbd> splits a tab into two panes, and <kbd>F3</kbd> again closes the other one.</li>
             <li>The <a href="#theme-palettes"><code>system</code> palette</a>, now the default: Raf takes its colours from the GTK theme, such as the KDE colour scheme or Adwaita, and follows it as it changes. Without a theme it looks like graphite, the previous default.</li>
             <li>Rename with <kbd>F2</kbd>, move to the trash with <kbd>Delete</kbd>, delete for good with <kbd>Shift</kbd>+<kbd>Delete</kbd> after asking, and copy, cut and paste with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd>, also between Raf and other file managers. The same actions are in the right-click menu.</li>
