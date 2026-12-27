@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <style>path, rect { fill: #b5791a; } @media (prefers-color-scheme: dark) { path, rect { fill: #e5ae52; } }</style>
+  <path d="M5 8 H18 L22 13 H43 V18 H5 Z"/>
+  <rect x="5" y="22" width="38" height="5"/>
+  <rect x="5" y="31" width="38" height="5"/>
+</svg>
