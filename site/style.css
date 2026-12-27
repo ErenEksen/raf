@@ -913,3 +913,23 @@ footer.foot-note .mark .logo-light { display: none; }
 .kb-mock .demo { display: block; width: 100%; height: auto; }
 .kb-mock { max-width: 900px; margin-left: auto; margin-right: auto; }
 .kb-mock { max-width: 960px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #0b0b0d; box-shadow: 0 24px 48px -16px rgba(0, 0, 0, .35); }
+.foot-bottom { padding-bottom: 0; }
+.foot-word { width: fit-content; margin: .05em auto -0.2em; padding: 0 .08em;
+  --wm: color-mix(in srgb, var(--bright) 5%, transparent);
+  --wm-hi: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: transparent;
+  background: linear-gradient(105deg, var(--wm) 0 43%, var(--wm-hi) 50%, var(--wm) 57% 100%) 120% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  animation: foot-shine 7s ease-in-out 1s infinite; }
+@keyframes foot-shine { 0% { background-position: 120% 0; } 45%, 100% { background-position: -20% 0; } }
+@media (prefers-reduced-motion: reduce) { .foot-word { animation: none; } }
+.foot-bottom { padding-bottom: 24px; }
+.foot-top, .foot-bottom { position: relative; z-index: 1; }
+body.home footer.foot-note > .foot-word, footer.foot-note > .foot-word { position: absolute; z-index: 0; left: 50%; top: 50%; margin: 0; max-width: none; transform: translate(-50%, -56%); font-size: clamp(160px, 26vw, 340px); background-position: 100% 0; animation-name: foot-shine-full; }
+@keyframes foot-shine-full { 0% { background-position: 100% 0; } 45%, 100% { background-position: 0% 0; } }
+footer.foot-note > .foot-word { padding: .12em .1em .22em; line-height: .8; transform: translate(-50%, -42%); --wm-hi: color-mix(in srgb, var(--accent) 30%, transparent); }
+footer.foot-note > .foot-word { color: var(--wm); background: none; -webkit-background-clip: border-box; background-clip: border-box; animation: none; }
+footer.foot-note > .foot-word::after { content: "raf"; position: absolute; inset: 0; padding: inherit; color: transparent;
+  background: linear-gradient(105deg, transparent 0 43%, var(--wm-hi) 50%, transparent 57% 100%) 100% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; animation: foot-shine-full 7s ease-in-out 1s infinite; }
+@media (prefers-reduced-motion: reduce) { footer.foot-note > .foot-word::after { display: none; } }
