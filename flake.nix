@@ -43,6 +43,14 @@
           '';
 
           postInstall = ''
+            export GDK_PIXBUF_MODULE_FILE="${
+              pkgs.gnome._gdkPixbufCacheBuilder_DO_NOT_USE {
+                extraLoaders = [
+                  pkgs.librsvg
+                  pkgs.webp-pixbuf-loader
+                ];
+              }
+            }"
             install -Dm644 data/dev.erencan.Raf.desktop $out/share/applications/dev.erencan.Raf.desktop
             install -Dm644 data/dev.erencan.Raf.service.in $out/share/dbus-1/services/dev.erencan.Raf.service
             install -Dm644 data/org.freedesktop.FileManager1.service.in $out/share/dbus-1/services/org.freedesktop.FileManager1.service

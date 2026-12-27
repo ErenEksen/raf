@@ -364,7 +364,7 @@ fn frames_of(
             break;
         };
         moment += Duration::from_millis(u64::from(held));
-        frames.advance(moment);
+        frames.advance(moment + Duration::from_millis(1));
     }
     if decoded.len() > 1 {
         decoded
