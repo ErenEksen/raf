@@ -909,3 +909,6 @@ footer.foot-note .mark .logo-light { display: none; }
 }
 .foot-word { color: color-mix(in srgb, var(--bright) 5%, transparent); -webkit-text-stroke: 0; }
 .foot-word::first-letter { -webkit-text-stroke: 0; }
+.kb-mock { padding: 0; overflow: hidden; background: #1a150e; }
+.kb-mock .demo { display: block; width: 100%; height: auto; }
+.kb-mock { max-width: 900px; margin-left: auto; margin-right: auto; }
