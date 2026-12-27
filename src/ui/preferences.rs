@@ -62,7 +62,12 @@ const PAGES: &[PageSpec] = &[
         groups: &[
             group(
                 noop("Layout"),
-                &["view.default", "view.show_hidden", "view.folders_first"],
+                &[
+                    "view.default",
+                    "view.typing",
+                    "view.show_hidden",
+                    "view.folders_first",
+                ],
             ),
             group(
                 noop("Icons"),

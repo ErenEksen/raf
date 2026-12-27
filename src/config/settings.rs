@@ -50,6 +50,7 @@ pub const SORT_ORDERS: &[&str] = &["ascending", "descending"];
 pub const APPEARANCES: &[&str] = &["auto", "light", "dark"];
 pub const THEME_VARIANTS: [&str; 2] = ["light", "dark"];
 pub const DENSITIES: &[&str] = &["modern", "compact"];
+pub const TYPING_MODES: &[&str] = &["select", "filter"];
 pub const MODERN: &str = "modern";
 pub const COMPACT: &str = "compact";
 
@@ -94,6 +95,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         Kind::Choice(DENSITIES),
         Preset::Text(MODERN),
         "How roomy the windows look: \"modern\" is airy with rounded selections; \"compact\" is the denser look Raf had before.",
+    ),
+    (
+        "view.typing",
+        Kind::Choice(TYPING_MODES),
+        Preset::Text("select"),
+        "What typing in a folder does: \"select\" jumps to the first name that starts with it; \"filter\" shows only the names that contain it.",
     ),
     (
         "view.show_hidden",

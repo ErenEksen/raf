@@ -9,9 +9,10 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
-use crate::config::{Config, ViewMode};
+use crate::config::{Config, Typing, ViewMode};
 use crate::diagnostics::timing;
-use crate::folder::entry_list::EntryListModel;
+use crate::folder::entry::Entry;
+use crate::folder::entry_list::{EntryListModel, Filter};
 use crate::folder::folders::{Folder, FolderEvent, LoadState, ObserverId};
 use crate::folder::sorting::SortSpec;
 use crate::locale::{fill, tr, tr_n};
@@ -60,6 +61,8 @@ pub struct Tab {
     active: Cell<bool>,
     awaits_first_rows: Cell<bool>,
     typeahead: RefCell<Typeahead>,
+    filter: RefCell<String>,
+    filter_typed_at: Cell<Option<Instant>>,
     notice: RefCell<Option<String>>,
     changed: RefCell<Option<Rc<dyn Fn()>>>,
     _live: crate::diagnostics::census::TabCount,
@@ -117,11 +120,14 @@ impl Tab {
             active: Cell::new(true),
             awaits_first_rows: Cell::new(false),
             typeahead: RefCell::default(),
+            filter: RefCell::default(),
+            filter_typed_at: Cell::new(None),
             notice: RefCell::default(),
             changed: RefCell::default(),
         });
         this.replace(Rc::downgrade(&tab));
         tab.connect_list_signals();
+        tab.stack.add_controller(tab.empty_view_keys());
         tab.accept_drops();
         tab.set_view_mode(view_mode);
         tab.show_folder(location, Vec::new());
@@ -727,6 +733,24 @@ impl Tab {
         keys
     }
 
+    fn empty_view_keys(self: &Rc<Self>) -> gtk::EventControllerKey {
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = tab)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, modifiers| {
+                if tab.stack.has_focus() {
+                    tab.handle_key(key, modifiers)
+                } else {
+                    glib::Propagation::Proceed
+                }
+            }
+        ));
+        keys
+    }
+
     fn grid_view(self: &Rc<Self>) -> &gtk::GridView {
         self.grid_view.get_or_init(|| {
             let grid = views::build_grid_view(&self.runtime, &self.hooks);
@@ -810,6 +834,15 @@ impl Tab {
         let selected = self.selection.selection().size();
         let values: [(&str, &dyn std::fmt::Display); 2] =
             [("count", &shown), ("selected", &selected)];
+        let filter = self.filter.borrow();
+        if !filter.is_empty() {
+            let text = tr_n(
+                "{count} item matches “{filter}” · Esc shows all",
+                "{count} items match “{filter}” · Esc shows all",
+                shown.into(),
+            );
+            return fill(text, &[("count", &shown), ("filter", &filter.as_str())]);
+        }
         let text = match self.folder().map(|folder| folder.state()) {
             Some(LoadState::Failed(_)) => return String::new(),
             Some(LoadState::Loading) => tr_n(
@@ -836,6 +869,12 @@ impl Tab {
     fn show_folder(self: &Rc<Self>, location: &gio::File, selection: Vec<OsString>) {
         self.unsubscribe();
         let folder = self.runtime.folders.open(location);
+        self.filter.borrow_mut().clear();
+        self.filter_typed_at.set(None);
+        if self.model.is_filtered() {
+            self.model.set_filter(None, &[]);
+        }
+        self.stack.set_focusable(false);
         let observer = folder.observe(glib::clone!(
             #[weak(rename_to = tab)]
             self,
@@ -1024,6 +1063,12 @@ impl Tab {
     }
 
     pub fn apply_config(self: &Rc<Self>, previous: &Config, current: &Config) {
+        if previous.view.typing != current.view.typing {
+            self.typeahead.borrow_mut().clear();
+            if !self.filter.borrow().is_empty() {
+                self.clear_filter();
+            }
+        }
         if previous.view.default != current.view.default {
             self.set_view_mode(current.view.default);
         }
@@ -1190,6 +1235,9 @@ impl Tab {
             return glib::Propagation::Proceed;
         }
         let now = Instant::now();
+        if self.runtime.config().view.typing == Typing::Filter {
+            return self.handle_filter_key(key, now);
+        }
         if key == gdk::Key::BackSpace {
             let edited = self.typeahead.borrow_mut().pop(now).map(str::to_string);
             match edited {
@@ -1217,8 +1265,108 @@ impl Tab {
         }
     }
 
+    fn handle_filter_key(self: &Rc<Self>, key: gdk::Key, now: Instant) -> glib::Propagation {
+        let empty = self.filter.borrow().is_empty();
+        if key == gdk::Key::BackSpace {
+            if empty {
+                self.go_up();
+            } else {
+                self.filter.borrow_mut().pop();
+                self.filter_typed_at.set(Some(now));
+                self.apply_filter();
+            }
+            return glib::Propagation::Stop;
+        }
+        if key == gdk::Key::Escape {
+            if empty {
+                return glib::Propagation::Proceed;
+            }
+            self.clear_filter();
+            return glib::Propagation::Stop;
+        }
+        match key.to_unicode() {
+            Some(character) if self.extend_filter(character, now) => glib::Propagation::Stop,
+            _ => glib::Propagation::Proceed,
+        }
+    }
+
+    fn extend_filter(&self, character: char, now: Instant) -> bool {
+        let empty = self.filter.borrow().is_empty();
+        if character.is_control() || (empty && character.is_whitespace()) {
+            return false;
+        }
+        self.filter.borrow_mut().push(character);
+        self.filter_typed_at.set(Some(now));
+        self.apply_filter();
+        true
+    }
+
+    fn some_name_contains(&self, character: char) -> bool {
+        let mut wanted = self.filter.borrow().clone();
+        wanted.push(character);
+        let wanted = typeahead::loosened(&wanted);
+        (0..self.model.n_items()).any(|position| {
+            self.model.entry_at(position).is_some_and(|object| {
+                typeahead::contains_loosely(&object.entry().display_name(), &wanted)
+            })
+        })
+    }
+
+    fn chosen_name(&self) -> Option<OsString> {
+        let chosen = self.selection.selection();
+        if chosen.is_empty() {
+            return None;
+        }
+        let object = self.model.entry_at(chosen.minimum())?;
+        Some(object.entry().file_name().to_os_string())
+    }
+
+    fn apply_filter(&self) {
+        let kept = self.chosen_name();
+        let wanted = typeahead::loosened(&self.filter.borrow());
+        let filter = (!wanted.is_empty()).then(|| {
+            Rc::new(move |entry: &Entry| {
+                typeahead::contains_loosely(&entry.display_name(), &wanted)
+            }) as Filter
+        });
+        match self.folder() {
+            Some(folder) => self.model.set_filter(filter, &folder.entries()),
+            None => self.model.set_filter(filter, &[]),
+        }
+        let position = kept
+            .and_then(|name| self.model.position_of_name(&name))
+            .or((self.model.n_items() > 0).then_some(0));
+        match position {
+            Some(position) => {
+                let flags = gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT;
+                self.scroll_to(position, flags);
+                self.stack.set_focusable(false);
+            }
+            None => {
+                self.stack.set_focusable(true);
+                self.stack.grab_focus();
+            }
+        }
+        self.notify_changed();
+    }
+
+    fn clear_filter(&self) {
+        self.filter.borrow_mut().clear();
+        self.filter_typed_at.set(None);
+        self.apply_filter();
+    }
+
     pub fn continue_typeahead(&self, character: char) -> bool {
         let now = Instant::now();
+        if self.runtime.config().view.typing == Typing::Filter {
+            let recent = self.filter_typed_at.get().is_some_and(|typed| {
+                now.duration_since(typed) < typeahead::PAUSE_THAT_STARTS_A_NEW_SEARCH
+            });
+            return recent
+                && !self.filter.borrow().is_empty()
+                && self.some_name_contains(character)
+                && self.extend_filter(character, now);
+        }
         if !self.typeahead.borrow().is_active(now) {
             return false;
         }

@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-const PAUSE_THAT_STARTS_A_NEW_SEARCH: Duration = Duration::from_secs(1);
+pub const PAUSE_THAT_STARTS_A_NEW_SEARCH: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub struct Typeahead {
@@ -50,6 +50,14 @@ fn loose(character: char) -> Option<char> {
         'ı' | 'İ' | 'I' => Some('i'),
         other => other.to_lowercase().next(),
     }
+}
+
+pub fn loosened(text: &str) -> String {
+    text.chars().filter_map(loose).collect()
+}
+
+pub fn contains_loosely(name: &str, wanted: &str) -> bool {
+    wanted.is_empty() || loosened(name).contains(wanted)
 }
 
 pub fn starts_loosely(key: &str, typed: &str) -> bool {
@@ -185,5 +193,14 @@ mod tests {
         assert_eq!(search.pop(now), Some("a"));
         assert_eq!(search.pop(now), Some(""));
         assert_eq!(search.pop(now), None);
+    }
+
+    #[test]
+    fn filtering_matches_anywhere_in_the_name_and_ignores_case() {
+        assert!(contains_loosely("Holiday 2024.png", &loosened("2024")));
+        assert!(contains_loosely("Holiday 2024.png", &loosened("PNG")));
+        assert!(contains_loosely("ISTANBUL.jpg", &loosened("istanbul")));
+        assert!(!contains_loosely("notes.txt", &loosened("png")));
+        assert!(contains_loosely("anything", ""));
     }
 }

@@ -19,6 +19,7 @@ mod imp {
         pub items: RefCell<Vec<EntryObject>>,
         pub spec: Cell<SortSpec>,
         pub show_hidden: Cell<bool>,
+        pub filter: RefCell<Option<super::Filter>>,
         _live: crate::diagnostics::census::ListModelCount,
     }
 
@@ -53,6 +54,8 @@ glib::wrapper! {
     pub struct EntryListModel(ObjectSubclass<imp::EntryListModel>) @implements gio::ListModel;
 }
 
+pub type Filter = std::rc::Rc<dyn Fn(&crate::folder::entry::Entry) -> bool>;
+
 fn as_count(length: usize) -> u32 {
     u32::try_from(length).unwrap_or(u32::MAX)
 }
@@ -80,9 +83,11 @@ impl EntryListModel {
 
     fn visible(&self, source: &[EntryObject]) -> Vec<EntryObject> {
         let show_hidden = self.show_hidden();
+        let filter = self.imp().filter.borrow().clone();
         source
             .iter()
             .filter(|object| show_hidden || !object.entry().is_hidden())
+            .filter(|object| filter.as_ref().is_none_or(|keep| keep(object.entry())))
             .cloned()
             .collect()
     }
@@ -95,6 +100,15 @@ impl EntryListModel {
         if removed > 0 || added > 0 {
             self.items_changed(0, as_count(removed), as_count(added));
         }
+    }
+
+    pub fn is_filtered(&self) -> bool {
+        self.imp().filter.borrow().is_some()
+    }
+
+    pub fn set_filter(&self, filter: Option<Filter>, source: &[EntryObject]) {
+        self.imp().filter.replace(filter);
+        self.reset(source);
     }
 
     pub fn configure(&self, spec: SortSpec, show_hidden: bool, source: &[EntryObject]) {
@@ -257,5 +271,21 @@ mod tests {
         assert_eq!(model.position_of_name(OsStr::new("bravo")), None);
         assert_eq!(model.sort_key_at(2).as_deref(), Some("bravo"));
         assert_eq!(model.sort_key_at(3), None);
+    }
+
+    #[test]
+    fn a_filter_keeps_only_what_it_accepts_including_later_batches() {
+        let model = EntryListModel::new(SortSpec::default(), false);
+        let source = objects(&["report.pdf", "photo.png", "notes.txt", ".hidden.png"]);
+        model.reset(&source);
+        let keep: Filter = std::rc::Rc::new(|entry| entry.display_name().contains("p"));
+        model.set_filter(Some(keep), &source);
+        assert!(model.is_filtered());
+        assert_eq!(names(&model), ["photo.png", "report.pdf"]);
+        model.append(&objects(&["paper.md", "zebra"]));
+        assert_eq!(names(&model), ["paper.md", "photo.png", "report.pdf"]);
+        model.set_filter(None, &source);
+        assert!(!model.is_filtered());
+        assert_eq!(names(&model), ["notes.txt", "photo.png", "report.pdf"]);
     }
 }

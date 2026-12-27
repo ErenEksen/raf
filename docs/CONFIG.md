@@ -66,6 +66,7 @@ restart for it.
 | `language` | `"auto"`, `"en"`, `"tr"` | `"auto"` | Language of the windows; `auto` follows the system. See [Translating](TRANSLATING.md) |
 | `view.default` | `"list"`, `"grid"` | `"list"` | View that new tabs start in |
 | `view.density` | `"modern"`, `"compact"` | `"modern"` | How roomy the windows look. See [Density](#density) |
+| `view.typing` | `"select"`, `"filter"` | `"select"` | What typing in a folder does: `select` jumps to the first name that starts with it; `filter` shows only the names that contain it, until Esc |
 | `view.show_hidden` | boolean | `false` | Show hidden files |
 | `view.folders_first` | boolean | `true` | List folders before files |
 | `view.list_icon_size` | 12 to 64 | `20`, compact `16` | Pixels; the default follows `view.density` |

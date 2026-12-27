@@ -73,7 +73,8 @@ raf service enable  # start it with your session
 The first `raf` becomes the service and stays after its last window closes; `raf ping`
 tells you whether it runs and `raf log` shows what it reported. Enter
 opens, Backspace goes up, Ctrl+L edits the location, Ctrl+T opens a tab, and typing
-letters jumps to a name. Every key can be changed.
+letters jumps to a name, or with `view.typing = "filter"` leaves only the names that
+contain them. Every key can be changed.
 
 ## Developing
 

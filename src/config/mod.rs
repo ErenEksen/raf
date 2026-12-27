@@ -32,6 +32,12 @@ pub enum Density {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Typing {
+    Select,
+    Filter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Appearance {
     Auto,
     Light,
@@ -42,6 +48,7 @@ pub enum Appearance {
 pub struct ViewConfig {
     pub default: ViewMode,
     pub density: Density,
+    pub typing: Typing,
     pub show_hidden: bool,
     pub folders_first: bool,
     pub list_icon_size: i32,
@@ -241,6 +248,10 @@ impl Config {
                 density: match read.density {
                     settings::COMPACT => Density::Compact,
                     _ => Density::Modern,
+                },
+                typing: match read.text("view.typing") {
+                    "filter" => Typing::Filter,
+                    _ => Typing::Select,
                 },
                 show_hidden: read.flag("view.show_hidden"),
                 folders_first: read.flag("view.folders_first"),

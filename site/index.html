@@ -287,12 +287,15 @@ raf quit            # stop the service</pre></div></div>
     <div class="card"><table>
       <tr><td><kbd>Enter</kbd></td><td>open the folder, or the file with its default application</td></tr>
       <tr><td><kbd>Backspace</kbd></td><td>go to the parent folder</td></tr>
-      <tr><td>type letters</td><td>select the next name that starts with them, as in Windows: type <code>ahmet</code> to land on <code>ahmet.txt</code>; press the same letter again to step through every name that starts with it. A pause of a second starts a new search. I, ı, İ and i match each other.</td></tr>
+      <tr><td>type letters</td><td>select the next name that starts with them, as in Windows: type <code>ahmet</code> to land on <code>ahmet.txt</code>; press the same letter again to step through every name that starts with it. A pause of a second starts a new search. I, ı, İ and i match each other. With <a href="#cfg-view-typing"><code>view.typing = "filter"</code></a>, typing hides every name that does not contain what you typed instead; see <a href="#filtering">Filtering by name</a>.</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>type a location: <code>~</code>, an absolute or relative path, or a URI</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>T</kbd></td><td>a new tab on the same folder</td></tr>
       <tr><td><kbd>Ctrl</kbd> <kbd>2</kbd></td><td>switch to the grid view</td></tr>
     </table></div>
     <p>Every key except Enter, Backspace, the arrows and type-to-jump can be changed; see <a href="#shortcuts">Keyboard shortcuts</a>.</p>
+    <h3 id="filtering">Filtering by name</h3>
+    <p>Set <a href="#cfg-view-typing"><code>view.typing</code></a> to <code>"filter"</code>, or pick Filter in Preferences under View, and typing in a folder shows only the names that contain what you typed, anywhere in the name: <code>png</code> leaves the pictures, <code>2024</code> the files from that year. The first match is selected, the status bar shows how many are left, and new files that match appear as they arrive.</p>
+    <p><kbd>Backspace</kbd> takes back a letter, and goes to the parent folder once nothing is typed. <kbd>Esc</kbd> shows everything again and keeps the selected file selected. <kbd>Space</kbd> previews the selected item; right after a letter it joins what you typed only when a name has a space there, so <code>summer trip</code> still works. Opening another folder starts it unfiltered. I, ı, İ and i match each other here too.</p>
   </section>
 
   <section id="service" data-related="install nix show-in-folder">
@@ -614,6 +617,7 @@ accent = "#88c0c8"</pre></div>
     <div class="cfg-group" id="cfg-view">
       <div class="cfg-head"><h3>View</h3><span><code>[view]</code></span></div>
       <div class="setting" id="cfg-view-default"><div class="k"><code>view.default</code><span class="def">default <code>"list"</code></span><span class="vals"><code>"list"</code> <code>"grid"</code></span></div><div class="d"><p>The view new tabs start in.</p></div></div>
+      <div class="setting" id="cfg-view-typing"><div class="k"><code>view.typing</code><span class="def">default <code>"select"</code></span><span class="vals"><code>"select"</code> <code>"filter"</code></span></div><div class="d"><p>What typing in a folder does. <code>select</code> jumps to the first name that starts with what you typed; <code>filter</code> shows only the names that contain it. See <a href="#filtering">Filtering by name</a>.</p></div></div>
       <div class="setting" id="cfg-view-show_hidden"><div class="k"><code>view.show_hidden</code><span class="def">default <code>false</code></span><span class="vals">boolean</span></div><div class="d"><p>Show names that start with a dot.</p></div></div>
       <div class="setting" id="cfg-view-folders_first"><div class="k"><code>view.folders_first</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>List folders before files.</p></div></div>
       <div class="setting" id="cfg-view-list_icon_size"><div class="k"><code>view.list_icon_size</code><span class="def">default <code>20</code>, compact <code>16</code></span><span class="vals">12 to 64</span></div><div class="d"><p>Icon size in the list view, in pixels. Its default follows <a href="#cfg-view-density"><code>view.density</code></a>.</p></div></div>
@@ -828,6 +832,15 @@ raf config set language de</pre></div></div>
           <div class="body"><ul>
           <li>Thumbnails; remote mounts.</li>
         </ul></div>
+        </div>
+      </li>
+      <li>
+        <span class="dot"></span>
+        <div class="card">
+          <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
+          <div class="body"><ul>
+            <li>Filter by typing: with <a href="#cfg-view-typing"><code>view.typing = "filter"</code></a>, typing in a folder leaves only the names that contain what you typed, and <kbd>Esc</kbd> shows everything again. Also in Preferences under View.</li>
+          </ul></div>
         </div>
       </li>
       <li>
