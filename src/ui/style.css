@@ -982,6 +982,33 @@ flowbox.raf-pref-palettes > flowboxchild {
 
 .raf-bulk-preview {
   margin-top: 12px;
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+}
+
+.raf-bulk-changes {
+  font-family: monospace;
+  font-size: 0.9em;
+  padding: 8px 10px;
+}
+
+.raf-bulk-old,
+.raf-bulk-arrow {
+  color: var(--raf-dim);
+}
+
+.raf-bulk-new {
+  color: var(--raf-text);
+}
+
+.raf-bulk-new.raf-pref-error {
+  color: #e2715a;
+}
+
+.raf-bulk-status {
+  margin-top: 10px;
+}
+
 .raf-preview-header {
   background-color: var(--raf-panel);
   border-bottom: 1px solid var(--raf-rule);
@@ -1029,27 +1056,6 @@ scrolledwindow.raf-preview-scroller {
   border-radius: var(--raf-radius);
 }
 
-.raf-bulk-changes {
-  font-family: monospace;
-  font-size: 0.9em;
-  padding: 8px 10px;
-}
-
-.raf-bulk-old,
-.raf-bulk-arrow {
-  color: var(--raf-dim);
-}
-
-.raf-bulk-new {
-  color: var(--raf-text);
-}
-
-.raf-bulk-new.raf-pref-error {
-  color: #e2715a;
-}
-
-.raf-bulk-status {
-  margin-top: 10px;
 textview.raf-preview-text,
 textview.raf-preview-text > text {
   background-color: transparent;

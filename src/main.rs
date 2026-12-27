@@ -14,6 +14,7 @@ use std::ffi::OsString;
 use gtk::glib;
 
 fn main() -> glib::ExitCode {
+    service::media::find_installed_plugins();
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
     match cli::parse(&arguments) {
         cli::Command::Done(code) => glib::ExitCode::from(code),

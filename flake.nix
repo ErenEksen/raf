@@ -35,7 +35,6 @@
             pkgs.gtk4
             pkgs.gst_all_1.gst-plugins-base
             pkgs.gst_all_1.gst-plugins-good
-            pkgs.gst_all_1.gst-libav
           ];
           nativeCheckInputs = tools;
 
