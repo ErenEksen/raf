@@ -81,55 +81,34 @@ columnview.raf-list > header > button:first-child {
 }
 
 columnview.raf-list > listview {
-  padding: 6px 0;
+  padding: 6px 8px;
+}
+
+columnview.raf-list > listview > row {
+  border-radius: var(--raf-radius);
 }
 
 columnview.raf-list > listview > row:hover,
-columnview.raf-list > listview > row:selected,
-columnview.raf-list > listview:focus-within > row:selected {
-  background-color: transparent;
+columnview.raf-list > listview > row:selected {
+  box-shadow: inset 0 1px var(--raf-ground), inset 0 -1px var(--raf-ground);
 }
 
-columnview.raf-list > listview:focus-within > row:focus-visible {
-  box-shadow: none;
-}
-
-columnview.raf-list > listview > row > cell {
-  margin: 1px 0;
-}
-
-columnview.raf-list > listview > row > cell:first-child {
-  margin-left: 8px;
-  border-radius: var(--raf-radius) 0 0 var(--raf-radius);
-}
-
-columnview.raf-list > listview > row > cell:last-child {
-  margin-right: 8px;
-  border-radius: 0 var(--raf-radius) var(--raf-radius) 0;
-}
-
-columnview.raf-list > listview > row:hover > cell {
+columnview.raf-list > listview > row:hover {
   background-color: var(--raf-hover);
 }
 
-columnview.raf-list > listview > row:selected > cell {
+columnview.raf-list > listview > row:selected {
   background-color: var(--raf-select);
 }
 
-columnview.raf-list > listview:focus-within > row:selected > cell {
+columnview.raf-list > listview:focus-within > row:selected {
   background-color: var(--raf-select-raised);
 }
 
-columnview.raf-list > listview:focus-within > row:focus-visible > cell {
-  box-shadow: inset 0 1px var(--raf-accent), inset 0 -1px var(--raf-accent);
-}
-
-columnview.raf-list > listview:focus-within > row:focus-visible > cell:first-child {
-  box-shadow: inset 1px 0 var(--raf-accent), inset 0 1px var(--raf-accent), inset 0 -1px var(--raf-accent);
-}
-
-columnview.raf-list > listview:focus-within > row:focus-visible > cell:last-child {
-  box-shadow: inset -1px 0 var(--raf-accent), inset 0 1px var(--raf-accent), inset 0 -1px var(--raf-accent);
+columnview.raf-list > listview:focus-within > row:focus-visible {
+  box-shadow: inset 0 1px var(--raf-ground), inset 0 -1px var(--raf-ground);
+  outline: 1px solid var(--raf-accent);
+  outline-offset: -2px;
 }
 
 gridview.raf-grid {
