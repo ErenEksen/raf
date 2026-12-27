@@ -6,6 +6,7 @@ use crate::config::check::has_errors;
 use crate::config::palettes::{self, Origin, Palettes};
 use crate::config::store::read;
 use crate::config::{self, Config};
+use crate::ui::desktop::with_desktop_colours;
 
 const USAGE: &str = "\
 Usage:
@@ -73,6 +74,9 @@ pub fn listing(palettes: &Palettes, chosen: &str) -> String {
         .map(|palette| {
             let mark = if palette.name == chosen { '*' } else { ' ' };
             let origin = match &palette.origin {
+                Origin::BuiltIn if palette.is_system() => {
+                    "built in; the colours of the desktop's GTK theme".to_string()
+                }
                 Origin::BuiltIn => "built in".to_string(),
                 Origin::Custom(path) if palette.has_errors() => {
                     format!("{} (has errors)", path.display())
@@ -101,7 +105,13 @@ fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
             Ok(SUCCESS)
         }
         ["template", name] => {
-            let palettes = Palettes::load(&palettes::directory());
+            let mut palettes = Palettes::load(&palettes::directory());
+            if palettes
+                .find(name)
+                .is_some_and(palettes::Palette::is_system)
+            {
+                palettes = with_desktop_colours(&palettes);
+            }
             let source = palettes
                 .find(name)
                 .ok_or_else(|| format!("no palette named {name}; `raf palette list` shows them"))?;
@@ -153,7 +163,11 @@ mod tests {
         let palettes = Palettes::load(directory.path());
         let shown = listing(&palettes, "nord");
         let lines: Vec<&str> = shown.lines().collect();
-        assert_eq!(lines[0], "  graphite    built in");
+        assert_eq!(
+            lines[0],
+            "  system      built in; the colours of the desktop's GTK theme"
+        );
+        assert_eq!(lines[1], "  graphite    built in");
         assert!(lines.contains(&"* nord        built in"));
         let last = lines.last().unwrap();
         assert!(last.starts_with("  mine        "), "{last}");

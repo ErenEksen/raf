@@ -121,7 +121,10 @@ mod tests {
                 "{key}"
             );
         }
-        assert_eq!(Config::from_values(&checked.values), Config::default());
+        let mut config = Config::from_values(&checked.values);
+        config.theme.own_light.clear();
+        config.theme.own_dark.clear();
+        assert_eq!(config, Config::default());
     }
 
     #[test]

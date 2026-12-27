@@ -4,6 +4,7 @@ mod keys;
 pub mod palettes;
 pub mod settings;
 pub mod store;
+pub mod system;
 pub mod template;
 mod theme;
 
@@ -12,7 +13,7 @@ use std::path::PathBuf;
 use crate::folder::sorting::{SortKey, SortOrder, SortSpec};
 use crate::service::renderer::Renderer;
 use palettes::Palettes;
-use theme::{Colours, Theme};
+use theme::Theme;
 
 use check::{Diagnostic, Values};
 use settings::Value;
@@ -171,20 +172,18 @@ impl Reader<'_> {
         }
     }
 
-    fn colours(&self, variant: &str, base: &palettes::Palette) -> Colours {
-        let colours = theme::TOKENS
+    fn own_colours(&self, variant: &str) -> Vec<(&'static str, String)> {
+        theme::TOKENS
             .iter()
-            .map(|token| {
+            .filter_map(|token| {
                 let own = self.values.get(&format!("theme.{variant}.{}", token.name));
                 let shared = self.values.get(&format!("theme.{}", token.name));
-                let colour = match own.or(shared) {
-                    Some(Value::Text(colour)) => colour.clone(),
-                    _ => base.colour(variant == "dark", token.name).to_string(),
-                };
-                (token.name, colour)
+                match own.or(shared) {
+                    Some(Value::Text(colour)) => Some((token.name, colour.clone())),
+                    _ => None,
+                }
             })
-            .collect();
-        Colours { colours }
+            .collect()
     }
 }
 
@@ -197,6 +196,8 @@ impl Config {
         let read = Reader { values };
         let palette = read.text("theme.palette").to_string();
         let base = palettes.chosen(&palette);
+        let own_light = read.own_colours("light");
+        let own_dark = read.own_colours("dark");
         Self {
             appearance: match read.text("appearance") {
                 "light" => Appearance::Light,
@@ -251,8 +252,10 @@ impl Config {
                 })
                 .collect(),
             theme: Theme {
-                light: read.colours("light", base),
-                dark: read.colours("dark", base),
+                light: Theme::layered(base.colours(false), &own_light),
+                dark: Theme::layered(base.colours(true), &own_dark),
+                own_light,
+                own_dark,
                 palette,
                 font_family: read.text("theme.font_family").to_string(),
                 font_size: read.number("theme.font_size"),
@@ -301,6 +304,7 @@ pub fn config_file() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use theme::Colours;
 
     #[test]
     fn empty_file_gives_defaults() {
@@ -429,6 +433,24 @@ mod tests {
         assert_eq!(colour(&config.theme.dark, "accent"), "#aabbcc");
         assert_eq!(colour(&config.theme.light, "accent"), "#5e81ac");
         assert_eq!(colour(&config.theme.light, "dim"), "#444444");
+    }
+
+    #[test]
+    fn the_system_palette_is_the_default_and_your_colours_go_on_top_of_it() {
+        let (config, diagnostics) =
+            Config::read("[theme]\naccent = \"#112233\"\n[theme.dark]\nground = \"#000000\"\n");
+        assert!(diagnostics.is_empty());
+        assert_eq!(config.theme.palette, palettes::SYSTEM);
+        let mut desktop = Colours::default_for(true);
+        desktop.set("ground", "#1b1e20");
+        desktop.set("text", "#fcfcfc");
+        let shown = config.theme.on(&desktop, true);
+        assert_eq!(colour(&shown, "ground"), "#000000");
+        assert_eq!(colour(&shown, "accent"), "#112233");
+        assert_eq!(colour(&shown, "text"), "#fcfcfc");
+        let light = config.theme.on(&Colours::default_for(false), false);
+        assert_eq!(colour(&light, "ground"), "#f7f7f8");
+        assert_eq!(colour(&light, "accent"), "#112233");
     }
 
     #[test]

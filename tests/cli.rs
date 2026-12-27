@@ -117,7 +117,7 @@ fn a_palette_from_the_template_is_listed_checked_and_chosen() {
     let set = raf(home.path(), &["config", "set", "theme.palette", "mine"]);
     assert!(set.status.success());
     let listed = stdout(&raf(home.path(), &["palette", "list"]));
-    assert!(listed.starts_with("  graphite  "), "{listed}");
+    assert!(listed.starts_with("  system  "), "{listed}");
     assert!(listed.contains("\n* mine "), "{listed}");
     std::fs::write(folder.join("mine.toml"), "[dark]\naccent = \"red\"\n").unwrap();
     let broken = raf(home.path(), &["config", "check"]);
@@ -125,4 +125,18 @@ fn a_palette_from_the_template_is_listed_checked_and_chosen() {
     assert!(stdout(&broken).contains("mine.toml: line 2: error: dark.accent"));
     let missing = raf(home.path(), &["palette", "template", "absent"]);
     assert_eq!(missing.status.code(), Some(1));
+}
+
+#[test]
+fn without_a_desktop_the_system_palette_shows_graphite() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(home.path().join("config/raf")).unwrap();
+    std::fs::write(home.path().join("config/raf/config.toml"), "").unwrap();
+    let ground = raf(home.path(), &["config", "get", "theme.dark.ground"]);
+    assert_eq!(stdout(&ground), "\"#0a0a0c\"\n");
+    let listed = stdout(&raf(home.path(), &["palette", "list"]));
+    assert!(listed.starts_with("* system  "), "{listed}");
+    let template = raf(home.path(), &["palette", "template", "system"]);
+    assert!(template.status.success());
+    assert!(stdout(&template).contains("# Started from the system palette.\n"));
 }

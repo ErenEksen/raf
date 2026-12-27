@@ -1,6 +1,7 @@
 mod archive;
 mod clipboard;
 mod conflict;
+pub mod desktop;
 mod dnd;
 mod edit;
 mod icons;

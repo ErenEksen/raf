@@ -8,6 +8,7 @@ use crate::config::palettes::{self, Palettes};
 use crate::config::settings::Value;
 use crate::config::store::{self, read};
 use crate::config::{self, edit, template};
+use crate::ui::desktop::with_desktop_colours;
 
 const USAGE: &str = "\
 Usage:
@@ -89,6 +90,11 @@ fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
         ["get", key] => {
             let text = read(&path)?;
             let palettes = Palettes::load(&palettes::directory());
+            let palettes = if shows_desktop_colours(&text, key, &palettes) {
+                with_desktop_colours(&palettes)
+            } else {
+                palettes
+            };
             let shown = match effective_colour(&text, key, &palettes) {
                 Some(colour) => colour,
                 None => edit::get(&text, key)?,
@@ -110,6 +116,16 @@ fn dispatch(arguments: &[OsString]) -> Result<u8, String> {
             eprintln!("{USAGE}");
             Ok(USAGE_ERROR)
         }
+    }
+}
+
+fn shows_desktop_colours(text: &str, key: &str, palettes: &Palettes) -> bool {
+    let is_colour = ["theme.light.", "theme.dark."]
+        .iter()
+        .any(|prefix| key.starts_with(prefix));
+    is_colour && {
+        let (config, _) = config::Config::read_with(text, palettes);
+        palettes.chosen(&config.theme.palette).is_system()
     }
 }
 
@@ -163,6 +179,10 @@ mod tests {
             Some("\"#112233\"")
         );
         assert_eq!(effective_colour(text, "theme.accent", &palettes), None);
+        assert!(!shows_desktop_colours(text, "theme.dark.ground", &palettes));
+        assert!(shows_desktop_colours("", "theme.dark.ground", &palettes));
+        assert!(!shows_desktop_colours("", "theme.accent", &palettes));
+        assert!(!shows_desktop_colours("", "sort.by", &palettes));
         assert_eq!(effective_colour(text, "theme.dark.nope", &palettes), None);
         assert_eq!(effective_colour(text, "view.default", &palettes), None);
     }

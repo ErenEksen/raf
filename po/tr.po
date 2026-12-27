@@ -281,6 +281,14 @@ msgid "Has errors"
 msgstr "Hatalı"
 
 #: src/ui/preferences.rs
+msgid "System"
+msgstr "Sistem"
+
+#: src/ui/preferences.rs
+msgid "Follows the desktop"
+msgstr "Masaüstünü izler"
+
+#: src/ui/preferences.rs
 msgid "Your own"
 msgstr "Sizin"
 

@@ -11,6 +11,7 @@ use gtk::prelude::*;
 
 use crate::config::check::has_errors;
 use crate::config::palettes::{Origin, Palettes};
+use crate::config::system::{self, Found};
 use crate::config::{self, Appearance, Config};
 use crate::diagnostics::census;
 use crate::diagnostics::log;
@@ -23,6 +24,7 @@ use crate::service::reload::{self, Snapshot};
 use crate::service::renderer;
 use crate::service::restart;
 use crate::service::runtime::Runtime;
+use crate::ui::desktop::Desktop;
 use crate::ui::preferences;
 use crate::ui::styles::Styles;
 use crate::ui::window::Window;
@@ -36,6 +38,7 @@ struct Service {
     application: gtk::Application,
     runtime: Rc<Runtime>,
     styles: Option<Styles>,
+    desktop: Option<Desktop>,
     forces_colour_scheme: Cell<bool>,
     windows: RefCell<Vec<Rc<Window>>>,
     spare: RefCell<Option<Rc<Window>>>,
@@ -114,6 +117,7 @@ impl Service {
             application: application.clone(),
             runtime,
             styles: gdk::Display::default().map(|display| Styles::install(&display)),
+            desktop: gdk::Display::default().map(|_| Desktop::new()),
             forces_colour_scheme: Cell::new(false),
             windows: RefCell::default(),
             spare: RefCell::default(),
@@ -226,8 +230,44 @@ impl Service {
             }
             _ => {}
         }
-        let dark = wants_dark(config.appearance, &settings);
-        styles.set_tokens(&config.theme.css(dark));
+        let found = self.read_desktop_colours(&settings);
+        self.show_palettes_if_changed();
+        let palettes = Rc::clone(&self.palettes.borrow());
+        let chosen = palettes.chosen(&config.theme.palette);
+        let css = if chosen.is_system() {
+            let dark = match (config.appearance, &found) {
+                (Appearance::Auto, Some(found)) => found.dark,
+                _ => wants_dark(config.appearance, &settings),
+            };
+            config
+                .theme
+                .css_of(&config.theme.on(chosen.colours(dark), dark))
+        } else {
+            config.theme.css(wants_dark(config.appearance, &settings))
+        };
+        styles.set_tokens(&css);
+    }
+
+    fn read_desktop_colours(&self, settings: &gtk::Settings) -> Option<Found> {
+        let found = self
+            .desktop
+            .as_ref()
+            .and_then(|desktop| desktop.read(settings));
+        let (light, dark) = system::variants(found.as_ref());
+        let updated = self.palettes.borrow().with_system(light, dark);
+        if updated != **self.palettes.borrow() {
+            self.palettes.replace(Rc::new(updated));
+        }
+        found
+    }
+
+    fn show_palettes_if_changed(&self) {
+        let palettes = Rc::clone(&self.palettes.borrow());
+        if let Some(open) = self.preferences.borrow().as_ref()
+            && open.set_palettes(palettes)
+        {
+            open.refresh();
+        }
     }
 
     fn apply_keys(&self) {
@@ -239,14 +279,15 @@ impl Service {
     }
 
     fn follow_desktop_appearance(self: &Rc<Self>) {
-        let Some(settings) = gtk::Settings::default() else {
+        let Some(desktop) = &self.desktop else {
             return;
         };
-        settings.connect_gtk_interface_color_scheme_notify(glib::clone!(
-            #[weak(rename_to = service)]
-            self,
-            move |_| service.apply_theme()
-        ));
+        let service = Rc::downgrade(self);
+        desktop.watch(move || {
+            if let Some(service) = service.upgrade() {
+                service.apply_theme();
+            }
+        });
     }
 
     fn follow_config_files(self: &Rc<Self>, directory: std::path::PathBuf) {
@@ -268,8 +309,11 @@ impl Service {
         if **self.palettes.borrow() != snapshot.palettes {
             report_palettes(&snapshot.palettes);
         }
-        let palettes = Rc::new(snapshot.palettes.clone());
-        self.palettes.replace(Rc::clone(&palettes));
+        self.palettes.replace(Rc::new(snapshot.palettes.clone()));
+        if let Some(settings) = gtk::Settings::default() {
+            self.read_desktop_colours(&settings);
+        }
+        let palettes = Rc::clone(&self.palettes.borrow());
         if let Some(open) = self.preferences.borrow().as_ref() {
             open.set_palettes(palettes);
             open.refresh();

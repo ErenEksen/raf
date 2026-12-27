@@ -1,8 +1,11 @@
+use std::cell::RefCell;
+
 use gtk::gdk;
 
 pub struct Styles {
     tokens: gtk::CssProvider,
     user: gtk::CssProvider,
+    shown_tokens: RefCell<String>,
 }
 
 impl Styles {
@@ -18,11 +21,19 @@ impl Styles {
         ] {
             gtk::style_context_add_provider_for_display(display, provider, priority);
         }
-        Self { tokens, user }
+        Self {
+            tokens,
+            user,
+            shown_tokens: RefCell::default(),
+        }
     }
 
     pub fn set_tokens(&self, css: &str) {
+        if *self.shown_tokens.borrow() == css {
+            return;
+        }
         self.tokens.load_from_string(css);
+        self.shown_tokens.replace(css.to_string());
     }
 
     pub fn set_user_styles(&self, css: &str) {

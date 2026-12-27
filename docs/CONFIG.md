@@ -198,7 +198,7 @@ ground = "#000000"
 
 | Key | Values | Default | |
 |---|---|---|---|
-| `theme.palette` | a palette name | `"graphite"` | See [Palettes](#palettes) |
+| `theme.palette` | a palette name | `"system"` | See [Palettes](#palettes) |
 | `theme.font_family` | text | `""` | Empty keeps the desktop font |
 | `theme.font_size` | 0 to 48 | `0` | Points; 0 keeps the desktop size |
 | `theme.radius` | 0 to 24 | `4` | Corner radius in pixels |
@@ -220,7 +220,7 @@ ground = "#000000"
 | `accent` | `#b5791a` | `#e5ae52` | Focus, the active tab, the caret |
 | `mounted` | `#3f8a2e` | `#8fc46a` | Dot beside a mounted drive or network location |
 
-The table above is the default palette, graphite. The colours in `[theme]`,
+The table above is the graphite palette, which the system palette falls back to. The colours in `[theme]`,
 `[theme.light]` and `[theme.dark]` are applied on top of the palette in use, one
 token at a time.
 
@@ -236,7 +236,8 @@ palette = "espresso"
 
 | Palette | |
 |---|---|
-| `graphite` | The default: near-black and soft white with an amber accent |
+| `system` | The default: the colours of the desktop's GTK theme; see [The system palette](#the-system-palette) |
+| `graphite` | Near-black and soft white with an amber accent |
 | `espresso` | Warm browns and brass, taken from a photograph of a dim bar |
 | `fjord` | Cool slate and sea blue |
 | `moss` | Olive greens on warm grey |
@@ -246,6 +247,50 @@ palette = "espresso"
 The order is: the palette, then `[theme]`, then `[theme.light]` or `[theme.dark]`.
 So `palette = "nord"` with `[theme.dark] accent = "#ff8800"` is Nord with an orange
 accent in the dark appearance.
+
+### The system palette
+
+`system` takes its colours from the GTK theme in use, so Raf looks like the rest of
+the desktop: the KDE colour scheme (Plasma writes it to `~/.config/gtk-4.0/gtk.css`
+and `colors.css`), GNOME's Adwaita, a theme installed in `~/.local/share/themes`,
+`~/.themes` or `/usr/share/themes`, or a `gtk.css` written by home-manager or
+Stylix. Raf reads the theme's named colours, trying the libadwaita names first and
+the older GTK 3 names after:
+
+| Token | Taken from |
+|---|---|
+| `ground` | `view_bg_color`, `theme_base_color`, `window_bg_color`, `theme_bg_color` |
+| `panel` | `window_bg_color`, `theme_bg_color`; else a shade of `ground` |
+| `raised` | `popover_bg_color`, `card_bg_color`; else a lighter shade of `panel` |
+| `text` | `view_fg_color`, `theme_text_color`, `window_fg_color`, `theme_fg_color` |
+| `accent` | `accent_color`, `accent_bg_color`, `theme_selected_bg_color` |
+| `select`, `select_raised` | `ground` tinted with `accent_bg_color`, `theme_selected_bg_color` or `accent_color` |
+| `edge` | `borders`; else mixed from `panel` and `text` |
+| `mounted` | `success_color` |
+| `hover`, `rule`, `dim`, `bright` | mixed from `ground`, `panel` and `text` |
+
+Raf reads them again as soon as the GTK theme, the light or dark setting, or a file in
+`~/.config/gtk-4.0` changes.
+
+The rules when the theme does not give a usable colour:
+
+- When no theme is set up at all (no theme in `gtk-theme-name` or one that is not
+  installed, no colours in `~/.config/gtk-4.0/gtk.css`, and not GNOME), GTK would
+  fall back to plain Adwaita; Raf shows graphite instead.
+- When `ground` or `text` is missing, or text would be hard to read on the ground,
+  the whole palette is graphite.
+- An accent or mounted colour too faint on the ground is darkened or lightened until
+  it stands out; a missing one comes from graphite.
+- When selected entries would be hard to read on the tinted selection, the selection
+  is a neutral shade instead.
+- A theme gives colours for one appearance. The other appearance, for example
+  `appearance = "dark"` on a light theme, is graphite with the theme's accent. With
+  `appearance = "auto"`, Raf shows the appearance the theme's colours are.
+
+Your colours in `[theme]`, `[theme.light]` and `[theme.dark]` still go on top.
+`raf config get theme.dark.ground` prints the colour Raf takes from the desktop, and
+`raf palette template system` prints the desktop's colours as a palette file to start
+your own from.
 
 ### Your own palette
 
@@ -279,7 +324,8 @@ mine.toml: line 4: error: dark.ground: "blue" is not a colour; use "#RRGGBB" or 
 
 When the palette in use has an error, Raf keeps the colours it had until the file
 is fixed. When `theme.palette` names a palette that does not exist, Raf uses
-graphite and `raf config check` warns.
+graphite and `raf config check` warns. Without a `theme.palette`, Raf uses `system`; before
+the system palette, the default was graphite, so set `palette = "graphite"` to keep that look.
 
 ### Credits
 

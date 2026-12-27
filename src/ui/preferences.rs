@@ -803,12 +803,13 @@ impl Preferences {
         self.tiles.replace(tiles);
     }
 
-    pub fn set_palettes(self: &Rc<Self>, palettes: Rc<Palettes>) {
+    pub fn set_palettes(self: &Rc<Self>, palettes: Rc<Palettes>) -> bool {
         if **self.palettes.borrow() == *palettes {
-            return;
+            return false;
         }
         self.palettes.replace(palettes);
         self.fill_palettes();
+        true
     }
 
     fn palette_folder(&self) -> PathBuf {
@@ -1428,7 +1429,7 @@ impl Preferences {
 fn chosen_palette(values: &check::Values) -> String {
     match values.get("theme.palette") {
         Some(Value::Text(name)) => name.clone(),
-        _ => palettes::DEFAULT.to_string(),
+        _ => palettes::SYSTEM.to_string(),
     }
 }
 
@@ -1529,9 +1530,16 @@ fn palette_tile(palette: &Palette) -> gtk::Button {
         draw_half(cr, half, width - half, height, &light);
     });
     let words = gtk::Box::new(gtk::Orientation::Vertical, 1);
-    words.append(&label(&palette.title(), "raf-pref-title"));
+    let title = if palette.is_system() {
+        tr("System").to_string()
+    } else {
+        palette.title()
+    };
+    words.append(&label(&title, "raf-pref-title"));
     let origin = if palette.has_errors() {
         tr("Has errors")
+    } else if palette.is_system() {
+        tr("Follows the desktop")
     } else if palette.is_custom() {
         tr("Your own")
     } else {

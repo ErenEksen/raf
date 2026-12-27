@@ -141,6 +141,8 @@ pub struct Theme {
     pub palette: String,
     pub light: Colours,
     pub dark: Colours,
+    pub own_light: Vec<(&'static str, String)>,
+    pub own_dark: Vec<(&'static str, String)>,
     pub font_family: String,
     pub font_size: i64,
     pub radius: i64,
@@ -150,9 +152,11 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            palette: "graphite".to_string(),
+            palette: "system".to_string(),
             light: Colours::default_for(false),
             dark: Colours::default_for(true),
+            own_light: Vec::new(),
+            own_dark: Vec::new(),
             font_family: String::new(),
             font_size: 0,
             radius: 4,
@@ -175,7 +179,29 @@ fn css_string(text: &str) -> String {
 
 impl Theme {
     pub fn css(&self, dark: bool) -> String {
-        let palette = if dark { &self.dark } else { &self.light };
+        self.css_of(if dark { &self.dark } else { &self.light })
+    }
+
+    pub fn layered(base: &Colours, own: &[(&'static str, String)]) -> Colours {
+        let mut colours = base.clone();
+        for (token, colour) in own {
+            colours.set(token, colour);
+        }
+        colours
+    }
+
+    pub fn on(&self, base: &Colours, dark: bool) -> Colours {
+        Self::layered(
+            base,
+            if dark {
+                &self.own_dark
+            } else {
+                &self.own_light
+            },
+        )
+    }
+
+    pub fn css_of(&self, palette: &Colours) -> String {
         let mut css = String::from(":root {\n");
         for (name, colour) in &palette.colours {
             let _ = writeln!(css, "  --raf-{}: {colour};", name.replace('_', "-"));

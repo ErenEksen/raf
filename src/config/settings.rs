@@ -240,8 +240,8 @@ const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[
     (
         "theme.palette",
         Kind::Text,
-        Preset::Text("graphite"),
-        "Colour palette: a built-in one or the name of a file in ~/.config/raf/palettes. Colours set in [theme], [theme.light] and [theme.dark] override it.",
+        Preset::Text("system"),
+        "Colour palette: \"system\" takes the colours of the desktop's GTK theme; any other name is a built-in palette or a file in ~/.config/raf/palettes. Colours set in [theme], [theme.light] and [theme.dark] override it.",
     ),
     (
         "theme.font_family",

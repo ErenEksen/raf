@@ -374,7 +374,7 @@ pinned = ["~/Projects", "/srv/media"]</pre></div></div>
     <h2>Preferences</h2>
     <p class="sub">Every setting in one window. <kbd>Ctrl</kbd> <kbd>,</kbd> or the gear button opens it.</p>
     <p>The pages are View, Sidebar, Appearance, Colours, Shortcuts, Advanced and Config. A change is written to <code>~/.config/raf/config.toml</code> the moment you make it, through the same path as <a href="#config-edit"><code>raf config set</code></a>: your comments and layout stay, and only that key changes. Every open window picks it up at once.</p>
-    <p>Colours starts with the <a href="#theme-palettes">palettes</a>, built in and your own, each with a small preview of its dark and light colours; a click picks one. <b>Open folder</b> opens <code>~/.config/raf/palettes</code>, where a palette file you save shows up at once. The colours below the palettes change single tokens on top of it.</p>
+    <p>Colours starts with the <a href="#theme-palettes">palettes</a>: System first, previewed with the desktop's colours, then the built-in ones and your own, each with a small preview of its dark and light colours; a click picks one. <b>Open folder</b> opens <code>~/.config/raf/palettes</code>, where a palette file you save shows up at once. The colours below the palettes change single tokens on top of it.</p>
     <p>The file stays the only source of truth. Edit it by hand while the window is open and the window follows. A setting you have changed shows an undo arrow; it removes the key from the file so the default applies again, the same as <code>raf config unset</code>.</p>
     <h3 id="preferences-config">Editing the file in the window</h3>
     <p>The Config page shows config.toml as text, so you don't need nano or vim. Problems are listed under it as you type, the same ones <code>raf config check</code> reports. <b>Save</b> (<kbd>Ctrl</kbd> <kbd>S</kbd>) is off while there is an error. When there is none it asks whether to apply the file: <b>Yes</b> writes it and restarts Raf, which opens your folders again; <b>No</b> writes nothing and leaves you editing, and the next save asks again.</p>
@@ -727,7 +727,8 @@ ground = "#000000"</pre></div>
     </div>
     <p>Colours are <code>"#RRGGBB"</code> or <code>"#RRGGBBAA"</code>. A colour in <code>[theme]</code> applies to both appearances unless the appearance table sets it too.</p>
     <h3 id="theme-palettes">Palettes</h3>
-    <p>A palette sets every colour for light and dark at once. Pick one in <a href="#preferences">Preferences</a> under Colours, or set <code>palette</code> in <code>[theme]</code>. The built-in ones are <code>"graphite"</code> (the default), <code>"espresso"</code>, <code>"fjord"</code>, <code>"moss"</code>, <code>"nord"</code> and <code>"catppuccin"</code>. Colours in <code>[theme]</code>, <code>[theme.light]</code> and <code>[theme.dark]</code> go on top of the palette, one at a time.</p>
+    <p>A palette sets every colour for light and dark at once. Pick one in <a href="#preferences">Preferences</a> under Colours, or set <code>palette</code> in <code>[theme]</code>. The built-in ones are <code>"system"</code> (the default), <code>"graphite"</code>, <code>"espresso"</code>, <code>"fjord"</code>, <code>"moss"</code>, <code>"nord"</code> and <code>"catppuccin"</code>. Colours in <code>[theme]</code>, <code>[theme.light]</code> and <code>[theme.dark]</code> go on top of the palette, one at a time.</p>
+    <p><code>"system"</code> takes the colours of your GTK theme, so Raf matches the rest of the desktop: the KDE colour scheme, GNOME's Adwaita, an installed theme or a <code>gtk.css</code> from home-manager or Stylix. It reads the theme's named colours, libadwaita names such as <code>view_bg_color</code> and <code>accent_color</code> first and GTK 3 names such as <code>theme_base_color</code> after, and reads them again when the theme, light or dark, or <code>~/.config/gtk-4.0</code> changes. Where no theme is set up at all, as on a bare Hyprland, it looks like graphite rather than plain Adwaita; a colour the theme does not give, or one that would be hard to read, comes from graphite or is shaded until it reads. The full mapping is in <a href="https://github.com/erencanucarr/raf/blob/main/docs/CONFIG.md#the-system-palette">CONFIG.md</a>. Before it, the default was graphite: <code>palette = "graphite"</code> keeps that look.</p>
     <div class="card"><div class="code"><pre>[theme]
 palette = "nord"
 
@@ -815,6 +816,7 @@ raf config set language de</pre></div></div>
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
             <li><a href="#tabs-split">Split view</a>: <kbd>F3</kbd> splits a tab into two panes, and <kbd>F3</kbd> again closes the other one.</li>
+            <li>The <a href="#theme-palettes"><code>system</code> palette</a>, now the default: Raf takes its colours from the GTK theme, such as the KDE colour scheme or Adwaita, and follows it as it changes. Without a theme it looks like graphite, the previous default.</li>
             <li>Rename with <kbd>F2</kbd>, move to the trash with <kbd>Delete</kbd>, delete for good with <kbd>Shift</kbd>+<kbd>Delete</kbd> after asking, and copy, cut and paste with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd>, also between Raf and other file managers. The same actions are in the right-click menu.</li>
             <li>Typing selects names the way Windows does: from the selected file onwards, the same letter again steps to the next match, and Turkish I and i match.</li>
             <li>An <a href="#install">Arch package</a>: <code>makepkg -si</code> in <code>packaging/arch</code> for Arch, CachyOS, EndeavourOS and Manjaro.</li>
@@ -1151,7 +1153,7 @@ raf config set language de</pre></div></div>
     ["edge", "field borders, scrollbar handle", "#26272a", "#cfd0d5"],
   ];
   const metrics = [
-    ["palette", "colour palette: a built-in one or the name of a file in ~/.config/raf/palettes", '"graphite"'],
+    ["palette", "colour palette: \"system\" for the desktop's GTK colours, another built-in one, or the name of a file in ~/.config/raf/palettes", '"system"'],
     ["font_family", "interface font; empty keeps the desktop font", '""'],
     ["font_size", "font size in points, 0 to 48; 0 keeps the desktop size", "0"],
     ["radius", "corner radius in pixels, 0 to 24", "4"],

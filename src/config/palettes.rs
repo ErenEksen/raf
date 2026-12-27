@@ -9,6 +9,7 @@ use super::settings;
 use super::theme::{self, Colours, TOKENS};
 
 pub const DEFAULT: &str = "graphite";
+pub const SYSTEM: &str = "system";
 pub const VARIANTS: [&str; 2] = ["light", "dark"];
 
 const BUILT_IN: &[(&str, &str)] = &[
@@ -45,6 +46,10 @@ impl Palette {
 
     pub fn is_custom(&self) -> bool {
         matches!(self.origin, Origin::Custom(_))
+    }
+
+    pub fn is_system(&self) -> bool {
+        self.name == SYSTEM && !self.is_custom()
     }
 
     pub fn has_errors(&self) -> bool {
@@ -206,14 +211,15 @@ fn palette(name: &str, origin: Origin, text: &str) -> Palette {
 }
 
 static BUILT_INS: LazyLock<Vec<Palette>> = LazyLock::new(|| {
-    let graphite = Palette {
-        name: DEFAULT.to_string(),
+    let graphite_as = |name: &str| Palette {
+        name: name.to_string(),
         origin: Origin::BuiltIn,
         diagnostics: Vec::new(),
         light: Colours::default_for(false),
         dark: Colours::default_for(true),
     };
-    std::iter::once(graphite)
+    [graphite_as(SYSTEM), graphite_as(DEFAULT)]
+        .into_iter()
         .chain(
             BUILT_IN
                 .iter()
@@ -223,7 +229,9 @@ static BUILT_INS: LazyLock<Vec<Palette>> = LazyLock::new(|| {
 });
 
 pub fn built_in_names() -> impl Iterator<Item = &'static str> {
-    std::iter::once(DEFAULT).chain(BUILT_IN.iter().map(|(name, _)| *name))
+    [SYSTEM, DEFAULT]
+        .into_iter()
+        .chain(BUILT_IN.iter().map(|(name, _)| *name))
 }
 
 pub fn directory() -> PathBuf {
@@ -301,7 +309,20 @@ impl Palettes {
     pub fn chosen(&self, name: &str) -> &Palette {
         self.find(name)
             .or_else(|| self.find(DEFAULT))
-            .unwrap_or(&BUILT_INS[0])
+            .unwrap_or(&BUILT_INS[1])
+    }
+
+    pub fn with_system(&self, light: Colours, dark: Colours) -> Self {
+        let mut palettes = self.clone();
+        if let Some(system) = palettes.list.iter_mut().find(|palette| palette.is_system()) {
+            system.light = light;
+            system.dark = dark;
+        }
+        palettes
+    }
+
+    pub fn system(&self) -> Option<&Palette> {
+        self.list.iter().find(|palette| palette.is_system())
     }
 
     pub fn names(&self) -> Vec<String> {
@@ -317,7 +338,7 @@ pub fn template(from: &Palette) -> String {
         "# Raf palette.\n\
          # Save it as ~/.config/raf/palettes/NAME.toml, then pick it in Preferences under Colours\n\
          # or set theme.palette = \"NAME\" in config.toml. Raf applies it as soon as it is saved.\n\
-         # A colour left out comes from the default palette, graphite.\n\
+         # A colour left out comes from graphite.\n\
          # Colours are \"#RRGGBB\" or \"#RRGGBBAA\". Check the file with: raf palette check\n",
     );
     if from.name != DEFAULT {
@@ -353,7 +374,7 @@ mod tests {
     #[test]
     fn built_in_palettes_are_complete_and_clean() {
         let palettes = Palettes::built_in();
-        assert_eq!(palettes.names()[0], DEFAULT);
+        assert_eq!(palettes.names()[..2], [SYSTEM, DEFAULT]);
         for (name, text) in BUILT_IN {
             let parsed = parse(text);
             assert!(
