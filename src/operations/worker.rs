@@ -134,6 +134,28 @@ impl Request {
         }
     }
 
+    pub fn rename(file: &gio::File, name: &str) -> Self {
+        Self {
+            kind: Kind::Rename,
+            sources: vec![file.clone()],
+            destination: file.parent(),
+            returns: Vec::new(),
+            text: Some((name.to_string(), Vec::new())),
+            task: None,
+        }
+    }
+
+    pub fn delete(sources: Vec<gio::File>) -> Self {
+        Self {
+            kind: Kind::Delete,
+            sources,
+            destination: None,
+            returns: Vec::new(),
+            text: None,
+            task: None,
+        }
+    }
+
     pub fn create(destination: &gio::File, name: &str, contents: Vec<u8>) -> Self {
         Self {
             kind: Kind::Create,
@@ -299,6 +321,19 @@ struct Run<'h> {
     report: Report,
 }
 
+pub fn valid_name(name: &str) -> Result<(), String> {
+    if name.trim().is_empty() {
+        return Err("a name cannot be empty".to_string());
+    }
+    if name == "." || name == ".." {
+        return Err(format!("{name}: this name is reserved"));
+    }
+    if name.contains('/') || name.contains('\0') {
+        return Err(format!("{name}: a name cannot contain /"));
+    }
+    Ok(())
+}
+
 pub fn run(request: &Request, host: &mut dyn Host, cancellable: &gio::Cancellable) -> Report {
     let mut work = Run {
         reporter: Reporter {
@@ -343,6 +378,12 @@ impl Run<'_> {
     fn execute(&mut self, request: &Request) {
         match request.kind {
             Kind::Trash => self.trash_all(&request.sources),
+            Kind::Delete => self.delete_all(&request.sources),
+            Kind::Rename => {
+                if let (Some(source), Some((name, _))) = (request.sources.first(), &request.text) {
+                    self.rename(source, name);
+                }
+            }
             Kind::Restore => self.restore_all(&request.sources),
             Kind::Return => self.return_all(&request.returns),
             Kind::Compress | Kind::Convert => {
@@ -835,6 +876,61 @@ impl Run<'_> {
             self.reporter.progress.files_done += 1;
             self.reporter.send(false);
         }
+    }
+
+    fn rename(&mut self, source: &gio::File, name: &str) {
+        self.reporter.progress.files_total = 1;
+        if let Err(problem) = valid_name(name) {
+            self.report.failures.push(problem);
+            return;
+        }
+        let same = source
+            .basename()
+            .is_some_and(|current| current.as_os_str() == std::ffi::OsStr::new(name));
+        if !same {
+            match source.set_display_name(name, Some(&self.cancellable)) {
+                Ok(renamed) => self.report.moved.push((source.clone(), renamed)),
+                Err(error) if error.matches(gio::IOErrorEnum::Exists) => self
+                    .report
+                    .failures
+                    .push(format!("{name}: something with this name is already here")),
+                Err(error) => self.fail(source, &error),
+            }
+        }
+        self.reporter.progress.files_done = 1;
+        self.reporter.send(false);
+    }
+
+    fn delete_all(&mut self, sources: &[gio::File]) {
+        self.reporter.progress.files_total = sources.len() as u64;
+        for source in sources {
+            if self.stopped() {
+                break;
+            }
+            if let Err(error) = self.delete_tree(source) {
+                self.fail(source, &error);
+            }
+            self.reporter.progress.files_done += 1;
+            self.reporter.send(false);
+        }
+    }
+
+    fn delete_tree(&mut self, file: &gio::File) -> Result<(), glib::Error> {
+        let kind = file.query_file_type(
+            gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+            Some(&self.cancellable),
+        );
+        if kind == gio::FileType::Directory {
+            let enumerator = file.enumerate_children(
+                "standard::name",
+                gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+                Some(&self.cancellable),
+            )?;
+            while let Some(info) = enumerator.next_file(Some(&self.cancellable))? {
+                self.delete_tree(&file.child(info.name()))?;
+            }
+        }
+        file.delete(Some(&self.cancellable))
     }
 
     fn trashed_item(&self, original: &gio::File) -> Option<gio::File> {
@@ -1900,5 +1996,63 @@ mod tests {
             names(root.path()),
             ["Dropped text (1).txt", "Dropped text.txt"]
         );
+    }
+
+    #[test]
+    fn renaming_changes_the_name_and_refuses_a_taken_one() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("draft.txt"), "a");
+        write(&root.path().join("taken.txt"), "b");
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::rename(&file(&root.path().join("draft.txt")), "final.txt"),
+            &mut script,
+        );
+        assert!(report.failures.is_empty());
+        assert_eq!(report.moved.len(), 1);
+        assert_eq!(names(root.path()), ["final.txt", "taken.txt"]);
+
+        let refused = go(
+            Request::rename(&file(&root.path().join("final.txt")), "taken.txt"),
+            &mut script,
+        );
+        assert_eq!(refused.failures.len(), 1);
+        assert!(refused.moved.is_empty());
+        assert_eq!(
+            fs::read_to_string(root.path().join("taken.txt")).unwrap(),
+            "b"
+        );
+
+        for bad in ["", "a/b", "..", "  "] {
+            let report = go(
+                Request::rename(&file(&root.path().join("final.txt")), bad),
+                &mut script,
+            );
+            assert_eq!(report.failures.len(), 1, "{bad:?}");
+        }
+        assert_eq!(names(root.path()), ["final.txt", "taken.txt"]);
+    }
+
+    #[test]
+    fn deleting_removes_folders_with_everything_inside() {
+        let root = tempfile::tempdir().unwrap();
+        write(&root.path().join("tree/deep/b.txt"), "b");
+        write(&root.path().join("tree/.hidden"), "h");
+        write(&root.path().join("lone.txt"), "l");
+        write(&root.path().join("kept.txt"), "k");
+        let outside = tempfile::tempdir().unwrap();
+        write(&outside.path().join("target.txt"), "t");
+        std::os::unix::fs::symlink(outside.path(), root.path().join("tree/link")).unwrap();
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::delete(vec![
+                file(&root.path().join("tree")),
+                file(&root.path().join("lone.txt")),
+            ]),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(names(root.path()), ["kept.txt"]);
+        assert!(outside.path().join("target.txt").exists());
     }
 }

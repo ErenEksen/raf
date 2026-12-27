@@ -1,6 +1,8 @@
 mod archive;
+mod clipboard;
 mod conflict;
 mod dnd;
+mod edit;
 mod icons;
 pub mod location;
 mod pins;

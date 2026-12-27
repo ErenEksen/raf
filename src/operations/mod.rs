@@ -11,7 +11,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 pub use plan::{Kind, can_drop_into, chosen_kind, drag_action, kind_of_action, only_in};
-pub use worker::{Answer, Choice, Conflict, Progress, Report, Request, Secret};
+pub use worker::{Answer, Choice, Conflict, Progress, Report, Request, Secret, valid_name};
 
 use crate::diagnostics::log;
 
@@ -105,7 +105,7 @@ fn undo_step(kind: Kind, report: &Report) -> Option<Undo> {
         {
             Some(Undo::Trash(report.created.clone()))
         }
-        Kind::Move if !report.moved.is_empty() => {
+        Kind::Move | Kind::Rename if !report.moved.is_empty() => {
             let mut back: Vec<(gio::File, gio::File)> = report.moved.clone();
             back.reverse();
             Some(Undo::PutBack(back))

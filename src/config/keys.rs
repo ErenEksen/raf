@@ -66,7 +66,33 @@ pub const ACTIONS: &[KeyAction] = &[
         "undo",
         "win.undo",
         &["<Control>z"],
-        "Undo the last copy, move, link or trash.",
+        "Undo the last copy, move, link, rename or trash.",
+    ),
+    key(
+        "copy",
+        "win.copy",
+        &["<Control>c"],
+        "Copy the selected items.",
+    ),
+    key("cut", "win.cut", &["<Control>x"], "Cut the selected items."),
+    key(
+        "paste",
+        "win.paste",
+        &["<Control>v"],
+        "Paste the copied or cut items here.",
+    ),
+    key("rename", "win.rename", &["F2"], "Rename the selected item."),
+    key(
+        "trash",
+        "win.trash",
+        &["Delete"],
+        "Move the selected items to the trash.",
+    ),
+    key(
+        "delete",
+        "win.delete",
+        &["<Shift>Delete"],
+        "Delete the selected items for good, after asking.",
     ),
     key(
         "reload",
@@ -214,9 +240,9 @@ pub fn parse_accelerator(text: &str) -> Result<String, String> {
         return Err(format!("\"{rest}\" is not a key name"));
     };
     let holds_command_modifier = held[0] || held[2] || held[3];
-    if !holds_command_modifier && !is_function_key(&name) {
+    if !holds_command_modifier && !is_function_key(&name) && name != "Delete" {
         return Err(format!(
-            "\"{text}\" needs <Control>, <Alt> or <Super>; without one only function keys can be bound"
+            "\"{text}\" needs <Control>, <Alt> or <Super>; without one only function keys and Delete can be bound"
         ));
     }
     let modifiers: String = MODIFIERS

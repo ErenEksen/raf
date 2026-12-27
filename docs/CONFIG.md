@@ -161,6 +161,12 @@ toggle_hidden = []
 | `up` | `<Alt>Up` |
 | `home` | `<Alt>Home` |
 | `undo` | `<Control>z` |
+| `copy` | `<Control>c` |
+| `cut` | `<Control>x` |
+| `paste` | `<Control>v` |
+| `rename` | `F2` |
+| `trash` | `Delete` |
+| `delete` | `<Shift>Delete` |
 | `reload` | `F5`, `<Control>r` |
 | `edit_location` | `<Control>l` |
 | `toggle_hidden` | `<Control>h` |

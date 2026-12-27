@@ -211,7 +211,7 @@
         </div>
       </div>
     </div>
-    <p class="over-note">Raf is in beta. It browses, and it copies, moves and links by drag and drop with undo. Rename and delete come next. <a href="#changelog">What is planned</a></p>
+    <p class="over-note">Raf is in beta. It browses, copies, moves, links, renames and deletes, by drag and drop, the right-click menu or the keyboard, with undo where it can. <a href="#changelog">What is planned</a></p>
   </section>
 
   <section id="install" data-related="first-window service nix">
@@ -663,6 +663,12 @@ toggle_hidden = []</pre></div></div>
         <tr><td><code>up</code></td><td><code>&lt;Alt&gt;Up</code></td></tr>
         <tr><td><code>home</code></td><td><code>&lt;Alt&gt;Home</code></td></tr>
         <tr><td><code>undo</code></td><td><code>&lt;Control&gt;z</code></td></tr>
+        <tr><td><code>copy</code></td><td><code>&lt;Control&gt;c</code></td></tr>
+        <tr><td><code>cut</code></td><td><code>&lt;Control&gt;x</code></td></tr>
+        <tr><td><code>paste</code></td><td><code>&lt;Control&gt;v</code></td></tr>
+        <tr><td><code>rename</code></td><td><code>F2</code></td></tr>
+        <tr><td><code>trash</code></td><td><code>Delete</code></td></tr>
+        <tr><td><code>delete</code></td><td><code>&lt;Shift&gt;Delete</code></td></tr>
         <tr><td><code>reload</code></td><td><code>F5</code>, <code>&lt;Control&gt;r</code></td></tr>
         <tr><td><code>edit_location</code></td><td><code>&lt;Control&gt;l</code></td></tr>
         <tr><td><code>toggle_hidden</code></td><td><code>&lt;Control&gt;h</code></td></tr>
@@ -796,7 +802,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Next</h4><span class="meta">planned</span></div>
           <div class="body"><ul>
-          <li>Rename, delete, copy and paste; thumbnails; split view; remote mounts.</li>
+          <li>Thumbnails; split view; remote mounts.</li>
         </ul></div>
         </div>
       </li>
@@ -805,6 +811,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li>Rename with <kbd>F2</kbd>, move to the trash with <kbd>Delete</kbd>, delete for good with <kbd>Shift</kbd>+<kbd>Delete</kbd> after asking, and copy, cut and paste with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>X</kbd> and <kbd>V</kbd>, also between Raf and other file managers. The same actions are in the right-click menu.</li>
             <li>Typing selects names the way Windows does: from the selected file onwards, the same letter again steps to the next match, and Turkish I and i match.</li>
             <li>An <a href="#install">Arch package</a>: <code>makepkg -si</code> in <code>packaging/arch</code> for Arch, CachyOS, EndeavourOS and Manjaro.</li>
             <li><a href="#compress">Compress and convert</a> from the right-click menu: seven archive formats, password-protected archives, and image, PDF and document conversion with a metadata cleaner.</li>

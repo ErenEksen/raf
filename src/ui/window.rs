@@ -62,6 +62,8 @@ fn verb(kind: Kind) -> &'static str {
         Kind::Create => tr("Saving {done} of {total}"),
         Kind::Compress => tr("Compressing {done} of {total}"),
         Kind::Convert => tr("Converting {done} of {total}"),
+        Kind::Rename => tr("Renaming {done} of {total}"),
+        Kind::Delete => tr("Deleting {done} of {total}"),
     }
 }
 
@@ -368,6 +370,28 @@ impl Window {
         })
     }
 
+    fn editing(&self) -> Option<gtk::Text> {
+        let focus = gtk::prelude::GtkWindowExt::focus(&self.window)?;
+        focus.downcast::<gtk::Text>().ok()
+    }
+
+    fn edit_action(
+        self: &Rc<Self>,
+        name: &str,
+        in_text: &'static str,
+        run: impl Fn(&Rc<Tab>) + 'static,
+    ) -> gio::ActionEntry<gtk::ApplicationWindow> {
+        self.action(name, move |window| {
+            if let Some(text) = window.editing() {
+                if !in_text.is_empty() {
+                    let _ = text.activate_action(in_text, None);
+                }
+            } else if let Some(tab) = window.current_tab() {
+                run(&tab);
+            }
+        })
+    }
+
     fn install_actions(self: &Rc<Self>) {
         let weak = Rc::downgrade(self);
         let select_tab = gio::ActionEntry::builder("select-tab")
@@ -423,6 +447,21 @@ impl Window {
             }),
             self.action("close-window", |window| window.window.close()),
             self.action("undo", |window| window.undo()),
+            self.edit_action("copy", "clipboard.copy", |tab| tab.copy_selected(false)),
+            self.edit_action("cut", "clipboard.cut", |tab| tab.copy_selected(true)),
+            self.edit_action("paste", "clipboard.paste", Tab::paste),
+            self.edit_action("delete", "clipboard.cut", Tab::delete_selected),
+            self.edit_action("rename", "", Tab::rename_selected),
+            self.action("trash", |window| {
+                if let Some(text) = window.editing() {
+                    text.emit_by_name::<()>(
+                        "delete-from-cursor",
+                        &[&gtk::DeleteType::Chars, &1i32],
+                    );
+                } else if let Some(tab) = window.current_tab() {
+                    tab.trash_selected();
+                }
+            }),
             self.action("toggle-sidebar", |window| {
                 let sidebar = window.sidebar.widget();
                 sidebar.set_visible(!sidebar.is_visible());

@@ -160,6 +160,38 @@ msgstr ""
 msgid "Link here"
 msgstr ""
 
+#: src/ui/edit.rs src/config/settings.rs
+msgid "Rename"
+msgstr ""
+
+#: src/ui/edit.rs
+msgid "This name cannot be used."
+msgstr ""
+
+#: src/ui/edit.rs
+msgid "Delete permanently?"
+msgstr ""
+
+#: src/ui/edit.rs
+#, python-brace-format
+msgid "{name} will be deleted."
+msgstr ""
+
+#: src/ui/edit.rs
+#, python-brace-format
+msgid "{count} item will be deleted."
+msgid_plural "{count} items will be deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/edit.rs
+msgid "It does not go to the trash, and this cannot be undone."
+msgstr ""
+
+#: src/ui/edit.rs src/config/settings.rs
+msgid "Delete"
+msgstr ""
+
 #: src/ui/preferences.rs
 msgid "View"
 msgstr ""
@@ -497,6 +529,10 @@ msgstr ""
 msgid "Devices"
 msgstr ""
 
+#: src/ui/tab.rs src/config/settings.rs
+msgid "Paste"
+msgstr ""
+
 #: src/ui/tab.rs
 msgid "Open"
 msgstr ""
@@ -509,12 +545,54 @@ msgstr ""
 msgid "Pin to sidebar"
 msgstr ""
 
+#: src/ui/tab.rs src/config/settings.rs
+msgid "Cut"
+msgstr ""
+
+#: src/ui/tab.rs src/config/settings.rs
+msgid "Copy"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Rename…"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Move to the trash"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Delete permanently…"
+msgstr ""
+
 #: src/ui/tab.rs
 msgid "With a password…"
 msgstr ""
 
 #: src/ui/tab.rs
 msgid "Convert…"
+msgstr ""
+
+#: src/ui/tab.rs
+msgid "Select one item to rename it"
+msgstr ""
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "Cut {count} item"
+msgid_plural "Cut {count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tab.rs
+#, python-brace-format
+msgid "Copied {count} item"
+msgid_plural "Copied {count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tab.rs
+msgid "A folder cannot go inside itself"
 msgstr ""
 
 #: src/ui/tab.rs src/ui/window.rs
@@ -607,6 +685,16 @@ msgstr ""
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Converting {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Renaming {done} of {total}"
+msgstr ""
+
+#: src/ui/window.rs
+#, python-brace-format
+msgid "Deleting {done} of {total}"
 msgstr ""
 
 #: src/ui/window.rs

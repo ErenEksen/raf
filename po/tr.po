@@ -860,3 +860,63 @@ msgstr "{first} ve diğerleri yanına"
 
 msgid "The palette {palette} has errors, so Raf keeps the previous colours. Run raf config check to see them."
 msgstr "{palette} paletinde hata var, Raf önceki renklerle devam ediyor. Hataları görmek için raf config check komutunu çalıştırın."
+
+msgid "A folder cannot go inside itself"
+msgstr "Bir klasör kendi içine giremez"
+
+msgid "Copied {count} item"
+msgid_plural "Copied {count} items"
+msgstr[0] "{count} öge kopyalandı"
+
+msgid "Cut {count} item"
+msgid_plural "Cut {count} items"
+msgstr[0] "{count} öge kesildi"
+
+msgid "Copy"
+msgstr "Kopyala"
+
+msgid "Cut"
+msgstr "Kes"
+
+msgid "Paste"
+msgstr "Yapıştır"
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "Delete permanently?"
+msgstr "Kalıcı olarak silinsin mi?"
+
+msgid "Delete permanently…"
+msgstr "Kalıcı olarak sil…"
+
+msgid "Deleting {done} of {total}"
+msgstr "Siliniyor: {done} / {total}"
+
+msgid "Move to the trash"
+msgstr "Çöpe taşı"
+
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgid "Rename…"
+msgstr "Yeniden adlandır…"
+
+msgid "Renaming {done} of {total}"
+msgstr "Yeniden adlandırılıyor: {done} / {total}"
+
+msgid "Select one item to rename it"
+msgstr "Yeniden adlandırmak için tek bir öge seçin"
+
+msgid "This name cannot be used."
+msgstr "Bu ad kullanılamaz."
+
+msgid "{count} item will be deleted."
+msgid_plural "{count} items will be deleted."
+msgstr[0] "{count} öge silinecek."
+
+msgid "{name} will be deleted."
+msgstr "{name} silinecek."
+
+msgid "It does not go to the trash, and this cannot be undone."
+msgstr "Çöpe gitmez ve bu işlem geri alınamaz."

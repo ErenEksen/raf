@@ -15,10 +15,12 @@ use crate::folder::folders::{Folder, FolderEvent, LoadState, ObserverId};
 use crate::folder::sorting::SortSpec;
 use crate::locale::{fill, tr, tr_n};
 use crate::operations::tools::{self, ARCHIVES, Source};
-use crate::operations::{Report, Request};
+use crate::operations::{self, Kind, Report, Request};
 use crate::service::runtime::Runtime;
 use crate::ui::archive;
+use crate::ui::clipboard;
 use crate::ui::dnd::{self, Destination, Site};
+use crate::ui::edit;
 use crate::ui::icons::icon_for;
 use crate::ui::location::short_title;
 use crate::ui::pins;
@@ -155,6 +157,7 @@ impl Tab {
         .into_iter()
         .flatten()
         {
+            area.add_controller(self.background_menu());
             let weak = Rc::downgrade(self);
             area.add_controller(dnd::drop_target(
                 &self.runtime,
@@ -172,6 +175,47 @@ impl Tab {
                 },
             ));
         }
+    }
+
+    fn background_menu(self: &Rc<Self>) -> gtk::GestureClick {
+        let gesture = gtk::GestureClick::new();
+        gesture.set_button(gdk::BUTTON_SECONDARY);
+        let weak = Rc::downgrade(self);
+        gesture.connect_released(move |gesture, _, x, y| {
+            let (Some(tab), Some(widget)) = (weak.upgrade(), gesture.widget()) else {
+                return;
+            };
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            tab.selection.unselect_all();
+            let popover = gtk::Popover::new();
+            popover.add_css_class("raf-drop-menu");
+            popover.set_has_arrow(false);
+            popover.set_parent(&widget);
+            popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+            let paste = gtk::Button::with_label(tr("Paste"));
+            paste.set_has_frame(false);
+            if let Some(label) = paste.child().and_downcast::<gtk::Label>() {
+                label.set_xalign(0.0);
+            }
+            paste.set_sensitive(clipboard::holds_files(&widget.clipboard()));
+            let shown = popover.downgrade();
+            let pasting = Rc::downgrade(&tab);
+            paste.connect_clicked(move |_| {
+                if let Some(popover) = shown.upgrade() {
+                    popover.popdown();
+                }
+                if let Some(tab) = pasting.upgrade() {
+                    tab.paste();
+                }
+            });
+            popover.set_child(Some(&paste));
+            popover.connect_closed(|popover| {
+                let popover = popover.clone();
+                glib::idle_add_local_once(move || popover.unparent());
+            });
+            popover.popup();
+        });
+        gesture
     }
 
     fn drag_files(&self, position: u32) -> Option<(Vec<gio::File>, gio::Icon)> {
@@ -293,6 +337,54 @@ impl Tab {
                 }),
             );
         }
+        column.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        for (title, action) in [
+            (tr("Cut"), "win.cut"),
+            (tr("Copy"), "win.copy"),
+            (tr("Paste"), "win.paste"),
+        ] {
+            let source = widget.downgrade();
+            add(
+                title,
+                Box::new(move || {
+                    if let Some(widget) = source.upgrade() {
+                        let _ = widget.activate_action(action, None);
+                    }
+                }),
+            );
+        }
+        if let Some(button) = column.last_child() {
+            button.set_sensitive(clipboard::holds_files(&widget.clipboard()));
+        }
+        if chosen.len() == 1 {
+            let weak = Rc::downgrade(self);
+            add(
+                tr("Rename…"),
+                Box::new(move || {
+                    if let Some(tab) = weak.upgrade() {
+                        tab.rename_selected();
+                    }
+                }),
+            );
+        }
+        let weak = Rc::downgrade(self);
+        add(
+            tr("Move to the trash"),
+            Box::new(move || {
+                if let Some(tab) = weak.upgrade() {
+                    tab.trash_selected();
+                }
+            }),
+        );
+        let weak = Rc::downgrade(self);
+        add(
+            tr("Delete permanently…"),
+            Box::new(move || {
+                if let Some(tab) = weak.upgrade() {
+                    tab.delete_selected();
+                }
+            }),
+        );
         let files: Vec<gio::File> = chosen.iter().map(|(file, _)| file.clone()).collect();
         let local = self.location().path().is_some();
         if !files.is_empty() && local {
@@ -440,15 +532,100 @@ impl Tab {
     }
 
     fn start_operation(self: &Rc<Self>, request: Request) {
-        let Some(folder) = request.destination.clone() else {
-            return;
-        };
+        let folder = request
+            .destination
+            .clone()
+            .unwrap_or_else(|| self.location());
         let done = Rc::clone(&self.hooks.done);
         self.runtime.operations.start(
             request,
             dnd::asker(self.stack.upcast_ref()),
             move |report| done(&folder, report),
         );
+    }
+
+    fn starter(self: &Rc<Self>) -> archive::Start {
+        let weak = Rc::downgrade(self);
+        Rc::new(move |request| {
+            if let Some(tab) = weak.upgrade() {
+                tab.start_operation(request);
+            }
+        })
+    }
+
+    fn selected_files(&self) -> Vec<gio::File> {
+        self.selected_entries()
+            .into_iter()
+            .map(|(file, _)| file)
+            .collect()
+    }
+
+    pub fn rename_selected(self: &Rc<Self>) {
+        match self.selected_entries().as_slice() {
+            [] => {}
+            [(file, is_directory)] => edit::ask_rename(
+                self.parent_window().as_ref(),
+                file.clone(),
+                *is_directory,
+                self.starter(),
+            ),
+            _ => self.show_notice(tr("Select one item to rename it").to_string()),
+        }
+    }
+
+    pub fn trash_selected(self: &Rc<Self>) {
+        let files = self.selected_files();
+        if !files.is_empty() {
+            self.start_operation(Request::trash(files));
+        }
+    }
+
+    pub fn delete_selected(self: &Rc<Self>) {
+        let files = self.selected_files();
+        if !files.is_empty() {
+            edit::ask_delete(self.parent_window().as_ref(), files, self.starter());
+        }
+    }
+
+    pub fn copy_selected(&self, cut: bool) {
+        let files = self.selected_files();
+        if files.is_empty() {
+            return;
+        }
+        clipboard::put(&self.stack.clipboard(), &files, cut);
+        let count = files.len() as u64;
+        let notice = if cut {
+            tr_n("Cut {count} item", "Cut {count} items", count)
+        } else {
+            tr_n("Copied {count} item", "Copied {count} items", count)
+        };
+        self.show_notice(fill(notice, &[("count", &count)]));
+    }
+
+    pub fn paste(self: &Rc<Self>) {
+        let board = self.stack.clipboard();
+        let weak = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let Some((files, cut)) = clipboard::take(&board).await else {
+                return;
+            };
+            let Some(tab) = weak.upgrade() else {
+                return;
+            };
+            let folder = tab.location();
+            let kind = if cut { Kind::Move } else { Kind::Copy };
+            if !operations::can_drop_into(&files, &folder, kind) {
+                tab.show_notice(tr("A folder cannot go inside itself").to_string());
+                return;
+            }
+            if cut {
+                if operations::only_in(&files, &folder) {
+                    return;
+                }
+                let _ = board.set_content(None::<&gtk::gdk::ContentProvider>);
+            }
+            tab.start_operation(Request::new(kind, files, &folder));
+        });
     }
 
     fn folder_at(&self, position: u32) -> Option<gio::File> {
@@ -460,6 +637,12 @@ impl Tab {
     }
 
     pub fn after_operation(&self, folder: &gio::File, report: &Report) {
+        let focus = self.stack.root().and_then(|root| root.focus());
+        let strayed = focus
+            .is_none_or(|widget| !widget.is_ancestor(&self.stack) && !widget.is::<gtk::Text>());
+        if strayed && self.stack.is_mapped() {
+            self.request_focus();
+        }
         if folder.equal(&self.location()) {
             let names: Vec<OsString> = report
                 .created

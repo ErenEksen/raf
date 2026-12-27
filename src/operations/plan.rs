@@ -13,6 +13,8 @@ pub enum Kind {
     Create,
     Compress,
     Convert,
+    Rename,
+    Delete,
 }
 
 pub fn chosen_kind(modifiers: gdk::ModifierType, same_device: bool, into_trash: bool) -> Kind {
@@ -88,7 +90,9 @@ pub fn can_drop_into(sources: &[gio::File], destination: &gio::File, kind: Kind)
         | Kind::Create
         | Kind::Link
         | Kind::Compress
-        | Kind::Convert => true,
+        | Kind::Convert
+        | Kind::Rename
+        | Kind::Delete => true,
         Kind::Copy | Kind::Move => sources.iter().all(|source| !is_within(destination, source)),
     }
 }

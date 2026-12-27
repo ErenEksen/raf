@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(
             messages("[keys]\nreload = \"r\"\nnew_tab = 5\n[theme]\naccent = \"amber\"\n"),
             [
-                "line 2: error: keys.reload: \"r\" needs <Control>, <Alt> or <Super>; without one only function keys can be bound",
+                "line 2: error: keys.reload: \"r\" needs <Control>, <Alt> or <Super>; without one only function keys and Delete can be bound",
                 "line 3: error: keys.new_tab expects a key such as \"<Control>t\", or a list of keys; [] unbinds",
                 "line 5: error: theme.accent: \"amber\" is not a colour; use \"#RRGGBB\" or \"#RRGGBBAA\"",
             ]

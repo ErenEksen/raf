@@ -796,6 +796,11 @@ popover.raf-drop-menu button:hover {
   background-color: var(--raf-select);
 }
 
+popover.raf-drop-menu button:disabled {
+  color: var(--raf-dim);
+  opacity: 0.5;
+}
+
 .raf-conflict-facts {
   margin-top: 14px;
 }

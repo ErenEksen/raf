@@ -213,10 +213,10 @@ pub fn ask(
         glib::Propagation::Proceed
     });
     dialog.add_controller(keys);
-    let shut = dialog.downgrade();
-    let handler = cancellable.connect_cancelled_local(move |_| {
+    let shut: glib::SendWeakRef<gtk::Window> = dialog.downgrade().into();
+    let handler = cancellable.connect_cancelled(move |_| {
         let shut = shut.clone();
-        glib::idle_add_local_once(move || {
+        glib::MainContext::default().invoke(move || {
             if let Some(dialog) = shut.upgrade() {
                 dialog.close();
             }

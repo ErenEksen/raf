@@ -12,14 +12,14 @@ use crate::operations::{Request, Secret};
 
 pub type Start = Rc<dyn Fn(Request)>;
 
-fn label(text: &str, class: &str) -> gtk::Label {
+pub(super) fn label(text: &str, class: &str) -> gtk::Label {
     let label = gtk::Label::new(Some(text));
     label.set_xalign(0.0);
     label.add_css_class(class);
     label
 }
 
-fn dialog(parent: Option<&gtk::Window>, title: &str) -> (gtk::Window, gtk::Box) {
+pub(super) fn dialog(parent: Option<&gtk::Window>, title: &str) -> (gtk::Window, gtk::Box) {
     let window = gtk::Window::new();
     window.set_modal(true);
     window.set_transient_for(parent);
@@ -47,7 +47,7 @@ fn dialog(parent: Option<&gtk::Window>, title: &str) -> (gtk::Window, gtk::Box) 
     (window, content)
 }
 
-fn buttons(content: &gtk::Box, window: &gtk::Window, action: &str) -> gtk::Button {
+pub(super) fn buttons(content: &gtk::Box, window: &gtk::Window, action: &str) -> gtk::Button {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.add_css_class("raf-confirm-buttons");
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
