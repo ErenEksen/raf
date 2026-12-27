@@ -654,6 +654,10 @@ msgid "Default view"
 msgstr ""
 
 #: src/ui/preferences.rs src/config/settings.rs
+msgid "Density"
+msgstr ""
+
+#: src/ui/preferences.rs src/config/settings.rs
 msgid "List icons"
 msgstr ""
 
@@ -1211,6 +1215,18 @@ msgid "Grid"
 msgstr ""
 
 #: src/config/settings.rs
+msgid "How roomy the windows look: \"modern\" is airy with rounded selections; \"compact\" is the denser look Raf had before."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Modern"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Compact"
+msgstr ""
+
+#: src/config/settings.rs
 msgid "Show hidden"
 msgstr ""
 
@@ -1227,11 +1243,11 @@ msgid "List folders before files."
 msgstr ""
 
 #: src/config/settings.rs
-msgid "Icon size in the list view, in pixels."
+msgid "Icon size in the list view, in pixels. Its default depends on the density."
 msgstr ""
 
 #: src/config/settings.rs
-msgid "Icon size in the grid view, in pixels."
+msgid "Icon size in the grid view, in pixels. Its default depends on the density."
 msgstr ""
 
 #: src/config/settings.rs
@@ -1395,7 +1411,7 @@ msgid "Font size in points; 0 keeps the desktop size."
 msgstr ""
 
 #: src/config/settings.rs
-msgid "Corner radius of buttons, fields and selections, in pixels."
+msgid "Corner radius of buttons, fields and selections, in pixels. Its default depends on the density."
 msgstr ""
 
 #: src/config/settings.rs
@@ -1403,7 +1419,7 @@ msgid "Row spacing"
 msgstr ""
 
 #: src/config/settings.rs
-msgid "Space above and below each list row, in pixels."
+msgid "Space above and below each list row, in pixels. Its default depends on the density."
 msgstr ""
 
 #: src/config/settings.rs

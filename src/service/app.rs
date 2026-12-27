@@ -249,7 +249,8 @@ impl Service {
         } else {
             config.theme.css(wants_dark(config.appearance, &settings))
         };
-        styles.set_tokens(&css);
+        styles.set_density(config.view.density);
+        styles.set_tokens(&format!("{css}{}", config.view.css()));
     }
 
     fn read_desktop_colours(&self, settings: &gtk::Settings) -> Option<Found> {

@@ -1026,13 +1026,9 @@ impl Tab {
         }
         let listing_changed = previous.sort_spec() != current.sort_spec()
             || previous.view.show_hidden != current.view.show_hidden;
-        let (spec, show_hidden) = if listing_changed {
-            (current.sort_spec(), current.view.show_hidden)
-        } else {
-            (self.model.sort_spec(), self.model.show_hidden())
-        };
-        if listing_changed || previous.view != current.view {
-            self.reconfigure(spec, show_hidden);
+        if listing_changed {
+            let spec = current.sort_spec();
+            self.reconfigure(spec, current.view.show_hidden);
             views::show_sort(&self.column_view, spec);
         }
     }

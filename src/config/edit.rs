@@ -16,7 +16,11 @@ fn known(key: &str) -> Result<&'static Setting, String> {
 pub fn get(text: &str, key: &str) -> Result<String, String> {
     let setting = known(key)?;
     let checked = check::check(text);
-    match checked.values.get(key).or(setting.default.as_ref()) {
+    match checked
+        .values
+        .get(key)
+        .or(setting.default_for(settings::density(&checked.values)))
+    {
         Some(value) => Ok(value.shown()),
         None => Ok(String::new()),
     }
@@ -172,11 +176,24 @@ mod tests {
     #[test]
     fn get_returns_the_file_value_or_the_default() {
         assert_eq!(get(COMMENTED, "appearance").unwrap(), "\"dark\"");
-        assert_eq!(get(COMMENTED, "view.grid_icon_size").unwrap(), "48");
+        assert_eq!(get(COMMENTED, "view.grid_icon_size").unwrap(), "64");
         assert_eq!(get("", "view.show_hidden").unwrap(), "false");
         assert_eq!(get("", "keys.reload").unwrap(), "[\"F5\", \"<Control>r\"]");
         assert_eq!(get("", "theme.dark.ground").unwrap(), "\"#0a0a0c\"");
         assert_eq!(get("", "theme.accent").unwrap(), "");
+    }
+
+    #[test]
+    fn get_gives_the_default_of_the_chosen_density() {
+        let compact = "[view]\ndensity = \"compact\"\n";
+        assert_eq!(get("", "view.density").unwrap(), "\"modern\"");
+        assert_eq!(get(compact, "view.density").unwrap(), "\"compact\"");
+        assert_eq!(get(compact, "view.list_icon_size").unwrap(), "16");
+        assert_eq!(get(compact, "theme.radius").unwrap(), "4");
+        assert_eq!(get("", "theme.radius").unwrap(), "8");
+        let chosen = "[view]\ndensity = \"compact\"\nlist_icon_size = 24\n";
+        assert_eq!(get(chosen, "view.list_icon_size").unwrap(), "24");
+        assert_eq!(get(chosen, "view.grid_icon_size").unwrap(), "48");
     }
 
     #[test]

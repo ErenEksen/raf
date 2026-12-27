@@ -65,10 +65,11 @@ restart for it.
 | `appearance` | `"auto"`, `"light"`, `"dark"` | `"auto"` | `auto` follows the desktop |
 | `language` | `"auto"`, `"en"`, `"tr"` | `"auto"` | Language of the windows; `auto` follows the system. See [Translating](TRANSLATING.md) |
 | `view.default` | `"list"`, `"grid"` | `"list"` | View that new tabs start in |
+| `view.density` | `"modern"`, `"compact"` | `"modern"` | How roomy the windows look. See [Density](#density) |
 | `view.show_hidden` | boolean | `false` | Show hidden files |
 | `view.folders_first` | boolean | `true` | List folders before files |
-| `view.list_icon_size` | 12 to 64 | `16` | Pixels |
-| `view.grid_icon_size` | 24 to 256 | `48` | Pixels |
+| `view.list_icon_size` | 12 to 64 | `20`, compact `16` | Pixels; the default follows `view.density` |
+| `view.grid_icon_size` | 24 to 256 | `64`, compact `48` | Pixels; the default follows `view.density` |
 | `sort.by` | `"name"`, `"size"`, `"modified"`, `"type"` | `"name"` | |
 | `sort.order` | `"ascending"`, `"descending"` | `"ascending"` | |
 | `cache.max_folders` | 1 to 512 | `24` | Folder listings kept in memory |
@@ -95,6 +96,39 @@ restart for it.
 | `history.enabled` | boolean | `true` | Keep a history of file operations on disk; see [History](#history) |
 | `history.keep_days` | 1 to 90 | `7` | Days a finished operation stays in the history |
 | `service.renderer` | `"cairo"`, `"gl"`, `"vulkan"`, `"auto"` | `"cairo"` | What GTK draws with; see [Renderer](#renderer) |
+
+## Density
+
+`view.density` picks one of two looks. Both use the same palette and tokens.
+
+- `"modern"`, the default: taller rows, larger icons, more room in the toolbar, the
+  sidebar, menus and Preferences. Selections and hovers are rounded pills set in from
+  the edges, grid items are rounded tiles, the back, forward and up buttons and the
+  two view buttons sit in joined groups, the location field is rounder, menus have a
+  soft shadow, and Preferences shows its settings in rounded cards.
+- `"compact"`: the dense look Raf had before `view.density` existed, unchanged.
+  Set it to get that look back:
+
+```toml
+[view]
+density = "compact"
+```
+
+The density also picks the default of four sizes:
+
+| Key | Modern | Compact |
+|---|---|---|
+| `view.list_icon_size` | `20` | `16` |
+| `view.grid_icon_size` | `64` | `48` |
+| `theme.radius` | `8` | `4` |
+| `theme.row_spacing` | `6` | `2` |
+
+A size written in config.toml always wins, whatever the density; a size that is not
+written follows the density. So `density = "compact"` with `list_icon_size = 24` gives
+the compact look with 24 pixel list icons. Preferences writes a size only when you
+change it there, and its reset button removes it again so the density decides.
+`raf config get` prints the value in use, density included. Switching applies at once
+to every open window.
 
 ## Renderer
 
@@ -239,8 +273,8 @@ ground = "#000000"
 | `theme.palette` | a palette name | `"system"` | See [Palettes](#palettes) |
 | `theme.font_family` | text | `""` | Empty keeps the desktop font |
 | `theme.font_size` | 0 to 48 | `0` | Points; 0 keeps the desktop size |
-| `theme.radius` | 0 to 24 | `4` | Corner radius in pixels |
-| `theme.row_spacing` | 0 to 24 | `2` | Space above and below each list row, in pixels |
+| `theme.radius` | 0 to 24 | `8`, compact `4` | Corner radius in pixels; the default follows `view.density` |
+| `theme.row_spacing` | 0 to 24 | `6`, compact `2` | Space above and below each list row, in pixels; the default follows `view.density` |
 | `theme.icon_theme` | an icon theme name | `"system"` | See [Icon theme](#icon-theme) |
 
 | Token | Light | Dark | Used for |
@@ -414,7 +448,8 @@ uses the system one and `raf config check` warns, suggesting a close name.
 ## style.css
 
 Each token becomes a CSS variable on `:root`: `--raf-ground`, `--raf-select-raised`
-and so on, plus `--raf-radius` and `--raf-row-spacing`. `style.css` is loaded after
+and so on, plus `--raf-radius`, `--raf-row-spacing`, `--raf-list-icon-size` and
+`--raf-grid-icon-size`. `style.css` is loaded after
 them at user priority, so it can use the variables and override any rule.
 
 ```css
@@ -425,7 +460,9 @@ columnview.raf-list > listview > row:selected { background-color: var(--raf-acce
 Raf's classes: `raf-window`, `raf-toolbar`, `raf-location`, `raf-tabs`, `raf-list`,
 `raf-grid`, `raf-grid-item`, `raf-secondary`, `raf-statusbar`, `raf-message`,
 `raf-paned`, `raf-sidebar`, `raf-sidebar-heading`, `raf-sidebar-list`, `raf-sidebar-row`,
-`raf-dot` (with `mounted`); the sidebar row of the open folder has `current`.
+`raf-dot` (with `mounted`); the sidebar row of the open folder has `current`. The toolbar
+buttons sit in `raf-tool-group` boxes; a box of several has `joined`, and the button of
+the current view has `active`.
 
 ## Home Manager
 

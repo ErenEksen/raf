@@ -138,6 +138,22 @@ msgid "Default view"
 msgstr "Varsayılan görünüm"
 
 #: src/ui/preferences.rs src/config/settings.rs
+msgid "Density"
+msgstr "Yoğunluk"
+
+#: src/config/settings.rs
+msgid "How roomy the windows look: \"modern\" is airy with rounded selections; \"compact\" is the denser look Raf had before."
+msgstr "Pencerelerin ne kadar ferah göründüğü. Modern geniş aralıklı ve yuvarlak seçimlidir; Kompakt, Raf'ın önceki daha sıkı görünümüdür."
+
+#: src/config/settings.rs
+msgid "Modern"
+msgstr "Modern"
+
+#: src/config/settings.rs
+msgid "Compact"
+msgstr "Kompakt"
+
+#: src/ui/preferences.rs src/config/settings.rs
 msgid "List icons"
 msgstr "Liste simgeleri"
 
@@ -460,12 +476,12 @@ msgid "List folders before files."
 msgstr "Klasörleri dosyalardan önce listeler."
 
 #: src/config/settings.rs
-msgid "Icon size in the list view, in pixels."
-msgstr "Liste görünümündeki simge boyutu, piksel olarak."
+msgid "Icon size in the list view, in pixels. Its default depends on the density."
+msgstr "Liste görünümündeki simge boyutu, piksel olarak. Varsayılanı yoğunluğa bağlıdır."
 
 #: src/config/settings.rs
-msgid "Icon size in the grid view, in pixels."
-msgstr "Izgara görünümündeki simge boyutu, piksel olarak."
+msgid "Icon size in the grid view, in pixels. Its default depends on the density."
+msgstr "Izgara görünümündeki simge boyutu, piksel olarak. Varsayılanı yoğunluğa bağlıdır."
 
 #: src/config/settings.rs
 msgid "Column that entries are sorted by."
@@ -616,16 +632,16 @@ msgid "Font size in points; 0 keeps the desktop size."
 msgstr "Punto cinsinden yazı boyutu; 0 masaüstünün boyutunu korur."
 
 #: src/config/settings.rs
-msgid "Corner radius of buttons, fields and selections, in pixels."
-msgstr "Düğmelerin, alanların ve seçimlerin köşe yuvarlaklığı, piksel olarak."
+msgid "Corner radius of buttons, fields and selections, in pixels. Its default depends on the density."
+msgstr "Düğmelerin, alanların ve seçimlerin köşe yuvarlaklığı, piksel olarak. Varsayılanı yoğunluğa bağlıdır."
 
 #: src/config/settings.rs
 msgid "Row spacing"
 msgstr "Satır aralığı"
 
 #: src/config/settings.rs
-msgid "Space above and below each list row, in pixels."
-msgstr "Her liste satırının üstünde ve altında kalan boşluk, piksel olarak."
+msgid "Space above and below each list row, in pixels. Its default depends on the density."
+msgstr "Her liste satırının üstünde ve altında kalan boşluk, piksel olarak. Varsayılanı yoğunluğa bağlıdır."
 
 #: src/config/settings.rs
 msgid "Icon theme"

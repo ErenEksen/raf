@@ -1,11 +1,25 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use gtk::gdk;
 
+use crate::config::Density;
+
+const BASE: &str = include_str!("style.css");
+const MODERN: &str = include_str!("modern.css");
+
 pub struct Styles {
     tokens: gtk::CssProvider,
+    base: gtk::CssProvider,
     user: gtk::CssProvider,
     shown_tokens: RefCell<String>,
+    shown_density: Cell<Option<Density>>,
+}
+
+pub fn stylesheet(density: Density) -> String {
+    match density {
+        Density::Compact => BASE.to_string(),
+        Density::Modern => format!("{BASE}\n{MODERN}"),
+    }
 }
 
 impl Styles {
@@ -13,7 +27,6 @@ impl Styles {
         let tokens = gtk::CssProvider::new();
         let base = gtk::CssProvider::new();
         let user = gtk::CssProvider::new();
-        base.load_from_string(include_str!("style.css"));
         for (provider, priority) in [
             (&tokens, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION),
             (&base, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION),
@@ -23,9 +36,18 @@ impl Styles {
         }
         Self {
             tokens,
+            base,
             user,
             shown_tokens: RefCell::default(),
+            shown_density: Cell::new(None),
         }
+    }
+
+    pub fn set_density(&self, density: Density) {
+        if self.shown_density.replace(Some(density)) == Some(density) {
+            return;
+        }
+        self.base.load_from_string(&stylesheet(density));
     }
 
     pub fn set_tokens(&self, css: &str) {
@@ -38,5 +60,43 @@ impl Styles {
 
     pub fn set_user_styles(&self, css: &str) {
         self.user.load_from_string(css);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn balanced(css: &str) -> bool {
+        let mut depth = 0i32;
+        for character in css.chars() {
+            match character {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
+            if !(0..=1).contains(&depth) {
+                return false;
+            }
+        }
+        depth == 0
+    }
+
+    #[test]
+    fn compact_is_the_plain_stylesheet() {
+        assert_eq!(stylesheet(Density::Compact), BASE);
+    }
+
+    #[test]
+    fn modern_layers_its_rules_after_the_plain_stylesheet() {
+        let modern = stylesheet(Density::Modern);
+        assert!(modern.starts_with(BASE));
+        assert!(modern.ends_with(MODERN));
+    }
+
+    #[test]
+    fn both_stylesheets_have_balanced_rules() {
+        assert!(balanced(BASE));
+        assert!(balanced(MODERN));
     }
 }

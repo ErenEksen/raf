@@ -205,6 +205,14 @@ gridview.raf-grid:focus-within > child:focus-visible {
   padding: 8px 6px;
 }
 
+.raf-list-icon {
+  -gtk-icon-size: var(--raf-list-icon-size);
+}
+
+.raf-grid-icon {
+  -gtk-icon-size: var(--raf-grid-icon-size);
+}
+
 rubberband {
   background-color: color-mix(in srgb, var(--raf-accent) 15%, transparent);
   border: 1px solid var(--raf-accent);
@@ -321,6 +329,7 @@ list.raf-sidebar-list > row.current {
 
 list.raf-sidebar-list > row image {
   color: var(--raf-dim);
+  -gtk-icon-size: 16px;
 }
 
 list.raf-sidebar-list > row.current image {

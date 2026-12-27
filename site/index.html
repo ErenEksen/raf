@@ -317,6 +317,9 @@ raf quit</pre></div></div>
     <p>Click a column header in the list view to sort by it; click again to reverse. Names sort naturally, so <code>Report 2</code> comes before <code>report 10</code>. Folders come first unless <a href="#cfg-view-folders_first"><code>view.folders_first</code></a> is off. The starting order is <a href="#cfg-sort-by"><code>sort.by</code></a> and <a href="#cfg-sort-order"><code>sort.order</code></a>.</p>
     <h3 id="views-hidden">Hidden files</h3>
     <p><kbd>Ctrl</kbd> <kbd>H</kbd> shows or hides names that start with a dot. To show them by default, set <a href="#cfg-view-show_hidden"><code>view.show_hidden</code></a>.</p>
+    <h3 id="views-density">Modern and compact</h3>
+    <p>Raf has two looks, set with <a href="#cfg-view-density"><code>view.density</code></a> or in <a href="#preferences">Preferences</a> under Appearance, and switched at once in every window. <b>Modern</b>, the default, gives rows and icons more room, draws selections as rounded pills, shows grid items as rounded tiles, groups the back, forward and up buttons and the two view buttons, and puts the settings in Preferences in rounded cards. <b>Compact</b> is the denser look Raf had before; <code>view.density = "compact"</code> brings it back.</p>
+    <p>The density also picks the default of <code>view.list_icon_size</code> (20 or 16), <code>view.grid_icon_size</code> (64 or 48), <code>theme.radius</code> (8 or 4) and <code>theme.row_spacing</code> (6 or 2). A size you write in config.toml wins over both looks; one you leave out follows the density.</p>
   </section>
 
   <section id="tabs" data-related="views shortcuts first-window">
@@ -609,8 +612,8 @@ accent = "#88c0c8"</pre></div>
       <div class="setting" id="cfg-view-default"><div class="k"><code>view.default</code><span class="def">default <code>"list"</code></span><span class="vals"><code>"list"</code> <code>"grid"</code></span></div><div class="d"><p>The view new tabs start in.</p></div></div>
       <div class="setting" id="cfg-view-show_hidden"><div class="k"><code>view.show_hidden</code><span class="def">default <code>false</code></span><span class="vals">boolean</span></div><div class="d"><p>Show names that start with a dot.</p></div></div>
       <div class="setting" id="cfg-view-folders_first"><div class="k"><code>view.folders_first</code><span class="def">default <code>true</code></span><span class="vals">boolean</span></div><div class="d"><p>List folders before files.</p></div></div>
-      <div class="setting" id="cfg-view-list_icon_size"><div class="k"><code>view.list_icon_size</code><span class="def">default <code>16</code></span><span class="vals">12 to 64</span></div><div class="d"><p>Icon size in the list view, in pixels.</p></div></div>
-      <div class="setting" id="cfg-view-grid_icon_size"><div class="k"><code>view.grid_icon_size</code><span class="def">default <code>48</code></span><span class="vals">24 to 256</span></div><div class="d"><p>Icon size in the grid view, in pixels.</p></div></div>
+      <div class="setting" id="cfg-view-list_icon_size"><div class="k"><code>view.list_icon_size</code><span class="def">default <code>20</code>, compact <code>16</code></span><span class="vals">12 to 64</span></div><div class="d"><p>Icon size in the list view, in pixels. Its default follows <a href="#cfg-view-density"><code>view.density</code></a>.</p></div></div>
+      <div class="setting" id="cfg-view-grid_icon_size"><div class="k"><code>view.grid_icon_size</code><span class="def">default <code>64</code>, compact <code>48</code></span><span class="vals">24 to 256</span></div><div class="d"><p>Icon size in the grid view, in pixels. Its default follows <a href="#cfg-view-density"><code>view.density</code></a>.</p></div></div>
     </div>
     <div class="cfg-group" id="cfg-sort">
       <div class="cfg-head"><h3>Sort</h3><span><code>[sort]</code></span></div>
@@ -761,7 +764,7 @@ raf palette check</pre></div></div>
       <tr><th>Key</th><th>Used for</th><th>Dark</th><th>Light</th></tr>
     </table></div>
     <h3 id="theme-css">Your own CSS</h3>
-    <p><code>~/.config/raf/style.css</code> is loaded after the theme. Every token is a CSS variable, <code>--raf-ground</code>, <code>--raf-select-raised</code> and so on, plus <code>--raf-radius</code> and <code>--raf-row-spacing</code>.</p>
+    <p><code>~/.config/raf/style.css</code> is loaded after the theme. Every token is a CSS variable, <code>--raf-ground</code>, <code>--raf-select-raised</code> and so on, plus <code>--raf-radius</code>, <code>--raf-row-spacing</code>, <code>--raf-list-icon-size</code> and <code>--raf-grid-icon-size</code>.</p>
     <div class="card"><div class="code"><pre>.raf-statusbar { font-weight: bold; }
 columnview.raf-list &gt; listview &gt; row:selected { background-color: var(--raf-accent); }</pre></div></div>
     <p>Raf's classes: <code>raf-window</code>, <code>raf-toolbar</code>, <code>raf-location</code>, <code>raf-tabs</code>, <code>raf-list</code>, <code>raf-grid</code>, <code>raf-grid-item</code>, <code>raf-secondary</code>, <code>raf-statusbar</code>, <code>raf-message</code>.</p>
@@ -828,6 +831,7 @@ raf config set language de</pre></div></div>
         <div class="card">
           <div class="title"><h4>Unreleased</h4><span class="meta">on main</span></div>
           <div class="body"><ul>
+            <li>Two looks, picked in Preferences under Appearance or with <a href="#cfg-view-density"><code>view.density</code></a>: <code>"modern"</code>, the new default, with taller rows, larger icons, rounded selections and grouped toolbar buttons, and <code>"compact"</code>, the previous look. <code>view.density = "compact"</code> brings it back.</li>
             <li>An icon theme for Raf alone with <a href="#cfg-theme-icon_theme"><code>theme.icon_theme</code></a>, picked in Preferences under Appearance from the themes installed; <code>"system"</code> keeps following the desktop.</li>
             <li>Rename many items at once: <kbd>F2</kbd> with several selected opens their names one per line, with find and replace, numbering, a preview of every change, and one undo for all of them.</li>
             <li><a href="#tabs-preview">Quick preview</a>: <kbd>Space</kbd> shows the selected picture, video, sound, PDF page, text file or folder over the window, and the arrow keys step through the folder.</li>
@@ -1173,8 +1177,8 @@ raf config set language de</pre></div></div>
     ["palette", "colour palette: \"system\" for the desktop's GTK colours, another built-in one, or the name of a file in ~/.config/raf/palettes", '"system"'],
     ["font_family", "interface font; empty keeps the desktop font", '""'],
     ["font_size", "font size in points, 0 to 48; 0 keeps the desktop size", "0"],
-    ["radius", "corner radius in pixels, 0 to 24", "4"],
-    ["row_spacing", "space above and below each list row, in pixels, 0 to 24", "2"],
+    ["radius", "corner radius in pixels, 0 to 24; the default follows view.density", "8, compact 4"],
+    ["row_spacing", "space above and below each list row, in pixels, 0 to 24; the default follows view.density", "6, compact 2"],
     ["icon_theme", "icon theme of Raf's windows: the folder name of an installed icon theme; \"system\" follows the desktop", '"system"'],
   ];
   document.getElementById("tokens").insertAdjacentHTML("beforeend", tokens.map(([k, d, dark, light]) =>

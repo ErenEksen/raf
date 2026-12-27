@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use crate::config::PLACE_ENTRIES;
@@ -48,6 +49,16 @@ pub const SORT_KEYS: &[&str] = &["name", "size", "modified", "type"];
 pub const SORT_ORDERS: &[&str] = &["ascending", "descending"];
 pub const APPEARANCES: &[&str] = &["auto", "light", "dark"];
 pub const THEME_VARIANTS: [&str; 2] = ["light", "dark"];
+pub const DENSITIES: &[&str] = &["modern", "compact"];
+pub const MODERN: &str = "modern";
+pub const COMPACT: &str = "compact";
+
+static COMPACT_DEFAULTS: &[(&str, Value)] = &[
+    ("view.list_icon_size", Value::Int(16)),
+    ("view.grid_icon_size", Value::Int(48)),
+    ("theme.radius", Value::Int(4)),
+    ("theme.row_spacing", Value::Int(2)),
+];
 
 enum Preset {
     Bool(bool),
@@ -79,6 +90,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         "View that new tabs start in.",
     ),
     (
+        "view.density",
+        Kind::Choice(DENSITIES),
+        Preset::Text(MODERN),
+        "How roomy the windows look: \"modern\" is airy with rounded selections; \"compact\" is the denser look Raf had before.",
+    ),
+    (
         "view.show_hidden",
         Kind::Bool,
         Preset::Bool(false),
@@ -93,14 +110,14 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
     (
         "view.list_icon_size",
         int(12, 64),
-        Preset::Int(16),
-        "Icon size in the list view, in pixels.",
+        Preset::Int(20),
+        "Icon size in the list view, in pixels. Its default depends on the density.",
     ),
     (
         "view.grid_icon_size",
         int(24, 256),
-        Preset::Int(48),
-        "Icon size in the grid view, in pixels.",
+        Preset::Int(64),
+        "Icon size in the grid view, in pixels. Its default depends on the density.",
     ),
     (
         "sort.by",
@@ -270,14 +287,14 @@ const THEME_METRICS: &[(&str, Kind, Preset, &str)] = &[
     (
         "theme.radius",
         int(0, 24),
-        Preset::Int(4),
-        "Corner radius of buttons, fields and selections, in pixels.",
+        Preset::Int(8),
+        "Corner radius of buttons, fields and selections, in pixels. Its default depends on the density.",
     ),
     (
         "theme.row_spacing",
         int(0, 24),
-        Preset::Int(2),
-        "Space above and below each list row, in pixels.",
+        Preset::Int(6),
+        "Space above and below each list row, in pixels. Its default depends on the density.",
     ),
     (
         "theme.icon_theme",
@@ -396,6 +413,13 @@ pub fn find(key: &str) -> Option<&'static Setting> {
     all().iter().find(|setting| setting.key == key)
 }
 
+pub fn density(values: &BTreeMap<String, Value>) -> &'static str {
+    match values.get("view.density") {
+        Some(Value::Text(chosen)) if chosen == COMPACT => COMPACT,
+        _ => MODERN,
+    }
+}
+
 pub fn is_section(path: &str) -> bool {
     all().iter().any(|setting| {
         setting
@@ -406,6 +430,20 @@ pub fn is_section(path: &str) -> bool {
 }
 
 impl Setting {
+    pub fn compact_default(&self) -> Option<&'static Value> {
+        COMPACT_DEFAULTS
+            .iter()
+            .find(|(key, _)| *key == self.key)
+            .map(|(_, value)| value)
+    }
+
+    pub fn default_for(&'static self, density: &str) -> Option<&'static Value> {
+        match self.compact_default() {
+            Some(compact) if density == COMPACT => Some(compact),
+            _ => self.default.as_ref(),
+        }
+    }
+
     pub fn section(&self) -> &str {
         self.key.rsplit_once('.').map_or("", |(section, _)| section)
     }
@@ -623,6 +661,35 @@ mod tests {
                 setting.key
             );
         }
+    }
+
+    #[test]
+    fn density_picks_the_defaults_of_the_sizes() {
+        let radius = setting("theme.radius");
+        assert_eq!(radius.default_for(MODERN), Some(&Value::Int(8)));
+        assert_eq!(radius.default_for(COMPACT), Some(&Value::Int(4)));
+        let hidden = setting("view.show_hidden");
+        assert_eq!(hidden.default_for(COMPACT), hidden.default.as_ref());
+        for (key, value) in COMPACT_DEFAULTS {
+            let Value::Int(number) = value else {
+                panic!("{key} is not a number");
+            };
+            assert_eq!(
+                setting(key).coerce(&Raw::Int(*number)),
+                Ok((value.clone(), None)),
+                "{key}"
+            );
+        }
+        let mut values = BTreeMap::new();
+        assert_eq!(density(&values), MODERN);
+        values.insert("view.density".to_string(), Value::Text(COMPACT.to_string()));
+        assert_eq!(density(&values), COMPACT);
+        assert!(
+            setting("view.density")
+                .coerce(&text("compakt"))
+                .unwrap_err()
+                .contains("did you mean \"compact\"")
+        );
     }
 
     #[test]

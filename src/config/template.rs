@@ -47,6 +47,13 @@ fn entry(out: &mut String, setting: &Setting) {
         let _ = writeln!(out, "# Built in: {}", names.join(", "));
         let _ = writeln!(out, "# Start your own with: raf palette template");
     }
+    if let Some(compact) = setting.compact_default() {
+        let _ = writeln!(
+            out,
+            "# With view.density = \"compact\" the default is {}",
+            compact.shown()
+        );
+    }
     let _ = writeln!(out, "# {} = {}", setting.name(), default.shown());
 }
 
@@ -131,7 +138,7 @@ mod tests {
     fn the_template_documents_ranges_and_choices() {
         let template = template();
         assert!(template.contains(
-            "# Icon size in the list view, in pixels.\n# Allowed: 12 to 64\n# list_icon_size = 16\n"
+            "# Icon size in the list view, in pixels. Its default depends on the density.\n# Allowed: 12 to 64\n# With view.density = \"compact\" the default is 16\n# list_icon_size = 20\n"
         ));
         assert!(template.contains("# Allowed: \"list\", \"grid\"\n# default = \"list\"\n"));
         assert!(template.contains("\n[keys]\n"));

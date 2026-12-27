@@ -174,13 +174,12 @@ fn set_child(item: &glib::Object, child: &impl IsA<gtk::Widget>) {
     }
 }
 
-fn bind_icon_and_name(item: &glib::Object, icon_size: i32) {
+fn bind_icon_and_name(item: &glib::Object) {
     let (Some(object), Some(cell)) = (entry_of(item), child_of(item)) else {
         return;
     };
     let entry = object.entry();
     if let Some(image) = cell.first_child().and_downcast::<gtk::Image>() {
-        image.set_pixel_size(icon_size);
         image.set_from_gicon(&icon_for(entry.content_type()));
     }
     if let Some(label) = cell.last_child().and_downcast::<gtk::Label>() {
@@ -194,6 +193,7 @@ fn name_factory(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::SignalList
     let setup_hooks = Rc::clone(hooks);
     factory.connect_setup(move |_, item| {
         let image = gtk::Image::new();
+        image.add_css_class("raf-list-icon");
         let label = gtk::Label::new(None);
         label.set_xalign(0.0);
         label.set_ellipsize(pango::EllipsizeMode::Middle);
@@ -205,10 +205,7 @@ fn name_factory(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::SignalList
         attach_dnd(cell.upcast_ref(), item, &setup_runtime, &setup_hooks);
         set_child(item, &cell);
     });
-    let runtime = Rc::clone(runtime);
-    factory.connect_bind(move |_, item| {
-        bind_icon_and_name(item, runtime.config().view.list_icon_size);
-    });
+    factory.connect_bind(|_, item| bind_icon_and_name(item));
     factory
 }
 
@@ -335,6 +332,7 @@ pub fn build_grid_view(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::Gri
     let setup_hooks = Rc::clone(hooks);
     factory.connect_setup(move |_, item| {
         let image = gtk::Image::new();
+        image.add_css_class("raf-grid-icon");
         let label = gtk::Label::new(None);
         label.set_justify(gtk::Justification::Center);
         label.set_wrap(true);
@@ -353,10 +351,7 @@ pub fn build_grid_view(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::Gri
         attach_dnd(cell.upcast_ref(), item, &setup_runtime, &setup_hooks);
         set_child(item, &cell);
     });
-    let runtime = Rc::clone(runtime);
-    factory.connect_bind(move |_, item| {
-        bind_icon_and_name(item, runtime.config().view.grid_icon_size);
-    });
+    factory.connect_bind(|_, item| bind_icon_and_name(item));
     let view = gtk::GridView::new(None::<gtk::MultiSelection>, Some(factory));
     view.add_css_class("raf-grid");
     view.set_enable_rubberband(true);

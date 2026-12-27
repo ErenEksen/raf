@@ -56,7 +56,9 @@ const PAGES: &[PageSpec] = &[
         title: noop("View"),
         icon: "view-list-symbolic",
         summary: noop("How folders are laid out and sorted."),
-        holds: |key| key.starts_with("view.") || key.starts_with("sort."),
+        holds: |key| {
+            (key.starts_with("view.") && key != "view.density") || key.starts_with("sort.")
+        },
         groups: &[
             group(
                 noop("Layout"),
@@ -105,6 +107,7 @@ const PAGES: &[PageSpec] = &[
             matches!(
                 key,
                 "appearance"
+                    | "view.density"
                     | "language"
                     | "theme.font_family"
                     | "theme.font_size"
@@ -114,7 +117,10 @@ const PAGES: &[PageSpec] = &[
             )
         },
         groups: &[
-            group(noop("Theme"), &["appearance", "theme.icon_theme"]),
+            group(
+                noop("Theme"),
+                &["appearance", "view.density", "theme.icon_theme"],
+            ),
             group(noop("Language"), &["language"]),
             group(noop("Text"), &["theme.font_family", "theme.font_size"]),
             group(noop("Shape"), &["theme.radius", "theme.row_spacing"]),
@@ -206,6 +212,7 @@ const EDITOR_DELAY: Duration = Duration::from_millis(300);
 const TITLES: &[(&str, &str)] = &[
     ("appearance", noop("Theme")),
     ("view.default", noop("Default view")),
+    ("view.density", noop("Density")),
     ("view.list_icon_size", noop("List icons")),
     ("view.grid_icon_size", noop("Grid icons")),
     ("sort.by", noop("Sort by")),
@@ -876,7 +883,7 @@ impl Preferences {
         self.finish("theme.palette", outcome);
     }
 
-    fn shown_value(&self, setting: &Setting, values: &check::Values) -> Option<Value> {
+    fn shown_value(&self, setting: &'static Setting, values: &check::Values) -> Option<Value> {
         if let Some(value) = values.get(&setting.key) {
             return Some(value.clone());
         }
@@ -891,7 +898,7 @@ impl Preferences {
             let colour = base.colour(variant == "dark", setting.name());
             return Some(Value::Text(colour.to_string()));
         }
-        setting.default.clone()
+        setting.default_for(settings::density(values)).cloned()
     }
 
     fn build_editor(self: &Rc<Self>, body: &gtk::Box, header: &gtk::Box) {

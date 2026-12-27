@@ -34,7 +34,6 @@ fn row(place: &Place, current: Option<&gio::File>) -> gtk::ListBoxRow {
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     content.add_css_class("raf-sidebar-row");
     let icon = gtk::Image::from_gicon(&place.icon);
-    icon.set_pixel_size(16);
     let label = gtk::Label::new(Some(&place.label));
     label.set_xalign(0.0);
     label.set_hexpand(true);

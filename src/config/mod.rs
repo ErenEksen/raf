@@ -26,6 +26,12 @@ pub enum ViewMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Density {
+    Modern,
+    Compact,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Appearance {
     Auto,
     Light,
@@ -35,10 +41,20 @@ pub enum Appearance {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewConfig {
     pub default: ViewMode,
+    pub density: Density,
     pub show_hidden: bool,
     pub folders_first: bool,
     pub list_icon_size: i32,
     pub grid_icon_size: i32,
+}
+
+impl ViewConfig {
+    pub fn css(&self) -> String {
+        format!(
+            ":root {{\n  --raf-list-icon-size: {}px;\n  --raf-grid-icon-size: {}px;\n}}\n",
+            self.list_icon_size, self.grid_icon_size
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,13 +154,14 @@ pub struct Config {
 
 struct Reader<'v> {
     values: &'v Values,
+    density: &'static str,
 }
 
 impl Reader<'_> {
     fn value(&self, key: &str) -> Option<&Value> {
         self.values
             .get(key)
-            .or_else(|| settings::find(key)?.default.as_ref())
+            .or_else(|| settings::find(key)?.default_for(self.density))
     }
 
     fn flag(&self, key: &str) -> bool {
@@ -201,7 +218,10 @@ impl Config {
     }
 
     pub fn with_palettes(values: &Values, palettes: &Palettes) -> Self {
-        let read = Reader { values };
+        let read = Reader {
+            values,
+            density: settings::density(values),
+        };
         let palette = read.text("theme.palette").to_string();
         let base = palettes.chosen(&palette);
         let own_light = read.own_colours("light");
@@ -217,6 +237,10 @@ impl Config {
                 default: match read.text("view.default") {
                     "grid" => ViewMode::Grid,
                     _ => ViewMode::List,
+                },
+                density: match read.density {
+                    settings::COMPACT => Density::Compact,
+                    _ => Density::Modern,
                 },
                 show_hidden: read.flag("view.show_hidden"),
                 folders_first: read.flag("view.folders_first"),
@@ -491,6 +515,46 @@ mod tests {
         );
         assert!(!check::has_errors(&diagnostics));
         assert_eq!(config.theme.dark, Theme::default().dark);
+    }
+
+    fn sizes(config: &Config) -> (i32, i32, i64, i64) {
+        (
+            config.view.list_icon_size,
+            config.view.grid_icon_size,
+            config.theme.radius,
+            config.theme.row_spacing,
+        )
+    }
+
+    #[test]
+    fn modern_is_the_default_density_and_compact_brings_back_the_dense_sizes() {
+        let (modern, _) = Config::read("");
+        assert_eq!(modern.view.density, Density::Modern);
+        assert_eq!(sizes(&modern), (20, 64, 8, 6));
+        let (compact, diagnostics) = Config::read("[view]\ndensity = \"compact\"\n");
+        assert!(diagnostics.is_empty());
+        assert_eq!(compact.view.density, Density::Compact);
+        assert_eq!(sizes(&compact), (16, 48, 4, 2));
+    }
+
+    #[test]
+    fn sizes_you_set_win_over_the_density() {
+        let (compact, _) = Config::read(
+            "[view]\ndensity = \"compact\"\nlist_icon_size = 24\n[theme]\nradius = 10\n",
+        );
+        assert_eq!(sizes(&compact), (24, 48, 10, 2));
+        let (modern, _) = Config::read("[view]\ngrid_icon_size = 48\n[theme]\nrow_spacing = 2\n");
+        assert_eq!(sizes(&modern), (20, 48, 8, 2));
+        assert!(modern.view.css().contains("--raf-grid-icon-size: 48px;"));
+        assert!(modern.view.css().contains("--raf-list-icon-size: 20px;"));
+    }
+
+    #[test]
+    fn an_unknown_density_is_an_error_and_keeps_modern() {
+        let (config, diagnostics) = Config::read("[view]\ndensity = \"roomy\"\n");
+        assert!(check::has_errors(&diagnostics));
+        assert_eq!(config.view.density, Density::Modern);
+        assert_eq!(sizes(&config), (20, 64, 8, 6));
     }
 
     #[test]

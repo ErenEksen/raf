@@ -160,8 +160,8 @@ impl Default for Theme {
             own_dark: Vec::new(),
             font_family: String::new(),
             font_size: 0,
-            radius: 4,
-            row_spacing: 2,
+            radius: 8,
+            row_spacing: 6,
             icon_theme: super::icon_themes::SYSTEM.to_string(),
         }
     }
@@ -275,8 +275,8 @@ mod tests {
         let dark = theme.css(true);
         assert!(dark.contains("--raf-ground: #0a0a0c;"));
         assert!(dark.contains("--raf-select-raised: #2a2b2e;"));
-        assert!(dark.contains("--raf-radius: 4px;"));
-        assert!(dark.contains("--raf-row-spacing: 2px;"));
+        assert!(dark.contains("--raf-radius: 8px;"));
+        assert!(dark.contains("--raf-row-spacing: 6px;"));
         assert!(!dark.contains("font-family"));
         assert!(theme.css(false).contains("--raf-ground: #f7f7f8;"));
     }

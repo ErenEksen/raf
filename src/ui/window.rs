@@ -221,26 +221,32 @@ impl Progress {
 
 static NEXT_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-const TOOLS: &[(&str, &str, &str)] = &[
-    ("go-previous-symbolic", noop("Back"), "win.go-back"),
-    ("go-next-symbolic", noop("Forward"), "win.go-forward"),
-    ("go-up-symbolic", noop("Parent folder"), "win.go-up"),
-    ("view-refresh-symbolic", noop("Reload"), "win.reload"),
-    ("view-list-symbolic", noop("List view"), "win.view-list"),
-    ("view-grid-symbolic", noop("Grid view"), "win.view-grid"),
-    ("list-add-symbolic", noop("New tab"), "win.new-tab"),
-    (
+type Tool = (&'static str, &'static str, &'static str);
+
+const TOOLS: &[&[Tool]] = &[
+    &[
+        ("go-previous-symbolic", noop("Back"), "win.go-back"),
+        ("go-next-symbolic", noop("Forward"), "win.go-forward"),
+        ("go-up-symbolic", noop("Parent folder"), "win.go-up"),
+    ],
+    &[("view-refresh-symbolic", noop("Reload"), "win.reload")],
+    &[
+        ("view-list-symbolic", noop("List view"), "win.view-list"),
+        ("view-grid-symbolic", noop("Grid view"), "win.view-grid"),
+    ],
+    &[("list-add-symbolic", noop("New tab"), "win.new-tab")],
+    &[(
         "document-open-recent-symbolic",
         noop("History"),
         "win.history",
-    ),
-    (
+    )],
+    &[(
         "emblem-system-symbolic",
         noop("Preferences"),
         "app.preferences",
-    ),
+    )],
 ];
-const LOCATION_AFTER: usize = 4;
+const LOCATION_AFTER: usize = 2;
 
 fn tool_button(icon: &str, tooltip: &'static str, action: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
@@ -268,13 +274,21 @@ impl Window {
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         toolbar.add_css_class("raf-toolbar");
         let mut tooltips = Vec::new();
-        for (index, (icon, tooltip, action)) in TOOLS.iter().enumerate() {
+        for (index, tools) in TOOLS.iter().enumerate() {
             if index == LOCATION_AFTER {
                 toolbar.append(&location);
             }
-            let button = tool_button(icon, tooltip, action);
-            toolbar.append(&button);
-            tooltips.push((button, *tooltip));
+            let group = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+            group.add_css_class("raf-tool-group");
+            if tools.len() > 1 {
+                group.add_css_class("joined");
+            }
+            for (icon, tooltip, action) in tools.iter() {
+                let button = tool_button(icon, tooltip, action);
+                group.append(&button);
+                tooltips.push((button, *tooltip));
+            }
+            toolbar.append(&group);
         }
 
         let notebook = gtk::Notebook::new();
@@ -717,8 +731,8 @@ impl Window {
         self.set_action_enabled("undo", self.runtime.operations.can_undo());
         let keeps = self.runtime.operations.keeps_history();
         self.set_action_enabled("history", keeps);
-        if let Some(button) = self.history_button() {
-            button.set_visible(keeps);
+        if let Some(group) = self.history_button().and_then(WidgetExt::parent) {
+            group.set_visible(keeps);
         }
     }
 
@@ -1215,6 +1229,19 @@ impl Window {
         self.set_action_enabled("go-back", tab.can_go_back());
         self.set_action_enabled("go-forward", tab.can_go_forward());
         self.set_action_enabled("go-up", tab.can_go_up());
+        let shown = match tab.view_mode() {
+            ViewMode::List => "win.view-list",
+            ViewMode::Grid => "win.view-grid",
+        };
+        for (button, _) in &self.tooltips {
+            match button.action_name() {
+                Some(action) if action == shown => button.add_css_class("active"),
+                Some(action) if action.starts_with("win.view-") => {
+                    button.remove_css_class("active");
+                }
+                _ => {}
+            }
+        }
     }
 }
 
