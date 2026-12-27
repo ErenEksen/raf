@@ -105,7 +105,7 @@ pub fn only_in(sources: &[gio::File], destination: &gio::File) -> bool {
     })
 }
 
-fn split_extension(name: &str) -> (&str, &str) {
+pub(super) fn split_extension(name: &str) -> (&str, &str) {
     let visible = name.trim_start_matches('.');
     let hidden = name.len() - visible.len();
     let lower = visible.to_ascii_lowercase();

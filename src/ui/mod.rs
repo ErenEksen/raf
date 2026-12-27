@@ -1,4 +1,5 @@
 mod archive;
+mod bulk;
 mod clipboard;
 mod conflict;
 pub mod desktop;

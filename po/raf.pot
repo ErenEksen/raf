@@ -83,6 +83,90 @@ msgstr ""
 msgid "Convert"
 msgstr ""
 
+#: src/ui/bulk.rs
+msgid "cannot be used"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "used twice"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "already exists"
+msgstr ""
+
+#: src/ui/bulk.rs
+#, python-brace-format
+msgid "Write one name per line: {lines} of {count} line."
+msgid_plural "Write one name per line: {lines} of {count} lines."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/bulk.rs
+msgid "Some names cannot be used."
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Two items cannot get the same name."
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Some names are already taken in this folder."
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Nothing changes yet."
+msgstr ""
+
+#: src/ui/bulk.rs
+#, python-brace-format
+msgid "{count} item will be renamed."
+msgid_plural "{count} items will be renamed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/bulk.rs
+#, python-brace-format
+msgid "and {count} more"
+msgid_plural "and {count} more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/bulk.rs
+#, python-brace-format
+msgid "Rename {count} item"
+msgid_plural "Rename {count} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/bulk.rs
+msgid "Find"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Replace with"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Replace all"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Pattern, such as Trip #"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "Number"
+msgstr ""
+
+#: src/ui/bulk.rs
+msgid "# is the number and * the current name. Extensions stay."
+msgstr ""
+
+#: src/ui/bulk.rs src/ui/edit.rs src/ui/tab.rs src/config/settings.rs
+msgid "Rename"
+msgstr ""
+
 #: src/ui/conflict.rs
 #, python-brace-format
 msgid "Folder, modified {date}"
@@ -158,10 +242,6 @@ msgstr ""
 
 #: src/ui/dnd.rs
 msgid "Link here"
-msgstr ""
-
-#: src/ui/edit.rs src/ui/tab.rs src/config/settings.rs
-msgid "Rename"
 msgstr ""
 
 #: src/ui/edit.rs
@@ -575,10 +655,6 @@ msgstr ""
 
 #: src/ui/tab.rs
 msgid "Convert…"
-msgstr ""
-
-#: src/ui/tab.rs
-msgid "Select one item to rename it"
 msgstr ""
 
 #: src/ui/tab.rs

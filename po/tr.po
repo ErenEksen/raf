@@ -923,9 +923,6 @@ msgstr "Yeniden adlandır"
 msgid "Renaming {done} of {total}"
 msgstr "Yeniden adlandırılıyor: {done} / {total}"
 
-msgid "Select one item to rename it"
-msgstr "Yeniden adlandırmak için tek bir öge seçin"
-
 msgid "This name cannot be used."
 msgstr "Bu ad kullanılamaz."
 
@@ -938,3 +935,59 @@ msgstr "{name} silinecek."
 
 msgid "It does not go to the trash, and this cannot be undone."
 msgstr "Çöpe gitmez ve bu işlem geri alınamaz."
+
+#: src/ui/bulk.rs
+msgid "Rename {count} item"
+msgid_plural "Rename {count} items"
+msgstr[0] "{count} öğeyi yeniden adlandır"
+
+msgid "Find"
+msgstr "Bul"
+
+msgid "Replace with"
+msgstr "Yerine"
+
+msgid "Replace all"
+msgstr "Tümünü değiştir"
+
+msgid "Number"
+msgstr "Numarala"
+
+msgid "Pattern, such as Trip #"
+msgstr "Kalıp, örneğin Gezi #"
+
+msgid "# is the number and * the current name. Extensions stay."
+msgstr "# numara, * şimdiki ad yerine geçer. Uzantılar kalır."
+
+msgid "cannot be used"
+msgstr "kullanılamaz"
+
+msgid "used twice"
+msgstr "iki kez var"
+
+msgid "already exists"
+msgstr "zaten var"
+
+msgid "Write one name per line: {lines} of {count} line."
+msgid_plural "Write one name per line: {lines} of {count} lines."
+msgstr[0] "Her satıra bir ad yazın: {count} satırdan {lines} tanesi var."
+
+msgid "Some names cannot be used."
+msgstr "Bazı adlar kullanılamaz."
+
+msgid "Two items cannot get the same name."
+msgstr "İki öğe aynı adı alamaz."
+
+msgid "Some names are already taken in this folder."
+msgstr "Bazı adlar bu klasörde zaten kullanılıyor."
+
+msgid "Nothing changes yet."
+msgstr "Henüz bir şey değişmiyor."
+
+msgid "{count} item will be renamed."
+msgid_plural "{count} items will be renamed."
+msgstr[0] "{count} öğe yeniden adlandırılacak."
+
+msgid "and {count} more"
+msgid_plural "and {count} more"
+msgstr[0] "ve {count} tane daha"

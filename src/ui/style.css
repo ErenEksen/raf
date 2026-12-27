@@ -965,3 +965,40 @@ flowbox.raf-pref-palettes > flowboxchild {
   background-color: var(--raf-accent);
   color: var(--raf-ground);
 }
+
+.raf-bulk-tools {
+  margin-top: 12px;
+}
+
+.raf-bulk-hint {
+  color: var(--raf-dim);
+  font-size: 0.9em;
+  margin-top: 6px;
+}
+
+.raf-bulk-editor {
+  margin-top: 12px;
+}
+
+.raf-bulk-changes {
+  font-family: monospace;
+  font-size: 0.9em;
+  margin-top: 12px;
+}
+
+.raf-bulk-old,
+.raf-bulk-arrow {
+  color: var(--raf-dim);
+}
+
+.raf-bulk-new {
+  color: var(--raf-text);
+}
+
+.raf-bulk-new.raf-pref-error {
+  color: #e2715a;
+}
+
+.raf-bulk-status {
+  margin-top: 10px;
+}

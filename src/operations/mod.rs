@@ -1,4 +1,5 @@
 mod plan;
+pub mod rename;
 pub mod tools;
 mod worker;
 

@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -9,6 +10,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::plan::{self, Kind};
+use super::rename;
 use super::tools::{self, Archive, Source};
 
 const ATTRIBUTES: &str = "standard::name,standard::type,standard::size,time::modified";
@@ -141,6 +143,21 @@ impl Request {
             destination: file.parent(),
             returns: Vec::new(),
             text: Some((name.to_string(), Vec::new())),
+            task: None,
+        }
+    }
+
+    pub fn rename_all(renames: Vec<(gio::File, String)>) -> Self {
+        let returns: Vec<(gio::File, gio::File)> = renames
+            .iter()
+            .filter_map(|(file, name)| Some((file.clone(), file.parent()?.child(name))))
+            .collect();
+        Self {
+            kind: Kind::Rename,
+            sources: returns.iter().map(|(from, _)| from.clone()).collect(),
+            destination: renames.first().and_then(|(file, _)| file.parent()),
+            returns,
+            text: None,
             task: None,
         }
     }
@@ -302,6 +319,12 @@ fn failure(file: &gio::File, error: &glib::Error) -> String {
     format!("{name}: {}", error.message())
 }
 
+fn name_of(file: &gio::File) -> String {
+    file.basename()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 fn is_cancelled(error: &glib::Error) -> bool {
     error.matches(gio::IOErrorEnum::Cancelled)
 }
@@ -379,6 +402,7 @@ impl Run<'_> {
         match request.kind {
             Kind::Trash => self.trash_all(&request.sources),
             Kind::Delete => self.delete_all(&request.sources),
+            Kind::Rename if request.text.is_none() => self.rename_batch(&request.returns),
             Kind::Rename => {
                 if let (Some(source), Some((name, _))) = (request.sources.first(), &request.text) {
                     self.rename(source, name);
@@ -899,6 +923,125 @@ impl Run<'_> {
         }
         self.reporter.progress.files_done = 1;
         self.reporter.send(false);
+    }
+
+    fn rename_batch(&mut self, renames: &[(gio::File, gio::File)]) {
+        let renames: Vec<&(gio::File, gio::File)> = renames
+            .iter()
+            .filter(|(from, to)| !from.equal(to))
+            .collect();
+        self.reporter.progress.files_total = renames.len() as u64;
+        let sources: HashSet<String> = renames
+            .iter()
+            .map(|(from, _)| from.uri().to_string())
+            .collect();
+        let mut targets = HashSet::new();
+        let failures_before = self.report.failures.len();
+        for (from, to) in &renames {
+            let name = name_of(to);
+            let same_folder = matches!(
+                (from.parent(), to.parent()),
+                (Some(here), Some(there)) if here.equal(&there)
+            );
+            if let Err(problem) = valid_name(&name) {
+                self.report.failures.push(problem);
+            } else if !same_folder {
+                self.report
+                    .failures
+                    .push(format!("{name}: a rename stays in the same folder"));
+            } else if !targets.insert(to.uri().to_string()) {
+                self.report
+                    .failures
+                    .push(format!("{name}: two items cannot get the same name"));
+            } else if !sources.contains(to.uri().as_str())
+                && to.query_exists(Some(&self.cancellable))
+            {
+                self.report
+                    .failures
+                    .push(format!("{name}: something with this name is already here"));
+            }
+        }
+        if self.report.failures.len() > failures_before || self.stopped() {
+            return;
+        }
+        let mut files: HashMap<String, gio::File> = HashMap::new();
+        let mut keys = Vec::with_capacity(renames.len());
+        for (from, to) in &renames {
+            let (from_key, to_key) = (from.uri().to_string(), to.uri().to_string());
+            files.insert(from_key.clone(), from.clone());
+            files.insert(to_key.clone(), to.clone());
+            keys.push((from_key, to_key));
+        }
+        let mut used: HashSet<String> = files.keys().cloned().collect();
+        let steps = rename::order(&keys, |from| {
+            let file = files[from].clone();
+            let name = name_of(&file);
+            let folder = file.parent().unwrap_or_else(|| file.clone());
+            let parked = (0u32..)
+                .map(|attempt| {
+                    folder.child(if attempt == 0 {
+                        format!(".{name}.raf-rename")
+                    } else {
+                        format!(".{name}.raf-rename-{attempt}")
+                    })
+                })
+                .find(|parked| {
+                    !used.contains(parked.uri().as_str())
+                        && !parked.query_exists(None::<&gio::Cancellable>)
+                })
+                .unwrap_or_else(|| file.clone());
+            let key = parked.uri().to_string();
+            used.insert(key.clone());
+            files.insert(key.clone(), parked);
+            key
+        });
+        let mut done: Vec<(gio::File, gio::File)> = Vec::with_capacity(steps.len());
+        let mut broken = false;
+        for step in &steps {
+            if self.stopped() {
+                broken = true;
+                break;
+            }
+            let (from, to) = (&files[&step.from], &files[&step.to]);
+            let name = name_of(to);
+            self.reporter.progress.current = name_of(from);
+            match from.set_display_name(&name, None::<&gio::Cancellable>) {
+                Ok(renamed) => {
+                    done.push((from.clone(), renamed));
+                    if step.last {
+                        self.reporter.progress.files_done += 1;
+                        self.reporter.send(false);
+                    }
+                }
+                Err(error) => {
+                    if error.matches(gio::IOErrorEnum::Exists) {
+                        self.report
+                            .failures
+                            .push(format!("{name}: something with this name is already here"));
+                    } else {
+                        self.fail(from, &error);
+                    }
+                    broken = true;
+                    break;
+                }
+            }
+        }
+        if broken {
+            self.roll_back(done);
+        } else {
+            self.report.moved.extend(done);
+        }
+    }
+
+    fn roll_back(&mut self, mut done: Vec<(gio::File, gio::File)>) {
+        while let Some((from, to)) = done.pop() {
+            if let Err(error) = to.set_display_name(&name_of(&from), None::<&gio::Cancellable>) {
+                self.fail(&to, &error);
+                done.push((from, to));
+                break;
+            }
+        }
+        self.report.moved.extend(done);
     }
 
     fn delete_all(&mut self, sources: &[gio::File]) {
@@ -2031,6 +2174,95 @@ mod tests {
             assert_eq!(report.failures.len(), 1, "{bad:?}");
         }
         assert_eq!(names(root.path()), ["final.txt", "taken.txt"]);
+    }
+
+    #[test]
+    fn renaming_many_swaps_names_and_undoes_in_one_step() {
+        let root = tempfile::tempdir().unwrap();
+        for (name, text) in [("a", "1"), ("b", "2"), ("c", "3"), ("d", "4"), ("e", "5")] {
+            write(&root.path().join(name), text);
+        }
+        let at = |name: &str| file(&root.path().join(name));
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::rename_all(vec![
+                (at("a"), "b".to_string()),
+                (at("b"), "a".to_string()),
+                (at("c"), "d".to_string()),
+                (at("d"), "f".to_string()),
+                (at("e"), "e".to_string()),
+            ]),
+            &mut script,
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(names(root.path()), ["a", "b", "d", "e", "f"]);
+        for (name, text) in [("a", "2"), ("b", "1"), ("d", "3"), ("e", "5"), ("f", "4")] {
+            assert_eq!(fs::read_to_string(root.path().join(name)).unwrap(), text);
+        }
+
+        let mut back = report.moved.clone();
+        back.reverse();
+        let undone = go(Request::put_back(back), &mut script);
+        assert!(undone.failures.is_empty(), "{:?}", undone.failures);
+        assert_eq!(names(root.path()), ["a", "b", "c", "d", "e"]);
+        for (name, text) in [("a", "1"), ("b", "2"), ("c", "3"), ("d", "4"), ("e", "5")] {
+            assert_eq!(fs::read_to_string(root.path().join(name)).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn renaming_many_changes_nothing_when_a_name_is_taken() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["a", "b", "other"] {
+            write(&root.path().join(name), name);
+        }
+        let at = |name: &str| file(&root.path().join(name));
+        let mut script = Script::new(&[]);
+        let report = go(
+            Request::rename_all(vec![
+                (at("a"), "b".to_string()),
+                (at("b"), "other".to_string()),
+            ]),
+            &mut script,
+        );
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.moved.is_empty());
+        assert_eq!(names(root.path()), ["a", "b", "other"]);
+
+        let twice = go(
+            Request::rename_all(vec![(at("a"), "x".to_string()), (at("b"), "x".to_string())]),
+            &mut script,
+        );
+        assert_eq!(twice.failures.len(), 1);
+        assert_eq!(names(root.path()), ["a", "b", "other"]);
+    }
+
+    #[test]
+    fn renaming_many_rolls_back_when_a_step_fails() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["a", "b"] {
+            write(&root.path().join(name), name);
+        }
+        let at = |name: &str| file(&root.path().join(name));
+        let mut work = Run {
+            reporter: Reporter {
+                host: &mut Script::new(&[]),
+                progress: Progress::default(),
+                file_base: 0,
+                last: None,
+            },
+            cancellable: gio::Cancellable::new(),
+            file_rule: None,
+            folder_rule: None,
+            can_merge: true,
+            report: Report::default(),
+        };
+        fs::rename(root.path().join("a"), root.path().join("x")).unwrap();
+        fs::rename(root.path().join("x"), root.path().join("y")).unwrap();
+        work.roll_back(vec![(at("a"), at("x")), (at("x"), at("y"))]);
+        assert!(work.report.failures.is_empty());
+        assert!(work.report.moved.is_empty());
+        assert_eq!(names(root.path()), ["a", "b"]);
     }
 
     #[test]

@@ -358,7 +358,7 @@ impl Tab {
         if let Some(button) = column.last_child() {
             button.set_sensitive(clipboard::holds_files(&widget.clipboard()));
         }
-        if chosen.len() == 1 {
+        if !chosen.is_empty() {
             let weak = Rc::downgrade(self);
             add(
                 tr("Rename"),
@@ -574,7 +574,11 @@ impl Tab {
                 *is_directory,
                 self.starter(),
             ),
-            _ => self.show_notice(tr("Select one item to rename it").to_string()),
+            chosen => crate::ui::bulk::ask_rename_all(
+                self.parent_window().as_ref(),
+                chosen.to_vec(),
+                self.starter(),
+            ),
         }
     }
 
