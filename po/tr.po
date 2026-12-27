@@ -899,8 +899,6 @@ msgstr "Çöpe taşı"
 msgid "Rename"
 msgstr "Yeniden adlandır"
 
-msgid "Rename…"
-msgstr "Yeniden adlandır…"
 
 msgid "Renaming {done} of {total}"
 msgstr "Yeniden adlandırılıyor: {done} / {total}"

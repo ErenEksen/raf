@@ -359,7 +359,7 @@ impl Tab {
         if chosen.len() == 1 {
             let weak = Rc::downgrade(self);
             add(
-                tr("Rename…"),
+                tr("Rename"),
                 Box::new(move || {
                     if let Some(tab) = weak.upgrade() {
                         tab.rename_selected();
@@ -385,6 +385,9 @@ impl Tab {
                 }
             }),
         );
+        if let Some(button) = column.last_child() {
+            button.add_css_class("raf-danger");
+        }
         let files: Vec<gio::File> = chosen.iter().map(|(file, _)| file.clone()).collect();
         let local = self.location().path().is_some();
         if !files.is_empty() && local {

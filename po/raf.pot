@@ -160,7 +160,7 @@ msgstr ""
 msgid "Link here"
 msgstr ""
 
-#: src/ui/edit.rs src/config/settings.rs
+#: src/ui/edit.rs src/ui/tab.rs src/config/settings.rs
 msgid "Rename"
 msgstr ""
 
@@ -551,10 +551,6 @@ msgstr ""
 
 #: src/ui/tab.rs src/config/settings.rs
 msgid "Copy"
-msgstr ""
-
-#: src/ui/tab.rs
-msgid "Rename…"
 msgstr ""
 
 #: src/ui/tab.rs

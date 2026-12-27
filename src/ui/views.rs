@@ -180,6 +180,8 @@ fn name_factory(runtime: &Rc<Runtime>, hooks: &Rc<ViewHooks>) -> gtk::SignalList
         label.set_xalign(0.0);
         label.set_ellipsize(pango::EllipsizeMode::Middle);
         let cell = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        cell.add_css_class("raf-list-cell");
+        cell.add_css_class("first");
         cell.append(&image);
         cell.append(&label);
         attach_dnd(cell.upcast_ref(), item, &setup_runtime, &setup_hooks);
@@ -206,6 +208,7 @@ fn text_factory(
         label.set_xalign(xalign);
         label.set_ellipsize(pango::EllipsizeMode::End);
         label.add_css_class("raf-secondary");
+        label.add_css_class("raf-list-cell");
         attach_dnd(label.upcast_ref(), item, &setup_runtime, &setup_hooks);
         set_child(item, &label);
     });

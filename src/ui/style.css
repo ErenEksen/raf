@@ -139,10 +139,14 @@ columnview.raf-list > listview > row {
 }
 
 columnview.raf-list > listview > row > cell {
+  padding: 0;
+}
+
+.raf-list-cell {
   padding: var(--raf-row-spacing) 12px;
 }
 
-columnview.raf-list > listview > row > cell:first-child {
+.raf-list-cell.first {
   padding-left: 20px;
 }
 
@@ -794,6 +798,14 @@ popover.raf-drop-menu button {
 
 popover.raf-drop-menu button:hover {
   background-color: var(--raf-select);
+}
+
+popover.raf-drop-menu button.raf-danger {
+  color: #e2715a;
+}
+
+popover.raf-drop-menu button.raf-danger:hover {
+  background-color: color-mix(in srgb, #e2715a 16%, transparent);
 }
 
 popover.raf-drop-menu button:disabled {
