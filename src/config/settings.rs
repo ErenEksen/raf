@@ -51,6 +51,7 @@ pub const APPEARANCES: &[&str] = &["auto", "light", "dark"];
 pub const THEME_VARIANTS: [&str; 2] = ["light", "dark"];
 pub const DENSITIES: &[&str] = &["modern", "compact"];
 pub const TYPING_MODES: &[&str] = &["select", "filter"];
+pub const TITLEBARS: &[&str] = &["system", "toolbar", "raf"];
 pub const MODERN: &str = "modern";
 pub const COMPACT: &str = "compact";
 
@@ -161,6 +162,12 @@ const PLAIN: &[(&str, Kind, Preset, &str)] = &[
         int(240, 4320),
         Preset::Int(640),
         "Height of a new window, in pixels.",
+    ),
+    (
+        "window.titlebar",
+        Kind::Choice(TITLEBARS),
+        Preset::Text("system"),
+        "Who draws the title bar: \"system\" leaves it to the desktop, as before; \"toolbar\" turns Raf's toolbar into the title bar, with the window buttons at its end; \"raf\" puts a title bar of Raf's own above the toolbar, for desktops that draw none.",
     ),
     (
         "sidebar.show",

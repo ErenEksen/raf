@@ -38,6 +38,13 @@ pub enum Typing {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Titlebar {
+    System,
+    Toolbar,
+    Raf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Appearance {
     Auto,
     Light,
@@ -80,6 +87,7 @@ pub struct CacheConfig {
 pub struct WindowConfig {
     pub width: i32,
     pub height: i32,
+    pub titlebar: Titlebar,
 }
 
 pub const SIDEBAR_ENTRIES: [&str; 13] = [
@@ -270,6 +278,11 @@ impl Config {
             window: WindowConfig {
                 width: read.pixels("window.width"),
                 height: read.pixels("window.height"),
+                titlebar: match read.text("window.titlebar") {
+                    "toolbar" => Titlebar::Toolbar,
+                    "raf" => Titlebar::Raf,
+                    _ => Titlebar::System,
+                },
             },
             sidebar: SidebarConfig {
                 show: read.flag("sidebar.show"),

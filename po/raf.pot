@@ -42,7 +42,7 @@ msgstr ""
 msgid "Trash"
 msgstr ""
 
-#: src/ui/archive.rs src/ui/dnd.rs
+#: src/ui/archive.rs src/ui/dnd.rs src/ui/preferences.rs
 msgid "Cancel"
 msgstr ""
 
@@ -585,6 +585,10 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
+#: src/ui/preferences.rs
+msgid "Window"
+msgstr ""
+
 #: src/ui/preferences.rs src/config/settings.rs
 msgid "Language"
 msgstr ""
@@ -714,7 +718,7 @@ msgstr ""
 msgid "Tab {number}"
 msgstr ""
 
-#: src/ui/preferences.rs
+#: src/ui/preferences.rs src/config/settings.rs
 msgid "System"
 msgstr ""
 
@@ -821,6 +825,19 @@ msgstr ""
 #: src/ui/preferences.rs
 #, python-brace-format
 msgid "{key} now uses its default"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Pick a colour"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Choose"
+msgstr ""
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "{key} is unchanged"
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -1315,6 +1332,22 @@ msgstr ""
 
 #: src/config/settings.rs
 msgid "Height of a new window, in pixels."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Titlebar"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Who draws the title bar: \"system\" leaves it to the desktop, as before; \"toolbar\" turns Raf's toolbar into the title bar, with the window buttons at its end; \"raf\" puts a title bar of Raf's own above the toolbar, for desktops that draw none."
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Toolbar"
+msgstr ""
+
+#: src/config/settings.rs
+msgid "Raf"
 msgstr ""
 
 #: src/config/settings.rs

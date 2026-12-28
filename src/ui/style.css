@@ -254,6 +254,7 @@ window.raf-window scrollbar slider {
   border-radius: 999px;
   min-width: 6px;
   min-height: 6px;
+  margin: 0;
 }
 
 window.raf-window scrollbar slider:hover {
@@ -601,7 +602,7 @@ list.raf-sidebar-list > row.current image {
   outline-offset: -1px;
 }
 
-.raf-preferences colordialogbutton > button {
+.raf-preferences button.raf-colour-button {
   background: var(--raf-raised);
   border: 1px solid var(--raf-edge);
   border-radius: var(--raf-radius);
@@ -611,15 +612,14 @@ list.raf-sidebar-list > row.current image {
   padding: 3px;
 }
 
-.raf-preferences colordialogbutton > button:hover {
+.raf-preferences button.raf-colour-button:hover {
   border-color: color-mix(in srgb, var(--raf-dim) 55%, var(--raf-edge));
 }
 
-.raf-preferences colordialogbutton swatch {
+.raf-preferences .raf-colour-swatch {
   min-width: 40px;
   min-height: 20px;
   border-radius: var(--raf-radius);
-  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.25);
 }
 
 .raf-pref-hex {
@@ -1182,4 +1182,166 @@ button.raf-history-undo:disabled {
 .raf-history-empty {
   color: var(--raf-dim);
   padding: 24px 16px;
+}
+
+.raf-preferences dropdown > button {
+  background: var(--raf-raised);
+  color: var(--raf-text);
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+  box-shadow: none;
+  outline: none;
+  min-height: 28px;
+  padding: 0 8px 0 10px;
+  font-weight: normal;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.raf-preferences dropdown > button:hover {
+  background: var(--raf-raised);
+  border-color: color-mix(in srgb, var(--raf-dim) 55%, var(--raf-edge));
+}
+
+.raf-preferences dropdown > button:checked,
+.raf-preferences dropdown > button:focus-visible {
+  background: var(--raf-raised);
+  border-color: var(--raf-accent);
+}
+
+.raf-preferences dropdown > button arrow {
+  -gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
+  -gtk-icon-size: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin-left: 6px;
+  color: var(--raf-dim);
+}
+
+.raf-preferences dropdown popover > contents {
+  background: var(--raf-raised);
+  color: var(--raf-text);
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+}
+
+.raf-preferences dropdown popover listview {
+  background: none;
+}
+
+.raf-preferences dropdown popover listview > row {
+  background: none;
+  border-radius: var(--raf-radius);
+  padding: 5px 8px;
+  color: var(--raf-text);
+}
+
+.raf-preferences dropdown popover listview > row:hover,
+.raf-preferences dropdown popover listview > row:selected {
+  background-color: var(--raf-select);
+  color: var(--raf-bright);
+}
+
+.raf-preferences dropdown popover listview > row image {
+  margin-left: 10px;
+  color: var(--raf-accent);
+}
+
+headerbar.raf-titlebar {
+  background: var(--raf-panel);
+  color: var(--raf-text);
+  border-bottom: 1px solid var(--raf-rule);
+  box-shadow: none;
+  min-height: 34px;
+  padding: 0 4px;
+}
+
+headerbar.raf-titlebar:backdrop {
+  background: var(--raf-panel);
+  color: var(--raf-dim);
+}
+
+headerbar.raf-titlebar .title {
+  font-weight: 600;
+}
+
+headerbar.raf-titlebar windowcontrols button,
+.raf-toolbar windowcontrols button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  border-radius: var(--raf-radius);
+  color: var(--raf-dim);
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin: 0 1px;
+}
+
+headerbar.raf-titlebar windowcontrols button:hover,
+.raf-toolbar windowcontrols button:hover {
+  background-color: var(--raf-select);
+  color: var(--raf-text);
+}
+
+headerbar.raf-titlebar windowcontrols button:active,
+.raf-toolbar windowcontrols button:active {
+  background-color: var(--raf-select-raised);
+}
+
+.raf-toolbar windowcontrols.end {
+  margin-left: 6px;
+}
+
+.raf-toolbar windowcontrols.start {
+  margin-right: 6px;
+}
+
+headerbar.raf-titlebar windowcontrols button image,
+.raf-toolbar windowcontrols button image {
+  color: inherit;
+  -gtk-icon-size: 16px;
+}
+
+headerbar.raf-titlebar windowcontrols button:disabled {
+  opacity: 0.35;
+}
+
+window.raf-colour-dialog {
+  background-color: var(--raf-panel);
+  color: var(--raf-text);
+}
+
+window.raf-colour-dialog headerbar {
+  background: var(--raf-panel);
+  color: var(--raf-text);
+  border-bottom: 1px solid var(--raf-rule);
+  box-shadow: none;
+}
+
+window.raf-colour-dialog headerbar button {
+  background: var(--raf-raised);
+  color: var(--raf-text);
+  border: 1px solid var(--raf-edge);
+  border-radius: var(--raf-radius);
+  box-shadow: none;
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+window.raf-colour-dialog headerbar button:hover {
+  border-color: color-mix(in srgb, var(--raf-dim) 55%, var(--raf-edge));
+}
+
+window.raf-colour-dialog headerbar button.suggested-action {
+  background: var(--raf-accent);
+  color: var(--raf-ground);
+  border-color: var(--raf-accent);
+}
+
+.raf-preferences button.raf-colour-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--raf-accent) 72%, transparent);
+  outline-offset: 1px;
 }

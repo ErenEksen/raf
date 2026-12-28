@@ -77,6 +77,7 @@ restart for it.
 | `cache.max_entries` | 1000 to 5000000 | `120000` | Entries kept in memory across those folders |
 | `window.width` | 320 to 7680 | `960` | Size of a new window |
 | `window.height` | 240 to 4320 | `640` | |
+| `window.titlebar` | `"system"`, `"toolbar"`, `"raf"` | `"system"` | Who draws the title bar: `system` leaves it to the desktop; `toolbar` makes Raf's toolbar the title bar, with the window buttons at its end; `raf` puts Raf's own title bar above the toolbar, for desktops that draw none |
 | `sidebar.show` | boolean | `true` | Show the sidebar; <kbd>F9</kbd> toggles it in a window |
 | `sidebar.width` | 120 to 480 | `200` | Pixels |
 | `sidebar.home` | boolean | `true` | Show Home |

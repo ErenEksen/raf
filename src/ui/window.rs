@@ -7,7 +7,7 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
-use crate::config::{Config, ViewMode};
+use crate::config::{Config, Titlebar, ViewMode};
 use crate::diagnostics::timing;
 use crate::locale::{fill, noop, tr};
 use crate::operations::{Job, Kind, Report};
@@ -69,6 +69,10 @@ impl Page {
 pub struct Window {
     runtime: Rc<Runtime>,
     window: gtk::ApplicationWindow,
+    content: gtk::Box,
+    toolbar: gtk::Box,
+    handle: gtk::WindowHandle,
+    controls: [gtk::WindowControls; 2],
     notebook: gtk::Notebook,
     paned: gtk::Paned,
     sidebar: Sidebar,
@@ -290,6 +294,13 @@ impl Window {
             }
             toolbar.append(&group);
         }
+        let controls = [
+            gtk::WindowControls::new(gtk::PackType::Start),
+            gtk::WindowControls::new(gtk::PackType::End),
+        ];
+        toolbar.prepend(&controls[0]);
+        toolbar.append(&controls[1]);
+        let handle = gtk::WindowHandle::new();
 
         let notebook = gtk::Notebook::new();
         notebook.add_css_class("raf-tabs");
@@ -378,6 +389,10 @@ impl Window {
                 _live: Default::default(),
                 id: NEXT_WINDOW.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 window,
+                content,
+                toolbar,
+                handle,
+                controls,
                 notebook,
                 paned,
                 sidebar,
@@ -391,6 +406,7 @@ impl Window {
                 shown_location: RefCell::default(),
             }
         });
+        this.set_titlebar(config.window.titlebar);
         this.install_actions();
         this.connect_signals();
         this.watch_operations();
@@ -1039,6 +1055,9 @@ impl Window {
     }
 
     pub fn apply_config(&self, previous: &Config, current: &Config) {
+        if previous.window.titlebar != current.window.titlebar {
+            self.change_titlebar(current.window.titlebar);
+        }
         if previous.sidebar.show != current.sidebar.show {
             self.sidebar.widget().set_visible(current.sidebar.show);
         }
@@ -1053,6 +1072,61 @@ impl Window {
         }
         if previous.language != current.language {
             self.retranslate();
+        }
+    }
+
+    fn set_titlebar(&self, titlebar: Titlebar) {
+        let joined = titlebar == Titlebar::Toolbar;
+        let held = self.handle.child().is_some();
+        if joined && !held {
+            self.content.remove(&self.toolbar);
+            self.handle.set_child(Some(&self.toolbar));
+            self.content.prepend(&self.handle);
+        } else if !joined && held {
+            self.handle.set_child(None::<&gtk::Widget>);
+            self.content.remove(&self.handle);
+            self.content.prepend(&self.toolbar);
+        }
+        for controls in &self.controls {
+            controls.set_visible(joined);
+        }
+        match titlebar {
+            Titlebar::System => self.window.set_titlebar(None::<&gtk::Widget>),
+            Titlebar::Toolbar => {
+                let none = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                none.set_visible(false);
+                self.window.set_titlebar(Some(&none));
+            }
+            Titlebar::Raf => {
+                let bar = gtk::HeaderBar::new();
+                bar.add_css_class("raf-titlebar");
+                self.window.set_titlebar(Some(&bar));
+            }
+        }
+    }
+
+    fn change_titlebar(&self, titlebar: Titlebar) {
+        if !self.window.is_realized() {
+            self.set_titlebar(titlebar);
+            return;
+        }
+        let shown = self.window.is_visible();
+        let maximized = self.window.is_maximized();
+        let fullscreen = self.window.is_fullscreen();
+        self.window.set_visible(false);
+        WidgetExt::unrealize(&self.window);
+        self.set_titlebar(titlebar);
+        if maximized {
+            self.window.maximize();
+        }
+        if fullscreen {
+            self.window.fullscreen();
+        }
+        if shown {
+            self.window.present();
+            if let Some(tab) = self.current_tab() {
+                tab.request_focus();
+            }
         }
     }
 

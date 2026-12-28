@@ -18,6 +18,7 @@ use crate::places::{Places, pinned_file, pinned_text};
 use crate::ui::reorder::{self, Moved};
 
 const SPIN_DELAY: Duration = Duration::from_millis(400);
+const PREVIEW_DELAY: Duration = Duration::from_millis(120);
 
 struct Group {
     title: &'static str,
@@ -119,6 +120,7 @@ const PAGES: &[PageSpec] = &[
                     | "theme.radius"
                     | "theme.row_spacing"
                     | "theme.icon_theme"
+                    | "window.titlebar"
             )
         },
         groups: &[
@@ -126,6 +128,7 @@ const PAGES: &[PageSpec] = &[
                 noop("Theme"),
                 &["appearance", "view.density", "theme.icon_theme"],
             ),
+            group(noop("Window"), &["window.titlebar"]),
             group(noop("Language"), &["language"]),
             group(noop("Text"), &["theme.font_family", "theme.font_size"]),
             group(noop("Shape"), &["theme.radius", "theme.row_spacing"]),
@@ -323,12 +326,74 @@ pub fn input_of(value: &Value) -> String {
     }
 }
 
+struct ColourPick {
+    button: gtk::Button,
+    swatch: gtk::DrawingArea,
+    rgba: Rc<Cell<gdk::RGBA>>,
+}
+
+impl ColourPick {
+    fn new() -> Self {
+        let rgba = Rc::new(Cell::new(gdk::RGBA::BLACK));
+        let swatch = gtk::DrawingArea::new();
+        swatch.add_css_class("raf-colour-swatch");
+        swatch.set_overflow(gtk::Overflow::Hidden);
+        swatch.set_content_width(40);
+        swatch.set_content_height(20);
+        let shown = Rc::clone(&rgba);
+        swatch.set_draw_func(move |_, cairo, width, height| {
+            let colour = shown.get();
+            if colour.alpha() < 1.0 {
+                let square = 5;
+                for row in 0..=height / square {
+                    for column in 0..=width / square {
+                        let shade = if (row + column) % 2 == 0 { 0.8 } else { 0.55 };
+                        cairo.set_source_rgb(shade, shade, shade);
+                        cairo.rectangle(
+                            f64::from(column * square),
+                            f64::from(row * square),
+                            f64::from(square),
+                            f64::from(square),
+                        );
+                        let _ = cairo.fill();
+                    }
+                }
+            }
+            cairo.set_source_rgba(
+                f64::from(colour.red()),
+                f64::from(colour.green()),
+                f64::from(colour.blue()),
+                f64::from(colour.alpha()),
+            );
+            cairo.rectangle(0.0, 0.0, f64::from(width), f64::from(height));
+            let _ = cairo.fill();
+            cairo.set_source_rgba(0.5, 0.5, 0.5, 0.25);
+            cairo.set_line_width(2.0);
+            cairo.rectangle(0.0, 0.0, f64::from(width), f64::from(height));
+            let _ = cairo.stroke();
+        });
+        let button = gtk::Button::new();
+        button.add_css_class("raf-colour-button");
+        button.set_child(Some(&swatch));
+        Self {
+            button,
+            swatch,
+            rgba,
+        }
+    }
+
+    fn set(&self, rgba: gdk::RGBA) {
+        self.rgba.set(rgba);
+        self.swatch.queue_draw();
+    }
+}
+
 enum Control {
     Switch(gtk::Switch),
     Spin(gtk::SpinButton),
     Segments(Vec<gtk::ToggleButton>, &'static [&'static str]),
     Entry(gtk::Entry),
-    Colour(gtk::ColorDialogButton, gtk::Label),
+    Colour(ColourPick, gtk::Label),
     Pick(gtk::DropDown, Vec<String>),
 }
 
@@ -424,10 +489,7 @@ fn control_for(setting: &Setting) -> Control {
         Kind::Colour => {
             let hex = gtk::Label::new(None);
             hex.add_css_class("raf-pref-hex");
-            Control::Colour(
-                gtk::ColorDialogButton::new(Some(gtk::ColorDialog::new())),
-                hex,
-            )
+            Control::Colour(ColourPick::new(), hex)
         }
     }
 }
@@ -446,10 +508,10 @@ impl Control {
                 frame.upcast()
             }
             Self::Entry(entry) => entry.clone().upcast(),
-            Self::Colour(button, hex) => {
+            Self::Colour(pick, hex) => {
                 let pair = gtk::Box::new(gtk::Orientation::Horizontal, 10);
                 pair.append(hex);
-                pair.append(button);
+                pair.append(&pick.button);
                 pair.upcast()
             }
             Self::Pick(drop_down, _) => drop_down.clone().upcast(),
@@ -467,9 +529,9 @@ impl Control {
             }
             (Self::Entry(entry), Some(value)) => entry.set_text(&input_of(value)),
             (Self::Entry(entry), None) => entry.set_text(""),
-            (Self::Colour(button, hex), Some(Value::Text(text))) => {
+            (Self::Colour(pick, hex), Some(Value::Text(text))) => {
                 if let Ok(rgba) = gdk::RGBA::parse(text.as_str()) {
-                    button.set_rgba(&rgba);
+                    pick.set(rgba);
                 }
                 hex.set_text(text);
             }
@@ -491,7 +553,7 @@ impl Control {
                 .and_then(|index| choices.get(index))
                 .map_or_else(String::new, |choice| choice.to_string()),
             Self::Entry(entry) => entry.text().to_string(),
-            Self::Colour(button, _) => colour_text(&button.rgba()),
+            Self::Colour(pick, _) => colour_text(&pick.rgba.get()),
             Self::Pick(drop_down, ids) => usize::try_from(drop_down.selected())
                 .ok()
                 .and_then(|index| ids.get(index))
@@ -844,7 +906,7 @@ impl Preferences {
             });
             self.palette_tiles.append(&tile);
             if let Some(child) = tile.parent() {
-                child.set_can_focus(false);
+                child.set_focusable(false);
             }
             tiles.push((palette.name.clone(), tile));
         }
@@ -1354,8 +1416,14 @@ impl Preferences {
                     });
                 }
             }
-            Control::Colour(button, _) => {
-                button.connect_rgba_notify(move |_| commit());
+            Control::Colour(pick, _) => {
+                let weak = Rc::downgrade(self);
+                let target = Rc::downgrade(row);
+                pick.button.connect_clicked(move |_| {
+                    if let (Some(preferences), Some(row)) = (weak.upgrade(), target.upgrade()) {
+                        preferences.pick_colour(&row);
+                    }
+                });
             }
             Control::Pick(drop_down, _) => {
                 drop_down.connect_selected_notify(move |_| commit());
@@ -1388,6 +1456,143 @@ impl Preferences {
                 });
             }
         }
+    }
+
+    #[allow(deprecated)]
+    fn pick_colour(self: &Rc<Self>, row: &Rc<Row>) {
+        let Control::Colour(pick, _) = &row.control else {
+            return;
+        };
+        let original = pick.rgba.get();
+        let before = store::read(&self.path).ok();
+        let wrote = Rc::new(Cell::new(false));
+        let dialog = gtk::Window::builder()
+            .transient_for(&self.window)
+            .modal(true)
+            .resizable(false)
+            .title(tr("Pick a colour"))
+            .build();
+        dialog.add_css_class("raf-preferences");
+        dialog.add_css_class("raf-colour-dialog");
+        let bar = gtk::HeaderBar::new();
+        bar.set_show_title_buttons(false);
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let choose = gtk::Button::with_label(tr("Choose"));
+        choose.add_css_class("suggested-action");
+        bar.pack_start(&cancel);
+        bar.pack_end(&choose);
+        dialog.set_titlebar(Some(&bar));
+        let chooser = gtk::ColorChooserWidget::new();
+        chooser.set_use_alpha(true);
+        chooser.set_rgba(&original);
+        chooser.set_margin_top(12);
+        chooser.set_margin_bottom(12);
+        chooser.set_margin_start(12);
+        chooser.set_margin_end(12);
+        dialog.set_child(Some(&chooser));
+        let escape = gtk::ShortcutController::new();
+        escape.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("Escape"),
+            Some(gtk::NamedAction::new("window.close")),
+        ));
+        dialog.add_controller(escape);
+
+        let preview = {
+            let weak = Rc::downgrade(self);
+            let target = Rc::downgrade(row);
+            let wrote = Rc::clone(&wrote);
+            move |rgba: gdk::RGBA| {
+                let (Some(preferences), Some(row)) = (weak.upgrade(), target.upgrade()) else {
+                    return;
+                };
+                if let Control::Colour(pick, _) = &row.control {
+                    pick.set(rgba);
+                }
+                if let Some(id) = row.pending.take() {
+                    id.remove();
+                }
+                let later = Rc::downgrade(&preferences);
+                let waiting = Rc::downgrade(&row);
+                let wrote = Rc::clone(&wrote);
+                let id = glib::timeout_add_local_once(PREVIEW_DELAY, move || {
+                    if let (Some(preferences), Some(row)) = (later.upgrade(), waiting.upgrade()) {
+                        row.pending.take();
+                        wrote.set(true);
+                        preferences.commit(&row);
+                    }
+                });
+                row.pending.set(Some(id));
+            }
+        };
+        let settle = {
+            let weak = Rc::downgrade(self);
+            let target = Rc::downgrade(row);
+            move |rgba: gdk::RGBA| {
+                let (Some(preferences), Some(row)) = (weak.upgrade(), target.upgrade()) else {
+                    return;
+                };
+                if let Some(id) = row.pending.take() {
+                    id.remove();
+                }
+                if let Control::Colour(pick, _) = &row.control {
+                    pick.set(rgba);
+                }
+                preferences.commit(&row);
+            }
+        };
+
+        chooser.connect_rgba_notify(move |chooser| preview(chooser.rgba()));
+        let chosen = Rc::new(Cell::new(false));
+        let accept = {
+            let chosen = Rc::clone(&chosen);
+            let settle = settle.clone();
+            let dialog = dialog.downgrade();
+            let chooser = chooser.downgrade();
+            move || {
+                let (Some(dialog), Some(chooser)) = (dialog.upgrade(), chooser.upgrade()) else {
+                    return;
+                };
+                chosen.set(true);
+                settle(chooser.rgba());
+                dialog.close();
+            }
+        };
+        let on_choose = accept.clone();
+        choose.connect_clicked(move |_| on_choose());
+        chooser.connect_color_activated(move |_, _| accept());
+        let closing = dialog.downgrade();
+        cancel.connect_clicked(move |_| {
+            if let Some(dialog) = closing.upgrade() {
+                dialog.close();
+            }
+        });
+        let weak = Rc::downgrade(self);
+        let target = Rc::downgrade(row);
+        dialog.connect_close_request(move |_| {
+            if !chosen.get()
+                && let (Some(preferences), Some(row)) = (weak.upgrade(), target.upgrade())
+            {
+                preferences.keep_colour(&row, original, wrote.get(), before.as_deref());
+            }
+            glib::Propagation::Proceed
+        });
+        dialog.present();
+    }
+
+    fn keep_colour(&self, row: &Row, original: gdk::RGBA, wrote: bool, before: Option<&str>) {
+        if let Some(id) = row.pending.take() {
+            id.remove();
+        }
+        if let Control::Colour(pick, _) = &row.control {
+            pick.set(original);
+        }
+        let Some(before) = before.filter(|_| wrote) else {
+            return;
+        };
+        let key = &row.setting.key;
+        let outcome = store::replace(&self.path, before)
+            .map(|()| Some(fill(tr("{key} is unchanged"), &[("key", key)])));
+        self.finish(key, outcome);
     }
 
     fn commit(&self, row: &Row) {

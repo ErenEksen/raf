@@ -69,6 +69,10 @@ msgstr "Tema, yazı ve biçim."
 msgid "Theme"
 msgstr "Tema"
 
+#: src/ui/preferences.rs
+msgid "Window"
+msgstr "Pencere"
+
 #: src/ui/preferences.rs src/config/settings.rs
 msgid "Language"
 msgstr "Dil"
@@ -198,7 +202,7 @@ msgstr "Çizim motoru"
 msgid "Tab {number}"
 msgstr "{number}. sekme"
 
-#: src/ui/preferences.rs
+#: src/ui/preferences.rs src/config/settings.rs
 msgid "System"
 msgstr "Sistem"
 
@@ -282,6 +286,19 @@ msgstr "Varsayılanı kullan"
 #, python-brace-format
 msgid "{key} now uses its default"
 msgstr "{key} artık varsayılan değerini kullanıyor"
+
+#: src/ui/preferences.rs
+msgid "Pick a colour"
+msgstr "Bir renk seçin"
+
+#: src/ui/preferences.rs
+msgid "Choose"
+msgstr "Seç"
+
+#: src/ui/preferences.rs
+#, python-brace-format
+msgid "{key} is unchanged"
+msgstr "{key} değişmedi"
 
 #: src/ui/preferences.rs
 #, python-brace-format
@@ -540,6 +557,22 @@ msgstr "Yükseklik"
 #: src/config/settings.rs
 msgid "Height of a new window, in pixels."
 msgstr "Yeni bir pencerenin yüksekliği, piksel olarak."
+
+#: src/config/settings.rs
+msgid "Titlebar"
+msgstr "Başlık çubuğu"
+
+#: src/config/settings.rs
+msgid "Who draws the title bar: \"system\" leaves it to the desktop, as before; \"toolbar\" turns Raf's toolbar into the title bar, with the window buttons at its end; \"raf\" puts a title bar of Raf's own above the toolbar, for desktops that draw none."
+msgstr "Başlık çubuğunu kim çizer: Sistem eskisi gibi masaüstüne bırakır; Araç çubuğu, Raf'ın araç çubuğunu başlık çubuğu yapar ve pencere düğmeleri onun sonunda durur; Raf, hiç çubuk çizmeyen masaüstleri için araç çubuğunun üstüne kendi başlık çubuğunu koyar."
+
+#: src/config/settings.rs
+msgid "Toolbar"
+msgstr "Araç çubuğu"
+
+#: src/config/settings.rs
+msgid "Raf"
+msgstr "Raf"
 
 #: src/config/settings.rs
 msgid "Show the sidebar with places, network locations and devices."
