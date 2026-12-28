@@ -131,6 +131,20 @@ columnview.raf-list > header > button:hover {
   color: var(--raf-text);
 }
 
+columnview.raf-list > header > button sort-indicator {
+  min-width: 16px;
+  min-height: 16px;
+  -gtk-icon-size: 16px;
+}
+
+columnview.raf-list > header > button sort-indicator.ascending {
+  -gtk-icon-source: -gtk-icontheme("pan-up-symbolic");
+}
+
+columnview.raf-list > header > button sort-indicator.descending {
+  -gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
+}
+
 columnview.raf-list > listview > row {
   background: none;
   border: none;
@@ -308,6 +322,9 @@ list.raf-sidebar-list {
 
 list.raf-sidebar-list > row {
   border-radius: var(--raf-radius);
+  background: none;
+  border: none;
+  box-shadow: none;
   padding: 5px 8px;
   min-height: 0;
   color: var(--raf-text);
