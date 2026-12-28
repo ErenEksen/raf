@@ -21,7 +21,7 @@ optdepends=(
   'gst-libav: previewing more video formats'
 )
 provides=("$_pkgname")
-conflicts=("$_pkgname")
+conflicts=("$_pkgname" "$_pkgname-bin")
 options=('!lto' '!debug')
 source=("$_pkgname::git+$url.git")
 sha256sums=('SKIP')

@@ -1,0 +1,39 @@
+pkgname=raf-bin
+_pkgname=raf
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Fast desktop-integrated Linux file manager (prebuilt)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/erencanucarr/raf'
+license=('GPL-3.0-or-later')
+depends=('gtk4' 'glib2' 'glibc' 'gcc-libs' 'cairo' 'pango' 'gdk-pixbuf2' 'graphene' 'hicolor-icon-theme' 'libarchive')
+optdepends=(
+  'gvfs: trash, drives and network locations'
+  'gvfs-smb: SMB shares'
+  'gvfs-mtp: phones and media players'
+  '7zip: .7z and password-protected archives'
+  'imagemagick: converting images'
+  'libheif: converting to and from HEIC and AVIF'
+  'poppler: converting PDF pages to images'
+  'libreoffice-fresh: converting documents to PDF'
+  'gst-plugins-good: previewing videos and sound'
+  'gst-libav: previewing more video formats'
+)
+provides=("$_pkgname")
+conflicts=("$_pkgname" "$_pkgname-git")
+options=('!strip' '!debug')
+source_x86_64=("$url/releases/download/v$pkgver/$_pkgname-v$pkgver-x86_64-linux.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/$_pkgname-v$pkgver-aarch64-linux.tar.gz")
+sha256sums_x86_64=('0865d43dd30342e2b3e2d5e3c2e5bc85d8c682fe7bb8866a8b9cb3a16084b2b6')
+sha256sums_aarch64=('c9e30b913aac4953acacc3a541869ff1dc249f6a2d68ac0b1eba989e77a35bd1')
+
+package() {
+  cd "$_pkgname-v$pkgver-$CARCH-linux"
+  install -Dm755 raf "$pkgdir/usr/bin/raf"
+  install -Dm644 data/dev.erencan.Raf.desktop "$pkgdir/usr/share/applications/dev.erencan.Raf.desktop"
+  install -Dm644 data/dev.erencan.Raf.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.erencan.Raf.svg"
+  install -Dm644 data/dev.erencan.Raf.service "$pkgdir/usr/share/dbus-1/services/dev.erencan.Raf.service"
+  install -Dm644 data/dev.erencan.Raf.FileManager1.service "$pkgdir/usr/share/dbus-1/services/dev.erencan.Raf.FileManager1.service"
+  install -Dm644 data/raf.service "$pkgdir/usr/lib/systemd/user/raf.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
